@@ -1,4 +1,3 @@
-# Streamlit Community Cloud installs from this file. `.` builds the
-# macropulse package (and every runtime dependency it declares) from
-# pyproject.toml - single source of truth, no PYTHONPATH needed.
-.
+# Streamlit Community Cloud installs runtime dependencies from pyproject.toml.
+# Install the local package in editable mode so app updates use the checked-out source.
+-e .
