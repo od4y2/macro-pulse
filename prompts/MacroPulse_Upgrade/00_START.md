@@ -14,6 +14,7 @@
 | U02 | [Chart and Table Reliability](U02_Chart_and_Table_Reliability.md) | interface |
 | U03 | [Coverage and Date Defaults](U03_Coverage_and_Date_Defaults.md) | interface data |
 | U04 | [Overview and Navigation](U04_Overview_and_Navigation.md) | interface data |
+| U04.1 | [Chart Display Modes](U04_1_Chart_Display_Modes.md) | interface data |
 | U05 | [Comparison Controls and Charts](U05_Comparison_Controls_and_Charts.md) | interface data |
 | U06 | [Indexed Comparison](U06_Indexed_Comparison.md) | statistics data interface |
 | U07 | [Research Lab and Alignment](U07_Research_Lab_and_Alignment.md) | statistics data interface |

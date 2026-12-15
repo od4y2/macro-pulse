@@ -16,10 +16,17 @@ Governance carried into display structures:
 - an OBSERVED point a line cannot reach (both grid neighbours missing -
   the survey-wave shape, e.g. Findex account ownership) is reported by
   ``isolated_point_indices`` so the renderer marks it explicitly:
-  a gap must stay a gap, but a real observation must never be invisible.
+  a gap must stay a gap, but a real observation must never be invisible;
+- U04.1: ``bridge_pairs`` reports consecutive OBSERVED index pairs
+  separated by missing intervals - the endpoint set for the optional
+  visual-only dashed bridges of the ``connect_all`` display mode. Pure
+  indices; no value is invented, and the analytical join rule
+  (``connected_observed_pairs``) is unchanged.
 """
 
 from __future__ import annotations
+
+from itertools import pairwise
 
 from macropulse.briefing.claims import consecutive_periods
 
@@ -204,6 +211,23 @@ def connected_observed_pairs(ys: list) -> list[tuple[int, int]]:
         for i in range(len(ys) - 1)
         if ys[i] is not None and ys[i + 1] is not None
     ]
+
+
+def bridge_pairs(ys: list) -> list[tuple[int, int]]:
+    """Index pairs the U04.1 ``connect_all`` display mode may bridge.
+
+    Consecutive OBSERVED positions separated by at least one missing
+    period: each pair is two GENUINE observation endpoints, so a dashed
+    visual-only bridge between them never interpolates, never replaces a
+    NULL, and never extends beyond the first/last observation (leading
+    and trailing missing runs are outside every pair by construction).
+    This is a VIEW preference, not an analytical change: the analytical
+    join rule stays ``connected_observed_pairs`` (consecutive observed
+    only), and no calculation, table or export ever sees a bridge. Pure
+    index arithmetic - no values invented. Dense series yield no pairs.
+    """
+    observed = [i for i, y in enumerate(ys) if y is not None]
+    return [(a, b) for a, b in pairwise(observed) if b > a + 1]
 
 
 def briefing_highlights(observations: list[dict]) -> list[dict]:

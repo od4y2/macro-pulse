@@ -142,6 +142,14 @@ LINE_WIDTH_CONTEXT = 1.75
 MARKER_SIZE_ISOLATED = 8
 MARKER_OUTLINE_WIDTH = 1.25
 
+# U04.1 visual-only bridges (the connect_all display mode): a thin dashed
+# connector between two GENUINE observed endpoints across a missing
+# interval. The thin weight distinguishes a bridge from ZAF's relief dash
+# (which rides the focus/context line width); MEX's relief "dot" stays
+# distinct from the bridge "dash". The analytical line is untouched.
+BRIDGE_DASH = "dash"
+BRIDGE_WIDTH = 1.25
+
 TITLE_SIZE = 16
 TICK_SIZE = 11
 
@@ -262,6 +270,8 @@ __all__ = [
     "ACCENT_HOVER",
     "BASELINE",
     "BORDER",
+    "BRIDGE_DASH",
+    "BRIDGE_WIDTH",
     "COUNTRY_COLORS",
     "EPISODE_WASH",
     "FONT_DISPLAY",

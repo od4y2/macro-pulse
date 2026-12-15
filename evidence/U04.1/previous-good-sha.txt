@@ -1,0 +1,7 @@
+3f6631d8ac18eea5024114e8b6963a0a3fcf0872
+# Previous good SHA / rollback target for U04.1: the U04 checkpoint.
+# Branch: innovationlab-upgrade   Run: r20261215a   Remote: origin
+# Tag: macropulse/r20261215a/U04 (annotated; peeled commit == this SHA)
+# Verified before U04.1 implementation and again before the U04.1 checkpoint:
+#   git rev-parse HEAD == git rev-parse 'macropulse/r20261215a/U04^{commit}' == this SHA
+# Working tree was clean at that SHA before U04.1 changes began.

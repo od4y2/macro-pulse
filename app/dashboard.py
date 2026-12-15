@@ -61,7 +61,13 @@ from macropulse.views.assembly import (
     grid_span,
     provenance_rows,
 )
-from macropulse.views.charts import line_chart
+from macropulse.views.charts import (
+    CONNECT_ALL_NOTE,
+    DISPLAY_MODE_LABELS,
+    DISPLAY_MODES,
+    display_mode_for_label,
+    line_chart,
+)
 from macropulse.views.chrome_css import dashboard_css
 from macropulse.views.client import QueryServiceClient, QueryServiceError
 from macropulse.views.fetch import (
@@ -160,6 +166,28 @@ with st.sidebar:
     # version/cache internals moved to the collapsed "Developer diagnostics"
     # expander at the page foot (out of the public sidebar).
     st.caption(f"Service: {health.get('status')} · data: {health.get('data_mode')}")
+    st.divider()
+    # U04.1: a global, view-only chart preference. The stable key keeps the
+    # choice across reruns, tab navigation and country/indicator switches;
+    # the mode is NOT part of any fetch cache key, so switching costs no
+    # API request. Default = the verified U04 behavior.
+    display_mode_label = st.selectbox(
+        "Chart Display Mode",
+        list(DISPLAY_MODE_LABELS.values()),
+        index=list(DISPLAY_MODES).index("continuous_segments"),
+        key="chart-display-mode",
+        help=(
+            "Observed Points: markers only, no lines. Continuous Segments "
+            "(default): lines join consecutive observed periods; missing "
+            "intervals stay disconnected. Connect All Observations: adds "
+            "dashed visual-only bridges between genuine observed points "
+            "across missing intervals - never interpolation; data, tables "
+            "and calculations are unchanged."
+        ),
+    )
+    display_mode = display_mode_for_label(display_mode_label)
+    if display_mode == "connect_all":
+        st.caption(CONNECT_ALL_NOTE)
     st.divider()
     # Freshness is computed against this caller-chosen date. The default is
     # today in UTC (a render-layer clock read); every label derives from the
@@ -410,6 +438,11 @@ with tab_overview:
         )
 
         st.subheader("Ten-year trends")
+        # U04.1: the visual-only-bridge note travels with the charts (the
+        # mobile sidebar is collapsed, so the sidebar caption alone would
+        # not reach a phone reader).
+        if display_mode == "connect_all":
+            st.caption(CONNECT_ALL_NOTE)
         trend_cols = st.columns(2)
         plotted = 0
         for card in cards:
@@ -430,6 +463,7 @@ with tab_overview:
                         unit_display(traces[0]["unit"]),
                         focus=overview_iso3,
                         x_range=x_range,
+                        display_mode=display_mode,
                     ),
                     width="stretch",
                     # Unique per indicator (U02): a loop of plotly_chart
@@ -558,6 +592,7 @@ with tab_country:
                         wrap_title(display_name(meta["indicator_id"], meta["name"])),
                         unit_display(next(iter(units))),
                         x_range=x_range,
+                        display_mode=display_mode,
                     ),
                     width="stretch",
                     # Stable identity (U02): an explicit key prevents a
@@ -566,6 +601,8 @@ with tab_country:
                     # narrowed to the same single country + indicator).
                     key="country-view-chart",
                 )
+                if display_mode == "connect_all":
+                    st.caption(CONNECT_ALL_NOTE)
                 # Episode bands follow the RENDERED range, so a band never
                 # claims an episode outside the window actually shown.
                 if x_range is not None:
@@ -736,6 +773,7 @@ with tab_comparison:
                         unit_display(traces[0]["unit"]),
                         focus=comparison_focus,
                         x_range=x_range,
+                        display_mode=display_mode,
                     ),
                     width="stretch",
                     # Stable identity (U02): distinct from the country chart
@@ -743,6 +781,8 @@ with tab_comparison:
                     # comparison) - no StreamlitDuplicateElementId crash.
                     key="comparison-view-chart",
                 )
+                if display_mode == "connect_all":
+                    st.caption(CONNECT_ALL_NOTE)
                 if x_range is not None:
                     band_caption = episode_captions(
                         episodes_in_range(

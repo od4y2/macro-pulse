@@ -119,10 +119,13 @@ One indicator across selected countries: a focus-and-context line chart
 in context grey — at most one colored line at a time), a
 periods × countries matrix, and per-country coverage counts (observed /
 missing / total periods, first and last observed). The matrix names
-missing cells — never blank, zero, or interpolated; the chart leaves
-gaps (`connectgaps=False`) rather than drawing lines through missing
-periods, with markers on isolated observed points and the missingness
-note exactly as in the country view. The coverage counts split
+missing cells — never blank, zero, or interpolated; the analytical
+chart leaves gaps (`connectgaps=False`) rather than drawing lines
+through missing periods, with markers on isolated observed points and
+the missingness note exactly as in the country view. The optional
+**Connect All Observations** display mode adds labeled visual-only
+dashed bridges between genuine observed endpoints (see *Chart display
+modes* below) — never a data change. The coverage counts split
 `missing` into `source_no_data` (a row exists with a NULL value — the
 provider was asked and reported nothing) and `no_record` (the grid has
 the period but the country has no row at all); the split always sums
@@ -133,6 +136,68 @@ Revision transparency (RQ4): every stored vintage for one country +
 indicator, sorted by period then vintage, with the newest vintage per
 period flagged. Superseded vintages stay visible next to what replaced
 them — nothing is overwritten.
+
+## Chart display modes (U04.1)
+
+A global sidebar selector **Chart Display Mode** (stable widget key
+`chart-display-mode`) chooses how every exploration time-series chart
+draws missing intervals. It is a **view preference only**: changing it
+issues no API request (the mode is not a cache-key dimension), and
+tables, CSV/JSON exports, observation arrays, NULLs, missingness
+classifications, quality labels, transformations, statistical
+calculations and source/vintage metadata are untouched. The choice
+persists across reruns, tab navigation and country/indicator changes.
+
+Three modes (vocabulary in `src/macropulse/views/charts.py`:
+`DISPLAY_MODES`, `DISPLAY_MODE_LABELS`, `CONNECT_ALL_NOTE`,
+`display_mode_for_label`; an unknown key or label raises):
+
+1. **Observed Points** — markers only, no lines. One trace per country
+   carrying the full served grid (missing periods stay `None`), with
+   full hover provenance and entity colors/symbols.
+2. **Continuous Segments** (default) — exactly the verified U04
+   behavior: the analytical line (`connectgaps=False`) joins only
+   consecutive observed periods (`assembly.connected_observed_pairs`),
+   and isolated observed points keep explicit markers.
+3. **Connect All Observations** — the default-mode traces stay exactly
+   unchanged, plus separate thin **dashed visual-only bridges** between
+   genuine observed endpoints across missing intervals
+   (`assembly.bridge_pairs`: consecutive observed index pairs separated
+   by at least one missing period). A bridge never interpolates, never
+   replaces a NULL, never extends beyond the first/last observation,
+   carries no hover (`hoverinfo="skip"`) and no legend entry — identity
+   stays with the analytical line, so legend and tooltips are never
+   duplicated. Bridges wear the series color at the theme tokens
+   `BRIDGE_WIDTH` / `BRIDGE_DASH`.
+
+While Connect All Observations is active, this exact note renders in
+the sidebar and under every affected chart:
+
+> Dashed lines connect available observations for visual reference only. Missing values remain unobserved and are excluded from calculations.
+
+**Scope.** The selector applies to all four Overview ten-year trends,
+the Country chart and the Comparison chart; future indexed/historical
+time-series views inherit it. Scatter, regression, heatmap, bar and
+revision-bar visualizations are excluded. The briefing tab's small
+multiples deliberately keep the default analytical rendering.
+
+**Policy revision.** The no-bridging rule remains the *analytical*
+default — every calculation still sees only genuine observations with
+missing periods excluded. Connect All Observations is an optional,
+labeled, user-controlled *visual* exception (the earlier opt-in
+connector of 2026-11-01 was withdrawn 2026-11-02 because it bridged
+gaps while claiming missing intervals stay disconnected; U04.1
+authorizes the exception explicitly and keeps it out of every data
+path — see `docs/decisions.md`).
+
+**Real-data example.** BRA `account_ownership_pct` (five survey waves
+2011/2014/2017/2021/2024 inside a 66-period 1960–2025 grid, 61
+source-confirmed gaps): Observed Points draws 5 markers and no
+segments; Continuous Segments draws 5 markers and no bridges; Connect
+All Observations draws 5 markers plus exactly 4 dashed bridges. MEX's
+bridges end at 2022 (its wave year), not 2021. Dense annual GDP has no
+bridges in any mode; full-history keeps bridges inside the observed
+span (leading/trailing NULLs are never bridged).
 
 ## Labels (S15)
 
@@ -290,6 +355,25 @@ the error state.
   without `st.stop`. Narrow layout and return-from-each-tab navigation
   are exercised against the running app by `scripts/smoke_browser.js`
   (u04-overview session, `evidence/U04/browser/`).
+- `tests/test_display_modes.py` (52 tests, U04.1): the pure
+  `bridge_pairs` endpoint arithmetic (dense, sparse survey, consecutive
+  missing, leading/trailing NULLs, single observation, all-missing,
+  empty; the partition invariant with `connected_observed_pairs`),
+  the mode vocabulary (unknown key/label raises), default-mode figure
+  identity (`to_plotly_json` equality with the pre-U04.1 builder),
+  Observed Points structure (full grid incl. `None`, markers only),
+  Connect All structure (bridges join only genuine observed endpoints,
+  `hoverinfo="skip"`, no legend duplication, series colors, layout and
+  episode overlays identical across modes), the BRA five-wave
+  acceptance (5 markers; mode 3 adds exactly 4 bridges), and 9 headless
+  AppTest wiring tests (selector default, switching, persistence across
+  full-history/country/indicator/tab changes, table CSV identity across
+  modes, zero extra API requests on a mode switch). The running-app
+  browser session `u041-display-modes` (`scripts/smoke_browser.js`,
+  `evidence/U04.1/browser/`) verifies per-mode per-chart API identity
+  on the four Overview charts, Country (BRA/CHN) and the ten-country
+  Comparison, coverage-caption identity, mobile sidebar flows and
+  restore-default.
 - `tests/test_theme.py` (14), `tests/test_macro_episodes.py` (15),
   `tests/test_annotations.py` (19): the token layer (panel-exact palette,
   unknown-country rejection, focus/context styling, serif-left one-axis
