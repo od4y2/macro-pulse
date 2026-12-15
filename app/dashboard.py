@@ -64,6 +64,12 @@ from macropulse.views.assembly import (
 )
 from macropulse.views.chrome_css import dashboard_css
 from macropulse.views.client import QueryServiceClient, QueryServiceError
+from macropulse.views.fetch import (
+    DATA_VERSION,
+    fetch_countries,
+    fetch_indicators,
+    fetch_observations,
+)
 from macropulse.views.labels import (
     FRESHNESS_LAG_STEPS,
     GRADE_MEANINGS,
@@ -80,6 +86,13 @@ from macropulse.views.naming import (
     option_label,
     unit_display,
     wrap_title,
+)
+from macropulse.views.summary import (
+    SUMMARY_PREAMBLE,
+    comparison_text_summary,
+    country_text_summary,
+    failure_recovery_message,
+    provenance_text_summary,
 )
 from macropulse.views.theme import (
     ACCENT,
@@ -115,32 +128,21 @@ client = QueryServiceClient.from_env()
 API_URL = client.base_url
 
 
-@st.cache_data(ttl=60, show_spinner=False)
-def fetch_countries(api_url: str) -> list[dict]:
-    return QueryServiceClient(api_url).countries()
+def _render_query_failure(exc: Exception, retry_key: str) -> None:
+    """Readable context + a BOUNDED recovery path, then stop (U02).
 
-
-@st.cache_data(ttl=60, show_spinner=False)
-def fetch_indicators(api_url: str) -> list[dict]:
-    return QueryServiceClient(api_url).indicators()
-
-
-@st.cache_data(ttl=60, show_spinner=False)
-def fetch_latest(
-    api_url: str, indicator_id: str | None, country_iso3: str | None
-) -> list[dict]:
-    return QueryServiceClient(api_url).observations(
-        indicator_id=indicator_id, country_iso3=country_iso3, latest_vintage=True
-    )
-
-
-@st.cache_data(ttl=60, show_spinner=False)
-def fetch_all_vintages(
-    api_url: str, indicator_id: str, country_iso3: str
-) -> list[dict]:
-    return QueryServiceClient(api_url).observations(
-        indicator_id=indicator_id, country_iso3=country_iso3
-    )
+    Names what failed and gives a single recovery instruction (reload, or
+    press Retry once). The Retry button clears the read cache and reruns
+    ONCE - user-initiated, never an automatic loop. Failures are never
+    cached, so a retry always re-fetches. ``st.stop`` keeps the rest of the
+    page from rendering against absent data (nothing is inferred).
+    """
+    st.error("Query service problem — no data is shown rather than inferred.")
+    st.markdown(failure_recovery_message(API_URL, exc))
+    if st.button("Retry once", key=retry_key):
+        st.cache_data.clear()
+        st.rerun()
+    st.stop()
 
 
 with st.sidebar:
@@ -149,19 +151,18 @@ with st.sidebar:
     try:
         health = client.health()
     except QueryServiceError as exc:
-        st.error(f"Service unreachable: {exc}")
-        st.info(
-            "Start it with:\n\n"
-            "```\n"
-            "PYTHONPATH=src .venv/bin/python -m uvicorn "
-            "macropulse.api.main:app --port 8000\n"
-            "```"
-        )
-        st.stop()
+        _render_query_failure(exc, "retry-health")
     if health.get("status") != "ok":
-        st.error(f"Service reports {health.get('status')} ({health.get('data_mode')}).")
-        st.stop()
-    st.caption(f"status: {health.get('status')} · data_mode: {health.get('data_mode')}")
+        _render_query_failure(
+            QueryServiceError(
+                f"service reports {health.get('status')} ({health.get('data_mode')})"
+            ),
+            "retry-health-status",
+        )
+    st.caption(
+        f"status: {health.get('status')} · data_mode: {health.get('data_mode')} "
+        f"· data version: {DATA_VERSION}"
+    )
     st.divider()
     # Freshness is computed against this caller-chosen date. The default is
     # today in UTC (a render-layer clock read); every label derives from the
@@ -169,11 +170,11 @@ with st.sidebar:
     as_of = st.date_input("As-of date (freshness)", value=datetime.now(UTC).date())
 
 try:
-    countries = fetch_countries(API_URL)
-    indicators = fetch_indicators(API_URL)
+    with st.spinner("Loading panel data…"):
+        countries = fetch_countries(API_URL)
+        indicators = fetch_indicators(API_URL)
 except QueryServiceError as exc:
-    st.error(f"Could not load panel data: {exc}")
-    st.stop()
+    _render_query_failure(exc, "retry-panel")
 
 if not countries or not indicators:
     st.info(
@@ -497,16 +498,24 @@ with tab_country:
     if not selected_indicators:
         st.info("Select at least one indicator.")
     else:
-        obs = [
-            o
-            for o in fetch_latest(API_URL, None, selected_iso3)
-            if o["indicator_id"] in selected_indicators
-        ]
+        with st.spinner(f"Loading {selected_iso3}…"):
+            obs = [
+                o
+                for o in fetch_observations(
+                    API_URL, None, selected_iso3, vintage_mode="latest"
+                )
+                if o["indicator_id"] in selected_indicators
+            ]
         if not obs:
             st.info(
                 f"No observations for {selected_iso3} under the selected indicators."
             )
         else:
+            # U02 component-free fallback: native markdown text rendered
+            # FIRST, so the headline values + provenance survive a plotly.js
+            # / glide-data-grid static-bundle failure (no exception, no JS).
+            st.caption(SUMMARY_PREAMBLE)
+            st.markdown(country_text_summary(obs, indicator_by_id))
             units = {o["unit"] for o in obs}
             if len(selected_indicators) == 1 and len(units) == 1:
                 periods = [o["period"] for o in obs]
@@ -518,6 +527,11 @@ with tab_country:
                         unit_display(next(iter(units))),
                     ),
                     width="stretch",
+                    # Stable identity (U02): an explicit key prevents a
+                    # StreamlitDuplicateElementId crash when this figure is
+                    # identical to the comparison chart (e.g. comparison
+                    # narrowed to the same single country + indicator).
+                    key="country-view-chart",
                 )
                 band_caption = episode_captions(
                     episodes_in_range(
@@ -615,17 +629,24 @@ with tab_comparison:
             index=0,
             format_func=lambda iso3: f"{iso3} — {country_labels[iso3]}",
         )
-        obs = [
-            o
-            for o in fetch_latest(API_URL, comparison_indicator, None)
-            if o["country_iso3"] in comparison_countries
-        ]
+        with st.spinner("Loading comparison…"):
+            obs = [
+                o
+                for o in fetch_observations(
+                    API_URL, comparison_indicator, None, vintage_mode="latest"
+                )
+                if o["country_iso3"] in comparison_countries
+            ]
         if not obs:
             st.info(
                 f"No observations for {comparison_indicator} under the "
                 "selected countries."
             )
         else:
+            st.caption(SUMMARY_PREAMBLE)
+            st.markdown(
+                comparison_text_summary(obs, comparison_countries, indicator_by_id)
+            )
             traces = chart_traces(obs, comparison_countries)
             if traces:
                 periods = sorted({o["period"] for o in obs})
@@ -643,6 +664,10 @@ with tab_comparison:
                         focus=comparison_focus,
                     ),
                     width="stretch",
+                    # Stable identity (U02): distinct from the country chart
+                    # even when the two figures are identical (single-country
+                    # comparison) - no StreamlitDuplicateElementId crash.
+                    key="comparison-view-chart",
                 )
                 band_caption = episode_captions(
                     episodes_in_range(
@@ -703,10 +728,13 @@ with tab_provenance:
         format_func=option_labels.get,
         help=INDICATOR_HELP,
     )
-    obs = fetch_all_vintages(API_URL, prov_indicator, prov_iso3)
+    with st.spinner("Loading provenance…"):
+        obs = fetch_observations(API_URL, prov_indicator, prov_iso3, vintage_mode="all")
     if not obs:
         st.info(f"No observations (any vintage) for {prov_iso3} / {prov_indicator}.")
     else:
+        st.caption(SUMMARY_PREAMBLE)
+        st.markdown(provenance_text_summary(obs))
         rows = provenance_rows(obs)
         periods = {r["period"] for r in rows}
         with_revisions = sum(
@@ -781,7 +809,9 @@ with tab_briefing:
         # rows the briefing generation used (cached fetch, pure shaping in
         # views.assembly - no value is computed, converted, or zero-filled).
         try:
-            tile_obs = fetch_latest(API_URL, None, result_iso3)
+            tile_obs = fetch_observations(
+                API_URL, None, result_iso3, vintage_mode="latest"
+            )
         except QueryServiceError as exc:
             tile_obs = []
             st.caption(f"Could not load observations for the visuals: {exc}")
@@ -825,7 +855,16 @@ with tab_briefing:
             chart_cols = st.columns(2)
             for i, h in enumerate(highlights):
                 with chart_cols[i % 2]:
-                    obs_i = fetch_latest(API_URL, h["indicator_id"], result_iso3)
+                    try:
+                        obs_i = fetch_observations(
+                            API_URL,
+                            h["indicator_id"],
+                            result_iso3,
+                            vintage_mode="latest",
+                        )
+                    except QueryServiceError as exc:
+                        st.caption(f"Trend unavailable for {h['indicator_id']}: {exc}")
+                        continue
                     traces = chart_traces(obs_i, [result_iso3])
                     if traces:
                         meta = indicator_by_id.get(h["indicator_id"])

@@ -53,13 +53,21 @@ class QueryServiceClient:
         transport: httpx.BaseTransport | None = None,
         timeout: float = REQUEST_TIMEOUT,
         page_size: int = DEFAULT_PAGE_SIZE,
+        retries: int = 1,
     ) -> None:
         if not 1 <= page_size <= 500:
             raise ValueError("page_size must be within the service's [1, 500] limit")
+        if retries < 0:
+            raise ValueError("retries must be >= 0 (a bounded count, never a loop)")
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
         self._page_size = page_size
         self._transport = transport
+        # U02: a HARD cap on extra attempts for transient transport failures
+        # on idempotent GETs only. 1 = one bounded retry (two attempts total).
+        # Non-200 answers and logical errors are surfaced immediately; a paid
+        # POST is never retried. There is no backoff loop.
+        self._retries = retries
 
     @property
     def base_url(self) -> str:
@@ -79,33 +87,58 @@ class QueryServiceClient:
         params: dict[str, str] | None = None,
         json: dict[str, Any] | None = None,
         timeout: float | None = None,
+        retries: int | None = None,
     ) -> httpx.Response:
-        """One request; transport failures and non-200s become QueryServiceError."""
+        """One request; transport failures and non-200s become QueryServiceError.
+
+        U02 bounded retry: a transient TRANSPORT failure (connection reset,
+        connect/read timeout - ``httpx.TransportError``) on an idempotent GET
+        is retried up to ``retries`` extra times (default ``self._retries``),
+        a HARD cap with no backoff loop. A non-200 answer or a logical error
+        is surfaced immediately (the service's error body is informative); a
+        non-GET (the paid ``POST /briefing``) is NEVER retried.
+        """
         # Loopback calls must never be routed through a proxy: with
         # trust_env, httpx picks up OS-level proxy settings (on macOS the
         # system-wide proxy, e.g. a local Clash-style listener), which
         # answers loopback destinations with HTTP 502 - the query service
         # never sees the request. Non-loopback base URLs keep the default
         # environment-driven behavior.
-        with httpx.Client(
-            transport=self._transport,
-            timeout=self._timeout if timeout is None else timeout,
-            trust_env=not _is_loopback(self._base_url),
-        ) as client:
-            try:
-                response = client.request(
-                    method, f"{self._base_url}{path}", params=params, json=json
-                )
-            except httpx.HTTPError as exc:
+        extra = self._retries if retries is None else retries
+        retryable = method.upper() == "GET"
+        attempts = (extra + 1) if retryable else 1
+        for attempt in range(attempts):
+            with httpx.Client(
+                transport=self._transport,
+                timeout=self._timeout if timeout is None else timeout,
+                trust_env=not _is_loopback(self._base_url),
+            ) as client:
+                try:
+                    response = client.request(
+                        method, f"{self._base_url}{path}", params=params, json=json
+                    )
+                except httpx.TransportError as exc:
+                    # Transient transport failure: retry only a GET, only
+                    # while attempts remain; otherwise surface it.
+                    if retryable and attempt + 1 < attempts:
+                        continue
+                    raise QueryServiceError(
+                        f"query service unreachable at {self._base_url}: {exc}"
+                    ) from exc
+                except httpx.HTTPError as exc:
+                    # Non-transport HTTP error (e.g. an invalid URL): not a
+                    # transient blip, never retried.
+                    raise QueryServiceError(
+                        f"query service unreachable at {self._base_url}: {exc}"
+                    ) from exc
+            if response.status_code != 200:
                 raise QueryServiceError(
-                    f"query service unreachable at {self._base_url}: {exc}"
-                ) from exc
-        if response.status_code != 200:
-            raise QueryServiceError(
-                f"{method} {path} -> HTTP {response.status_code}: "
-                f"{response.text[:200]}"
-            )
-        return response
+                    f"{method} {path} -> HTTP {response.status_code}: "
+                    f"{response.text[:200]}"
+                )
+            return response
+        # Unreachable: the loop either returns or raises above.
+        raise QueryServiceError(f"query service unreachable at {self._base_url}")
 
     def _get(self, path: str, params: dict[str, str]) -> Any:
         return self._request("GET", path, params=params).json()
@@ -224,6 +257,7 @@ class QueryServiceClient:
             "/briefing",
             json={"country_iso3": country_iso3},
             timeout=BRIEFING_TIMEOUT,
+            retries=0,  # paid generation: one real call, never retried
         ).json()
 
     def briefing_run(self, run_id: int) -> dict:

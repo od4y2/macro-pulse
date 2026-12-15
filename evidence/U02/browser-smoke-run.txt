@@ -1,0 +1,48 @@
+[2026-12-15T10:31:04.152Z] API reachable: http://127.0.0.1:8000/health -> 200
+[2026-12-15T10:31:04.168Z] Dashboard reachable: http://127.0.0.1:8130 -> 200
+[2026-12-15T10:31:12.614Z] session cold-1 (cold): navigating to http://127.0.0.1:8130
+[2026-12-15T10:31:17.226Z] tab visited: Country view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-1-tab-country.png
+[2026-12-15T10:31:19.968Z] tab visited: Comparison view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-1-tab-comparison.png
+[2026-12-15T10:31:22.657Z] tab visited: Provenance view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-1-tab-provenance.png
+[2026-12-15T10:31:25.308Z] tab visited: AI briefing (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-1-tab-ai.png
+[2026-12-15T10:31:29.711Z] tab visited: AI briefing (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-1-tab-briefing-final.png
+[2026-12-15T10:31:29.716Z] session cold-1: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T10:31:30.476Z] session cold-2 (cold): navigating to http://127.0.0.1:8130
+[2026-12-15T10:31:34.411Z] tab visited: Country view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-2-tab-country.png
+[2026-12-15T10:31:37.162Z] tab visited: Comparison view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-2-tab-comparison.png
+[2026-12-15T10:31:39.893Z] tab visited: Provenance view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-2-tab-provenance.png
+[2026-12-15T10:31:42.582Z] tab visited: AI briefing (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-2-tab-ai.png
+[2026-12-15T10:31:45.219Z] tab visited: AI briefing (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-2-tab-briefing-final.png
+[2026-12-15T10:31:45.226Z] session cold-2: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T10:31:46.035Z] session cold-3 (cold): navigating to http://127.0.0.1:8130
+[2026-12-15T10:31:50.093Z] tab visited: Country view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-3-tab-country.png
+[2026-12-15T10:31:52.813Z] tab visited: Comparison view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-3-tab-comparison.png
+[2026-12-15T10:31:55.522Z] tab visited: Provenance view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-3-tab-provenance.png
+[2026-12-15T10:31:58.217Z] tab visited: AI briefing (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-3-tab-ai.png
+[2026-12-15T10:32:00.843Z] tab visited: AI briefing (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/cold-3-tab-briefing-final.png
+[2026-12-15T10:32:00.848Z] session cold-3: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T10:32:01.542Z] session warm-switch (warm-switch): navigating to http://127.0.0.1:8130
+[2026-12-15T10:32:05.662Z] tab visited: Country view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/warm-switch-tab-country.png
+[2026-12-15T10:32:08.405Z] tab visited: Comparison view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/warm-switch-tab-comparison.png
+[2026-12-15T10:32:11.095Z] tab visited: Provenance view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/warm-switch-tab-provenance.png
+[2026-12-15T10:32:13.763Z] tab visited: AI briefing (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/warm-switch-tab-ai.png
+[2026-12-15T10:32:16.458Z] tab visited: Country view (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/warm-switch-tab-country-pre-change.png
+[2026-12-15T10:32:16.701Z] country changed to: CHN — China
+[2026-12-15T10:32:22.467Z] tab visited: AI briefing (exceptions=0 plotly=2 dataframes=5) -> evidence/U02/browser/warm-switch-tab-briefing-final.png
+[2026-12-15T10:32:22.471Z] session warm-switch: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T10:32:22.699Z] session asset-block: route-blocking Plotly chart bundle (asset-fault isolation)
+[2026-12-15T10:32:23.160Z] session asset-block (asset-block): navigating to http://127.0.0.1:8130
+[2026-12-15T10:32:26.623Z] tab visited: Country view (exceptions=0 plotly=0 dataframes=5) -> evidence/U02/browser/asset-block-tab-country.png
+[2026-12-15T10:32:29.356Z] tab visited: Comparison view (exceptions=0 plotly=0 dataframes=5) -> evidence/U02/browser/asset-block-tab-comparison.png
+[2026-12-15T10:32:32.009Z] tab visited: Provenance view (exceptions=0 plotly=0 dataframes=5) -> evidence/U02/browser/asset-block-tab-provenance.png
+[2026-12-15T10:32:34.647Z] tab visited: AI briefing (exceptions=0 plotly=0 dataframes=5) -> evidence/U02/browser/asset-block-tab-briefing.png
+[2026-12-15T10:32:34.652Z] session asset-block: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T10:32:34.956Z] session cold-1 (cold): steps=7 elapsed=17102ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T10:32:34.956Z] session cold-2 (cold): steps=6 elapsed=14751ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T10:32:34.957Z] session cold-3 (cold): steps=6 elapsed=14813ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T10:32:34.957Z] session warm-switch (warm-switch): steps=7 elapsed=20929ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T10:32:34.957Z] session asset-block (asset-block): steps=5 elapsed=11492ms consoleErrors=5 pageErrors=0 failedRequests=1 plotlyMentioned=true dataframeCssMentioned=false passed=true
+[2026-12-15T10:32:34.957Z] report written: evidence/U02/browser/smoke-report.json
+[2026-12-15T10:32:34.957Z] SMOKE RESULT: PASS
+
+[exited with code 0]
