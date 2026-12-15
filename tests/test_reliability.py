@@ -502,12 +502,21 @@ def test_dashboard_renders_text_summary_without_exception(dash_env) -> None:
     dash_env(_panel_handler())
     at = AppTest.from_file(DASHBOARD, default_timeout=60).run()
     assert not at.exception
-    # The component-free preamble renders in all three data tabs (as captions).
+    # The component-free preamble renders in all three data tabs AND the
+    # U04 Overview (as captions) - four summaries, one per data surface.
     preamble = [c for c in at.caption if "Plain-text summary" in (c.value or "")]
-    assert len(preamble) == 3
+    assert len(preamble) == 4
     # The headline value renders as native markdown (survives a bundle failure).
     assert any("Real GDP growth" in (m.value or "") for m in at.markdown)
-    assert len(at.tabs) == 4
+    # U04: Overview is the entry point (first tab); the original four tabs
+    # keep their exact labels and order - old navigation is preserved.
+    assert [t.label for t in at.tabs] == [
+        "Overview",
+        "Country view",
+        "Comparison view",
+        "Provenance view",
+        "AI briefing",
+    ]
 
 
 def test_dashboard_identical_country_and_comparison_figures_do_not_crash(

@@ -1,0 +1,13 @@
+U04 previous good SHA / rollback target (U03 verified checkpoint):
+2a9face89eddf22b8966df65c8b56d53013ba4e5
+
+Branch: innovationlab-upgrade
+REMOTE: origin (https://github.com/od4y2/macro-pulse.git)
+RUN: r20261215a
+U03 annotated tag: macropulse/r20261215a/U03
+U02 previous good SHA: 7448445d6b319e2a3a12424e5e8232b6d7b49f13 (tag macropulse/r20261215a/U02)
+U01 rollback checkpoint: b344c79d121bd0d654419a63f55a27b36ad8486f (tag macropulse/r20261215a/U01)
+Track base (round-3 tip): c463e4d2bfa97d2bbb8031ff17cdea5ada395f0b
+
+Rollback proposal for U04 (separately authorized, never auto-revert):
+  git revert <U04_SHA> on a separate recovery branch, then repeat verification.

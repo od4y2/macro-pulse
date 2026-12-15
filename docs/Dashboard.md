@@ -1,8 +1,10 @@
 # Dashboard (S14–S18)
 
-The Streamlit dashboard serves three views over the S13 query service:
-country, comparison, and provenance. All data shaping lives in tested,
-pure functions (`src/macropulse/views/assembly.py`); presentation labels
+The Streamlit dashboard opens on an **Overview** entry point (U04) and
+serves three data views over the S13 query service: country, comparison,
+and provenance. All data shaping lives in tested,
+pure functions (`src/macropulse/views/assembly.py`, and the Overview
+headline cards in `src/macropulse/views/overview.py`); presentation labels
 (freshness, badges, captions) in `src/macropulse/views/labels.py`; the
 S18 visual language (design tokens, focus-and-context, episode overlays)
 in `src/macropulse/views/theme.py` and
@@ -28,6 +30,61 @@ PYTHONPATH=src .venv/bin/streamlit run app/dashboard.py
 repaired in E01. The service URL defaults to
 `http://127.0.0.1:8000` and can be overridden with the
 `MACROPULSE_API_URL` environment variable.
+
+## Overview and navigation (U04)
+
+**Overview is the first tab and the entry point.** It shows the four
+verified headline series for one economy — real GDP growth, consumer
+price inflation, unemployment rate, short-term policy rate — as cards
+built by the pure view-model `src/macropulse/views/overview.py`
+(no streamlit/plotly import, pinned by tests):
+
+- **Economy selector** (key `overview-economy`, distinct from the Country
+  view's widget): defaults to USA when registered — the only economy the
+  catalog covers for all four series (`policy_rate` is USA-only, FRED
+  FEDFUNDS) — else the first registered economy. One cached latest-vintage
+  fetch serves all four cards; a fetch failure renders the bounded
+  recovery path (error + readable message + one user-initiated retry)
+  **without** stopping the other tabs.
+- **Each available card** shows the latest *observed* value (a NULL tail
+  row never wins), rounded for display (2 decimals, ROUND_HALF_UP; full
+  precision stays in the Country view table), with period, unit,
+  frequency, vintage, evidence label, quality badge, and a provider
+  source link built only from the served `source.system` + `source.code`
+  via canonical templates (World Bank indicator page / FRED series page;
+  an unknown system is named as text, never an invented URL).
+- **Previous change** is shown only when a valued prior period is exactly
+  one frequency step before the latest (the briefing change-claim rule —
+  never across a gap). Rate differences are **percentage points**:
+  4.1 − 3.9 renders `+0.2 pp` (exact `Decimal(repr(...))` subtraction).
+  Zero is `0 pp`; a nonzero difference that rounds to zero keeps the
+  `<0.01` honesty. Direction, change and prior period live in a caption —
+  no `st.metric` delta arrow.
+- **Unavailable series are explicit cards** ("Unavailable" + the reason:
+  not registered / no observations served for this economy, with the
+  catalog coverage note / all served periods missing, newest period and
+  recorded reason named). Never a placeholder figure, never zero-filled.
+- **Ten-year trends**: one small-multiple line chart per available card,
+  opening on a ten-year window ending at the latest observed period
+  (clamped to the observed span when shorter). The window is a *view
+  default* (U03): the trace keeps every served period, gaps stay gaps,
+  isolated points keep markers, and episode-band citations follow the
+  rendered range.
+- A component-free **text summary renders before** the metrics/charts
+  (U02 rule), so the headline numbers survive a rich-component failure.
+  The first view needs no API key and makes no AI request.
+
+**Navigation groups, old state preserved.** A one-line group map above
+the tab bar names where each tool lives: **Explore** → Country view ·
+Comparison view, **Research** → Provenance view, **Briefing** → AI
+briefing, **Methodology** → Labels legend + each view's methodology
+expander. The Overview repeats the map as "Where to go next", including
+the route to the existing briefing (named as paid, never requested).
+The four original tabs keep their exact labels, widget keys and state;
+Streamlit tabs are clicked, not linked, so the routes are honest guidance
+text. The sidebar keeps the service-status line and the as-of date; the
+localhost URL, data version and cache TTL moved out of the public sidebar
+into a collapsed **Developer diagnostics** expander at the page foot.
 
 ## The three views
 
@@ -83,7 +140,7 @@ The label layer (`src/macropulse/views/labels.py`, pure and tested)
 answers "what am I looking at, how old is it, and how far can I trust
 it":
 
-- **Labels legend** (sidebar expander): the quality-badge vocabulary
+- **Labels legend** (main-column expander above the tabs): the quality-badge vocabulary
   with each grade's S07 meaning (including why `preliminary` and
   `estimated` are reserved), the freshness convention and its threshold,
   and the five evidence labels with their true origins — `cached` is
@@ -219,6 +276,20 @@ the error state.
   chart captions, limitations from the catalog, and the computed-label
   proof (moving the as-of date to 2028-01-01 flips every comparison
   state from `current` to `lagging`).
+- `tests/test_overview.py` (46 tests, U04): the Overview view-model on
+  isolated synthetic fixtures — the acceptance change 4.1 − 3.9 →
+  `+0.2 pp` across the percent-family units, latest-observed selection
+  (NULL tail never wins), the consecutive-prior rule (gap, missing prior,
+  day mismatch, single observation, unknown frequency), provider source
+  links (never invented), the ten-year window (clamp, Feb-29, invalid
+  years), card states (missing rate with the real catalog coverage note,
+  different latest periods, unregistered, all-missing) and the text
+  summary; plus headless AppTest wiring — Overview first and USA-default,
+  summary before metrics, economy switch, original-tab keys/state
+  preserved, diagnostics out of the sidebar, fetch-failure recovery
+  without `st.stop`. Narrow layout and return-from-each-tab navigation
+  are exercised against the running app by `scripts/smoke_browser.js`
+  (u04-overview session, `evidence/U04/browser/`).
 - `tests/test_theme.py` (14), `tests/test_macro_episodes.py` (15),
   `tests/test_annotations.py` (19): the token layer (panel-exact palette,
   unknown-country rejection, focus/context styling, serif-left one-axis

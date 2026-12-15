@@ -1,0 +1,4 @@
+All checks passed!
+4 files already formatted
+ruff check exit=0
+ruff format --check exit=0

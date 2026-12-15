@@ -1,0 +1,72 @@
+wb-api NY.GDP.MKTP.KD.ZG: HTTP 200 name="GDP growth (annual %)" ok=true
+wb-api FP.CPI.TOTL.ZG: HTTP 200 name="Inflation, consumer prices (annual %)" ok=true
+wb-api SL.UEM.TOTL.ZS: HTTP 200 name="Unemployment, total (% of total labor force) (modeled ILO estimate)" ok=true
+browser https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG: ERROR Error: page.goto: net::ERR_CONNECTION_CLOSED at https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG
+Call log:
+[2m  - navigating to "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG", waiting until "domcontentloaded"[22m
+
+browser https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG: ERROR Error: page.goto: net::ERR_CONNECTION_CLOSED at https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG
+Call log:
+[2m  - navigating to "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG", waiting until "domcontentloaded"[22m
+
+browser https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS: ERROR Error: page.goto: net::ERR_CONNECTION_CLOSED at https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS
+Call log:
+[2m  - navigating to "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS", waiting until "domcontentloaded"[22m
+
+browser https://fred.stlouisfed.org/series/FEDFUNDS: HTTP 200 title="Federal Funds Effective Rate (FEDFUNDS) | FRED | St. Louis Fed" challenged=false contentMatch=true ok=true
+RESULTS_JSON [
+  {
+    "check": "wb-api-identity",
+    "code": "NY.GDP.MKTP.KD.ZG",
+    "status": 200,
+    "name": "GDP growth (annual %)",
+    "ok": true
+  },
+  {
+    "check": "wb-api-identity",
+    "code": "FP.CPI.TOTL.ZG",
+    "status": 200,
+    "name": "Inflation, consumer prices (annual %)",
+    "ok": true
+  },
+  {
+    "check": "wb-api-identity",
+    "code": "SL.UEM.TOTL.ZS",
+    "status": 200,
+    "name": "Unemployment, total (% of total labor force) (modeled ILO estimate)",
+    "ok": true
+  },
+  {
+    "check": "browser-visit",
+    "indicator": "gdp_real_growth",
+    "url": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG",
+    "error": "Error: page.goto: net::ERR_CONNECTION_CLOSED at https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG\nCall log:\n\u001b[2m  - navigating to \"https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG\", waiting until \"domcontentloaded\"\u001b[22m\n",
+    "ok": false
+  },
+  {
+    "check": "browser-visit",
+    "indicator": "cpi_inflation",
+    "url": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG",
+    "error": "Error: page.goto: net::ERR_CONNECTION_CLOSED at https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG\nCall log:\n\u001b[2m  - navigating to \"https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG\", waiting until \"domcontentloaded\"\u001b[22m\n",
+    "ok": false
+  },
+  {
+    "check": "browser-visit",
+    "indicator": "unemployment_rate",
+    "url": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS",
+    "error": "Error: page.goto: net::ERR_CONNECTION_CLOSED at https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS\nCall log:\n\u001b[2m  - navigating to \"https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS\", waiting until \"domcontentloaded\"\u001b[22m\n",
+    "ok": false
+  },
+  {
+    "check": "browser-visit",
+    "indicator": "policy_rate",
+    "url": "https://fred.stlouisfed.org/series/FEDFUNDS",
+    "status": 200,
+    "finalUrl": "https://fred.stlouisfed.org/series/FEDFUNDS",
+    "title": "Federal Funds Effective Rate (FEDFUNDS) | FRED | St. Louis Fed",
+    "challenged": false,
+    "contentMatch": true,
+    "ok": true
+  }
+]
+SOURCE-LINK VERIFICATION: FAIL (see recorded limitations)

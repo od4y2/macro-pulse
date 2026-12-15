@@ -36,6 +36,20 @@
  *     on an isolated synthetic fixture (no real single-country+indicator
  *     selection is fully all-NULL in latest vintage).
  *
+ * U04 extension (Overview and Navigation) - the changed flow, on REAL data:
+ *   - ONE u04-overview session: Overview is the FIRST tab and is selected by
+ *     default (the entry point); the group map names Explore/Research/
+ *     Briefing/Methodology; the four USA headline cards show the pinned real
+ *     values, periods and percentage-point changes (the latest periods
+ *     DIFFER: 2025/2024/2025/2026-08); provider source links carry the
+ *     canonical WB/FRED URLs; four ten-year trend charts render with ~10-year
+ *     x-ranges. Economy switch to BRA: the policy rate is an explicit
+ *     Unavailable card (catalog covers USA only), three charts. Each original
+ *     tab is visited and Overview is returned to (state kept); the public
+ *     sidebar carries no localhost code block (the Developer diagnostics
+ *     expander at the page foot does); 390x844 mobile viewport with no
+ *     horizontal overflow. All six earlier sessions are kept unchanged.
+ *
  * The AI briefing tab is inspected only - "Generate briefing" is NEVER
  * clicked (no paid LLM generation during smoke).
  *
@@ -44,7 +58,7 @@
  * Environment overrides:
  *   DASH_URL   (default http://127.0.0.1:8501)
  *   API_URL    (default http://127.0.0.1:8000) - health-probed before start
- *   EVID_DIR   (default evidence/U03/browser)
+ *   EVID_DIR   (default evidence/U04/browser)
  *   CHROME     (default "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
  * Exit code: 0 = smoke passed, 1 = smoke failed, 2 = environment/app unreachable.
  */
@@ -56,12 +70,13 @@ const path = require("path");
 
 const DASH_URL = process.env.DASH_URL || "http://127.0.0.1:8501";
 const API_URL = process.env.API_URL || "http://127.0.0.1:8000";
-const EVID_DIR = process.env.EVID_DIR || path.join("evidence", "U03", "browser");
+const EVID_DIR = process.env.EVID_DIR || path.join("evidence", "U04", "browser");
 const CHROME =
   process.env.CHROME ||
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const TABS = ["Country view", "Comparison view", "Provenance view", "AI briefing"];
+const OVERVIEW_TAB = "Overview"; // U04 entry point; the original four keep their labels
 const DATA_TABS = TABS.slice(0, 3); // tabs that carry a text-summary fallback
 const DESKTOP = { width: 1440, height: 900 };
 const MOBILE = { width: 390, height: 844 };
@@ -355,6 +370,251 @@ async function runU03Session(browser, name) {
   };
 }
 
+// --- U04: Overview entry point, headline cards, navigation ------------------
+
+// Real-data expectations pinned to the frozen dev database (queried from the
+// running API, paginated to exhaustion, BEFORE implementation; see
+// evidence/U04/design-notes.md). The four USA latest periods DIFFER - the
+// real instance of the required different-periods case. BRA policy_rate
+// serves 0 rows -> the explicit Unavailable card. No refresh ran during U04;
+// a mismatch here is a signal to investigate, never to loosen silently.
+const USA_CARDS = [
+  { label: "Real GDP growth", value: "2.16 % per year", caption: "2025-01-01 · -0.63 pp vs 2024-01-01 (down)" },
+  { label: "Consumer price inflation", value: "2.95 % per year", caption: "2024-01-01 · -1.17 pp vs 2023-01-01 (down)" },
+  { label: "Unemployment rate", value: "4.2 %", caption: "2025-01-01 · +0.18 pp vs 2024-01-01 (up)" },
+  { label: "Short-term policy rate", value: "3.63 % per annum", caption: "2026-08-01 · 0 pp vs 2026-07-01 (unchanged)" },
+];
+const BRA_CARDS = [
+  { label: "Real GDP growth", value: "2.29 % per year", caption: "2025-01-01 · -1.13 pp vs 2024-01-01 (down)" },
+  { label: "Consumer price inflation", value: "5.02 % per year", caption: "2025-01-01 · +0.65 pp vs 2024-01-01 (up)" },
+  { label: "Unemployment rate", value: "5.97 %", caption: "2025-01-01 · -0.83 pp vs 2024-01-01 (down)" },
+  { label: "Short-term policy rate", value: "Unavailable", caption: "No observations served for this economy. The catalog covers USA only." },
+];
+const SOURCE_HREFS = [
+  "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG",
+  "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG",
+  "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS",
+  "https://fred.stlouisfed.org/series/FEDFUNDS",
+];
+
+async function visibleText(page, selector) {
+  return (await page.locator(`${selector}:visible`).allInnerTexts()).join("\n");
+}
+
+// Assert every expected card (label + value + change/reason caption) against
+// the VISIBLE metrics/captions of the active Overview tab (Streamlit keeps
+// every tab's widgets in the DOM, hidden).
+async function assertOverviewCards(page, scope, cards, observations) {
+  // Wait for the re-render to land (initial load / economy switch) before
+  // reading; a fixed sleep alone races the server-side fetch.
+  await page
+    .locator('[data-testid="stMetric"]:visible')
+    .filter({ hasText: cards[0].value })
+    .first()
+    .waitFor({ timeout: STEP_TIMEOUT });
+  const metrics = await visibleText(page, '[data-testid="stMetric"]');
+  const captions = await visibleText(page, '[data-testid="stCaptionContainer"]');
+  const rec = { scope, cards: [] };
+  for (const c of cards) {
+    const ok = metrics.includes(c.label) && metrics.includes(c.value) && captions.includes(c.caption);
+    rec.cards.push({ label: c.label, value: c.value, ok });
+    if (!ok)
+      throw new Error(`${scope}: card "${c.label}" missing value "${c.value}" or caption "${c.caption}"`);
+  }
+  observations.push(rec);
+  log(`overview cards ${scope}: all ${cards.length} verified`);
+}
+
+// Visible ten-year trend charts + their rendered x-ranges. The range is a
+// VIEW DEFAULT (U03): the trace keeps every served period; here we verify
+// the default window really is ~10 years ending at the latest observed period.
+async function assertTrendCharts(page, scope, expectedCount, observations) {
+  await page.waitForTimeout(2500); // let the charts finish drawing (as clickTab does)
+  const charts = page.locator(".js-plotly-plot:visible");
+  const count = await charts.count();
+  const ranges = await charts.evaluateAll((els) =>
+    els.map((el) => (el.layout && el.layout.xaxis && el.layout.xaxis.range) || null)
+  );
+  observations.push({ scope, visibleTrendCharts: count, xRanges: ranges });
+  if (count !== expectedCount)
+    throw new Error(`${scope}: expected ${expectedCount} visible trend charts, saw ${count}`);
+  for (const r of ranges) {
+    if (!r || r.length !== 2)
+      throw new Error(`${scope}: trend chart without an explicit x-range`);
+    const years = (Date.parse(r[1]) - Date.parse(r[0])) / (365.25 * 24 * 3600 * 1000);
+    if (!(years >= 9 && years <= 11))
+      throw new Error(`${scope}: trend window ${r[0]}..${r[1]} spans ${years.toFixed(2)} years, not ~10`);
+  }
+  log(`trend charts ${scope}: ${count} visible, ranges ${JSON.stringify(ranges)}`);
+}
+
+// Drive the Overview economy selectbox (label exactly "Economy"; the Country
+// view's widget is "Country", so no clash).
+async function selectEconomy(page, iso3) {
+  const box = page.getByLabel(/^Economy$/, { exact: true }).first();
+  await box.click({ timeout: 10_000 });
+  const options = page.locator('[role="option"]');
+  await options.first().waitFor({ timeout: 10_000 });
+  const target = options.filter({ hasText: iso3 }).first();
+  await target.click();
+  log(`overview economy switched to: ${iso3}`);
+  await page.waitForTimeout(3000);
+}
+
+async function assertOverviewActive(page, scope, expectedValue, observations) {
+  // The first script run may still be fetching when waitApp returns; wait
+  // for the expected card value to be VISIBLE before asserting.
+  await page
+    .locator('[data-testid="stMetric"]:visible')
+    .filter({ hasText: expectedValue })
+    .first()
+    .waitFor({ timeout: STEP_TIMEOUT });
+  const selected = await page.getByRole("tab", { name: OVERVIEW_TAB }).getAttribute("aria-selected");
+  const metrics = await visibleText(page, '[data-testid="stMetric"]');
+  const exceptions = await page.locator('[data-testid="stException"]').count();
+  observations.push({ scope, overviewAriaSelected: selected, stExceptionWidgets: exceptions });
+  if (selected !== "true") throw new Error(`${scope}: Overview tab not selected`);
+  if (!metrics.includes(expectedValue))
+    throw new Error(`${scope}: Overview cards not rendered after return`);
+  if (exceptions > 0) throw new Error(`${scope}: stException visible`);
+}
+
+// U04 changed-flow session on real data: Overview entry point, USA cards +
+// source links + ten-year trends, BRA economy switch (unavailable policy
+// rate), return-from-each-original-tab, diagnostics out of the sidebar,
+// mobile viewport. Briefing inspected only (no paid generation).
+async function runU04Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+
+  log(`session ${name} (u04-overview): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Overview is the FIRST tab and is selected by default - the entry point.
+  const tabLabels = (await page.getByRole("tab").allInnerTexts()).map((t) => t.trim());
+  observations.push({ tabOrder: tabLabels });
+  if (tabLabels[0] !== OVERVIEW_TAB || JSON.stringify(tabLabels.slice(1)) !== JSON.stringify(TABS))
+    throw new Error(`tab bar must be [Overview, ...original four], saw ${JSON.stringify(tabLabels)}`);
+  await assertOverviewActive(page, "default-entry", USA_CARDS[0].value, observations);
+  const usaShot = path.join(EVID_DIR, `${name}-overview-usa.png`);
+  await page.screenshot({ path: usaShot, fullPage: true });
+  shots.push(usaShot);
+  steps.push("overview-default-usa");
+
+  // Group map + component-free text summary before the metrics.
+  const mapCaption = await visibleText(page, '[data-testid="stCaptionContainer"]');
+  for (const group of ["Explore", "Research", "Briefing", "Methodology"]) {
+    if (!mapCaption.includes(group)) throw new Error(`group map missing "${group}"`);
+  }
+  await assertTextSummary(page, OVERVIEW_TAB, observations, { requireValue: true });
+  await assertOverviewCards(page, "USA", USA_CARDS, observations);
+
+  // Provider source links: canonical URLs built from the SERVED codes.
+  for (const href of SOURCE_HREFS) {
+    const n = await page.locator(`[data-testid="stMarkdownContainer"] a[href="${href}"]:visible`).count();
+    observations.push({ sourceLink: href, visibleCount: n });
+    if (n < 1) throw new Error(`source link not rendered: ${href}`);
+  }
+
+  // Ten-year trends: four charts, each opening on a ~10-year window.
+  await assertTrendCharts(page, "USA", 4, observations);
+  steps.push("usa-cards+sources+trends");
+
+  // Economy switch: BRA policy rate is explicitly Unavailable (USA-only catalog).
+  await selectEconomy(page, "BRA");
+  await assertOverviewCards(page, "BRA", BRA_CARDS, observations);
+  await assertTrendCharts(page, "BRA", 3, observations);
+  const braShot = path.join(EVID_DIR, `${name}-overview-bra.png`);
+  await page.screenshot({ path: braShot, fullPage: true });
+  shots.push(braShot);
+  steps.push("bra-switch-unavailable-policy");
+
+  // Switch back: USA cards restored (no stale BRA values).
+  await selectEconomy(page, "USA");
+  await assertOverviewCards(page, "USA-restored", USA_CARDS, observations);
+  steps.push("usa-restored");
+
+  // Return from EACH original tab: visit, then click back to Overview.
+  for (const tab of TABS) {
+    await clickTab(page, tab, `${name}-visit-${tab.split(" ")[0].toLowerCase()}`, shots, observations, {
+      checkSummary: DATA_TABS.includes(tab),
+    });
+    if (tab === TABS[3]) await briefingUntouched(page, name, steps);
+    await page.getByRole("tab", { name: OVERVIEW_TAB }).click();
+    await page.waitForTimeout(1500);
+    await assertOverviewActive(page, `return-from-${tab}`, USA_CARDS[0].value, observations);
+    steps.push(`return-from:${tab}`);
+  }
+
+  // Diagnostics: no localhost code in the public sidebar; the collapsed
+  // Developer diagnostics expander at the page foot still carries it.
+  const sidebarCode = (await page.locator('[data-testid="stSidebar"] code').allInnerTexts()).join("\n");
+  const sidebarText = await visibleText(page, '[data-testid="stSidebar"]');
+  observations.push({
+    sidebarLocalhostCode: sidebarCode.includes("127.0.0.1"),
+    sidebarStatusLine: sidebarText.includes("Service: ok"),
+  });
+  if (sidebarCode.includes("127.0.0.1")) throw new Error("localhost code block still in the public sidebar");
+  if (!sidebarText.includes("Service: ok")) throw new Error("sidebar service-status line missing");
+  const exp = page.locator('[data-testid="stExpander"]').filter({ hasText: "Developer diagnostics" }).first();
+  await exp.waitFor({ timeout: STEP_TIMEOUT });
+  await exp.locator("summary").click();
+  await page.waitForTimeout(800);
+  const expCode = (await page.locator('[data-testid="stExpander"] code:visible').allInnerTexts()).join("\n");
+  observations.push({ diagnosticsExpanderCode: expCode.includes("127.0.0.1:8000") });
+  if (!expCode.includes("127.0.0.1:8000"))
+    throw new Error("Developer diagnostics expander does not carry the service URL");
+  await exp.locator("summary").click(); // collapse again
+  steps.push("diagnostics-out-of-sidebar");
+
+  // Mobile viewport (390x844): Overview readable, no horizontal overflow.
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  const mobileCaptions = await visibleText(page, '[data-testid="stCaptionContainer"]');
+  const mobileExc = await page.locator('[data-testid="stException"]').count();
+  observations.push({
+    mobileViewport: MOBILE,
+    ...overflow,
+    textSummaryVisible: mobileCaptions.includes(SUMMARY_PREAMBLE),
+    stExceptionWidgets: mobileExc,
+  });
+  const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
+  await page.screenshot({ path: mobileShot, fullPage: false });
+  shots.push(mobileShot);
+  if (mobileExc > 0) throw new Error("stException on mobile Overview");
+  if (!mobileCaptions.includes(SUMMARY_PREAMBLE)) throw new Error("text summary missing on mobile Overview");
+  if (overflow.scrollWidth > overflow.innerWidth)
+    throw new Error(`mobile horizontal overflow: scrollWidth ${overflow.scrollWidth} > innerWidth ${overflow.innerWidth}`);
+  steps.push("mobile-viewport");
+  await page.setViewportSize(DESKTOP);
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u04-overview",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // One isolated session. mode: 'cold' | 'warm-switch' | 'asset-block'.
 async function runSession(browser, name, { mode, mobile = false }) {
   const context = await browser.newContext({ viewport: DESKTOP });
@@ -477,6 +737,8 @@ function sessionPassed(r) {
     results.push(await runSession(browser, "asset-block", { mode: "asset-block" }));
     // U03: the coverage/date-defaults changed flow on real data.
     results.push(await runU03Session(browser, "u03-coverage"));
+    // U04: the Overview/navigation changed flow on real data.
+    results.push(await runU04Session(browser, "u04-overview"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -496,7 +758,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 6) failed = true; // a session never completed
+  if (results.length < 7) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -510,6 +772,8 @@ function sessionPassed(r) {
     warmCountrySwitch: results.some((r) => r.mode === "warm-switch"),
     chartAssetIsolation: results.some((r) => r.mode === "asset-block"),
     u03CoverageFlow: results.some((r) => r.mode === "u03-coverage"),
+    u04OverviewFlow: results.some((r) => r.mode === "u04-overview"),
+    entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,
   };

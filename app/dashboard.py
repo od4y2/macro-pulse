@@ -65,6 +65,7 @@ from macropulse.views.charts import line_chart
 from macropulse.views.chrome_css import dashboard_css
 from macropulse.views.client import QueryServiceClient, QueryServiceError
 from macropulse.views.fetch import (
+    CACHE_TTL,
     DATA_VERSION,
     fetch_countries,
     fetch_indicators,
@@ -89,6 +90,11 @@ from macropulse.views.naming import (
     option_label,
     unit_display,
     wrap_title,
+)
+from macropulse.views.overview import (
+    overview_cards,
+    overview_text_summary,
+    ten_year_range,
 )
 from macropulse.views.summary import (
     SUMMARY_PREAMBLE,
@@ -139,7 +145,6 @@ def _render_query_failure(exc: Exception, retry_key: str) -> None:
 
 with st.sidebar:
     st.subheader("Query service")
-    st.code(API_URL, language="text")
     try:
         health = client.health()
     except QueryServiceError as exc:
@@ -151,10 +156,10 @@ with st.sidebar:
             ),
             "retry-health-status",
         )
-    st.caption(
-        f"status: {health.get('status')} · data_mode: {health.get('data_mode')} "
-        f"· data version: {DATA_VERSION}"
-    )
+    # U04: a useful service status stays public; the localhost URL and the
+    # version/cache internals moved to the collapsed "Developer diagnostics"
+    # expander at the page foot (out of the public sidebar).
+    st.caption(f"Service: {health.get('status')} · data: {health.get('data_mode')}")
     st.divider()
     # Freshness is computed against this caller-chosen date. The default is
     # today in UTC (a render-layer clock read); every label derives from the
@@ -306,9 +311,177 @@ with st.expander("Labels legend"):
         )
     )
 
-tab_country, tab_comparison, tab_provenance, tab_briefing = st.tabs(
-    ["Country view", "Comparison view", "Provenance view", "AI briefing"]
+# U04 group map: the existing tools keep their exact tab labels, widget keys
+# and state; the groups name where each tool lives. Methodology is the Labels
+# legend above plus each view's indicator-methodology expander.
+st.caption(
+    "**Explore** Country view · Comparison view · **Research** Provenance view "
+    "· **Briefing** AI briefing · **Methodology** Labels legend + methodology "
+    "expanders"
 )
+
+tab_overview, tab_country, tab_comparison, tab_provenance, tab_briefing = st.tabs(
+    ["Overview", "Country view", "Comparison view", "Provenance view", "AI briefing"]
+)
+
+# --- Overview (U04): the entry point - headline cards + ten-year trends ------
+
+with tab_overview:
+    st.subheader("Headline overview")
+    st.caption(
+        "The four verified headline series for one economy: latest observed "
+        "value, period, unit, the change from the previous comparable period "
+        "(percentage points for rates), and the provider source. Unavailable "
+        "series are named, never filled with placeholders. This view needs no "
+        "key and makes no AI request."
+    )
+    overview_countries = list(country_labels)
+    overview_iso3 = st.selectbox(
+        "Economy",
+        overview_countries,
+        # USA is the only economy covered by all four headline series
+        # (policy_rate is USA-only in the catalog); default to it when
+        # registered, else the first registered economy.
+        index=(overview_countries.index("USA") if "USA" in overview_countries else 0),
+        format_func=lambda iso3: f"{iso3} — {country_labels[iso3]}",
+        key="overview-economy",
+    )
+    try:
+        with st.spinner(f"Loading {overview_iso3}…"):
+            overview_obs = fetch_observations(
+                API_URL, None, overview_iso3, vintage_mode="latest"
+            )
+    except QueryServiceError as exc:
+        # U02 recovery pattern scoped to this tab: no st.stop, so the other
+        # tabs still render against their own fetches.
+        st.error("Query service problem — no overview is shown rather than inferred.")
+        st.markdown(failure_recovery_message(API_URL, exc))
+        if st.button("Retry once", key="retry-overview"):
+            st.cache_data.clear()
+            st.rerun()
+        overview_obs = None
+    if overview_obs is not None:
+        cards = overview_cards(overview_obs, indicator_by_id, catalog_by_id)
+        # U02 component-free fallback FIRST: the headline numbers survive a
+        # plotly.js / glide-data-grid static-bundle failure.
+        st.caption(SUMMARY_PREAMBLE)
+        st.markdown(overview_text_summary(cards))
+        # 2x2 card grid (two horizontal blocks): four-across ellipsized the
+        # longest value+unit ("3.63 % per annum") at desktop width; two-across
+        # fits every card, and narrow screens stack the columns (verified by
+        # the u04-overview browser session at 390x844).
+        cols = st.columns(2) + st.columns(2)
+        for col, card in zip(cols, cards):
+            with col:
+                if card["state"] == "unavailable":
+                    st.metric(card["title"], "Unavailable")
+                    st.caption(card["unavailable_reason"])
+                    continue
+                latest = card["latest"]
+                st.metric(
+                    card["title"],
+                    f"{latest['value_display']} {latest['unit_display']}",
+                )
+                # No st.metric delta (arrow-glyph lesson): direction, change
+                # and prior period live in the caption.
+                if card["change"] is not None:
+                    ch = card["change"]
+                    st.caption(
+                        f"{latest['period']} · {ch['change_display']} vs "
+                        f"{ch['prior_period']} ({ch['direction']})"
+                    )
+                else:
+                    st.caption(f"{latest['period']} · {card['change_reason']}")
+                st.caption(
+                    f"{latest['frequency']} · vintage {latest['vintage']} · "
+                    f"evidence {latest['evidence_label']} · quality "
+                    f"{quality_badge(latest['quality_grade'])}"
+                )
+                if latest["source_url"]:
+                    st.markdown(f"[{latest['source_label']}]({latest['source_url']})")
+                else:
+                    st.caption(latest["source_label"])
+        st.caption(
+            "**Values** rounded for display (2 decimals); the observations "
+            "behind them are latest-vintage, exactly as served.  \n"
+            "**Changes** percentage points (pp), shown only between periods "
+            "exactly one frequency step apart - never across a gap.  \n"
+            "**Unavailable** cards name the reason; nothing is imputed."
+        )
+
+        st.subheader("Ten-year trends")
+        trend_cols = st.columns(2)
+        plotted = 0
+        for card in cards:
+            if card["state"] == "unavailable":
+                continue
+            rows_i = [
+                o for o in overview_obs if o["indicator_id"] == card["indicator_id"]
+            ]
+            traces = chart_traces(rows_i, [overview_iso3])
+            if not traces:
+                continue
+            x_range = ten_year_range(rows_i)
+            with trend_cols[plotted % 2]:
+                st.plotly_chart(
+                    line_chart(
+                        traces,
+                        wrap_title(card["title"]),
+                        unit_display(traces[0]["unit"]),
+                        focus=overview_iso3,
+                        x_range=x_range,
+                    ),
+                    width="stretch",
+                    # Unique per indicator (U02): a loop of plotly_chart
+                    # elements needs explicit keys to avoid duplicate IDs.
+                    key=f"overview-trend-{card['indicator_id']}",
+                )
+                # Episode bands follow the RENDERED range; the citation
+                # travels in the caption exactly as in the Country view.
+                if x_range is not None:
+                    band_caption = episode_captions(
+                        episodes_in_range(
+                            MACRO_EPISODES,
+                            date.fromisoformat(x_range[0]),
+                            date.fromisoformat(x_range[1]),
+                        )
+                    )
+                    if band_caption:
+                        st.caption(band_caption)
+                state_note = coverage_state_note(rows_i)
+                if state_note:
+                    st.caption(state_note)
+            plotted += 1
+        if plotted == 0:
+            st.info(
+                "No headline series observed for this economy - no trend is "
+                "drawn rather than inferred."
+            )
+        st.caption(
+            "Each chart opens on a ten-year window ending at the series' "
+            "latest observed period (clamped to the observed span when "
+            "shorter). The window is a view default: the trace keeps every "
+            "served period, gaps stay gaps, and the Country view carries the "
+            "full history and tables."
+        )
+
+        st.markdown(
+            "**Where to go next**  \n"
+            "- **Explore** — *Country view*: the full table, freshness and "
+            "methodology for this economy; *Comparison view*: one indicator "
+            "across economies.  \n"
+            "- **Research** — *Provenance view*: the vintage chain behind any "
+            "series.  \n"
+            "- **Briefing** — *AI briefing* tab: choose this economy and press "
+            "**Generate briefing** (on demand; each press is one paid LLM "
+            "generation - this view never requests one).  \n"
+            "- **Methodology** — the *Labels legend* above the tabs and each "
+            "view's *Indicator methodology and limitations* expander."
+        )
+        st.caption(
+            "Use the tab bar to move between tools - each tab keeps its own "
+            "selections. Streamlit tabs are clicked, not linked."
+        )
 
 # --- Country view: the current picture of one country ------------------------
 
@@ -829,6 +1002,19 @@ with tab_briefing:
             )
 
 st.divider()
+# U04: localhost/developer diagnostics live here (collapsed), out of the
+# public sidebar; the sidebar keeps only the useful service status.
+with st.expander("Developer diagnostics"):
+    st.caption(
+        "Local development details - the reading experience above needs none of this."
+    )
+    st.code(API_URL, language="text")
+    st.markdown(
+        f"- data version: `{DATA_VERSION}` · read-cache TTL: {CACHE_TTL}s "
+        "(failures and paid generation are never cached)\n"
+        f"- health: {health.get('status')} / {health.get('data_mode')} · "
+        "vintage modes: latest / all"
+    )
 st.caption(
     "MacroPulse InnovationLab · data served by the MacroPulse query service · "
     "evidence vocabulary: real / synthetic / mocked / cached / external"
