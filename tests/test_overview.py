@@ -819,10 +819,13 @@ def test_dashboard_overview_is_entry_point_with_acceptance_change(dash_env) -> N
     dash_env(_overview_handler(state))
     at = AppTest.from_file(DASHBOARD, default_timeout=60).run()
     assert not at.exception
+    # U07 inserted the "Research lab" tab after Comparison view; the original
+    # five tabs keep their exact labels and relative order.
     assert [t.label for t in at.tabs] == [
         "Overview",
         "Country view",
         "Comparison view",
+        "Research lab",
         "Provenance view",
         "AI briefing",
     ]
@@ -935,8 +938,10 @@ def test_dashboard_overview_fetch_failure_recovers_without_stop(dash_env) -> Non
     dash_env(_overview_handler(state))
     at = AppTest.from_file(DASHBOARD, default_timeout=60).run()
     assert not at.exception
-    # No st.stop: the other tabs still render (their three summaries).
-    assert len(at.tabs) == 5
+    # No st.stop: the other tabs still render (their three summaries). U07 adds
+    # the Research lab tab (six total); its preamble lives in the markdown
+    # summary, not a separate caption, so the caption count below stays three.
+    assert len(at.tabs) == 6
     assert len([c for c in at.caption if c.value == SUMMARY_PREAMBLE]) == 3
     errors = "\n".join(e.value or "" for e in at.error)
     assert "no overview is shown rather than inferred" in errors

@@ -503,17 +503,26 @@ def test_dashboard_renders_text_summary_without_exception(dash_env) -> None:
     at = AppTest.from_file(DASHBOARD, default_timeout=60).run()
     assert not at.exception
     # The component-free preamble renders in all three data tabs AND the
-    # U04 Overview (as captions) - four summaries, one per data surface.
+    # U04 Overview (as captions) - four caption summaries. U07's Research lab
+    # is a fifth data surface, but its pair_text_summary EMBEDS the preamble in
+    # the markdown summary (no separate caption), so the caption count stays 4.
     preamble = [c for c in at.caption if "Plain-text summary" in (c.value or "")]
     assert len(preamble) == 4
+    assert any(
+        (m.value or "").startswith(summary.SUMMARY_PREAMBLE)
+        and "**Paired sample**" in m.value
+        for m in at.markdown
+    )
     # The headline value renders as native markdown (survives a bundle failure).
     assert any("Real GDP growth" in (m.value or "") for m in at.markdown)
-    # U04: Overview is the entry point (first tab); the original four tabs
-    # keep their exact labels and order - old navigation is preserved.
+    # U04: Overview is the entry point (first tab); U07 inserted "Research lab"
+    # after Comparison view. The original five tabs keep their exact labels and
+    # relative order - old navigation is preserved.
     assert [t.label for t in at.tabs] == [
         "Overview",
         "Country view",
         "Comparison view",
+        "Research lab",
         "Provenance view",
         "AI briefing",
     ]

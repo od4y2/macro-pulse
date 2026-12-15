@@ -77,6 +77,7 @@ from macropulse.views.charts import (
     display_mode_for_label,
     heatmap_chart,
     line_chart,
+    scatter_chart,
 )
 from macropulse.views.chrome_css import dashboard_css
 from macropulse.views.client import QueryServiceClient, QueryServiceError
@@ -97,18 +98,24 @@ from macropulse.views.indexing import (
     indexed_series,
 )
 from macropulse.views.labels import (
+    CROSS_SECTION_NOTE,
     FRESHNESS_LAG_STEPS,
     GRADE_MEANINGS,
     HEATMAP_ENCODING_NOTE,
     INDEX_FORMULA_NOTE,
+    LAG_NOTE,
     LATEST_AVAILABLE_NOTE,
+    PAIRING_NOTE,
     QUALITY_BADGES,
     VALUE_MODE_LABELS,
+    aggregation_note,
     chart_caption,
     common_period_caption,
     coverage_caption,
     coverage_state_note,
+    empty_pair_message,
     empty_selection_message,
+    frequency_incompatibility_message,
     freshness_summary,
     index_exclusion_message,
     indexed_base_caption,
@@ -116,6 +123,7 @@ from macropulse.views.labels import (
     missingness_note,
     mixed_units_message,
     no_eligible_base_message,
+    pair_caption,
     quality_badge,
     survey_wave_note,
     value_mode_for_label,
@@ -132,6 +140,20 @@ from macropulse.views.overview import (
     overview_text_summary,
     ten_year_range,
 )
+from macropulse.views.pairing import (
+    AGGREGATION_ANNUAL_MEAN,
+    PAIR_PRESETS,
+    PAIR_TRANSFORM_LABELS,
+    SAMPLE_MODE_LABELS,
+    build_pair_sample,
+    exclusion_rows,
+    frequencies_compatible,
+    indicator_frequency,
+    pair_export_csv,
+    pair_matrix_rows,
+    pair_transform_for_label,
+    sample_mode_for_label,
+)
 from macropulse.views.summary import (
     SUMMARY_PREAMBLE,
     bar_text_summary,
@@ -142,6 +164,7 @@ from macropulse.views.summary import (
     heatmap_text_summary,
     indexed_text_summary,
     no_common_period_message,
+    pair_text_summary,
     provenance_text_summary,
 )
 
@@ -341,6 +364,34 @@ _BRIEFING_CLAIM_COLUMNS = {
     "evidence_refs": _CC.NumberColumn("Evidence refs", width="small"),
 }
 
+# U07: the matched-pairs table is the text equivalent of the scatter (one row
+# per point); the exclusions table names every dropped candidate. Display-only
+# headers - the exported CSV keeps the pinned field names and full precision.
+_PAIR_TABLE_COLUMNS = {
+    "country_iso3": _CC.TextColumn("Country", width="small"),
+    "x_period": _CC.TextColumn("X period", width="small"),
+    "y_period": _CC.TextColumn("Y period", width="small"),
+    "x_value": _CC.TextColumn("X value", width="medium"),
+    "y_value": _CC.TextColumn("Y value", width="medium"),
+    "x_unit": _CC.TextColumn("X unit", width="small"),
+    "y_unit": _CC.TextColumn("Y unit", width="small"),
+    "x_vintage": _CC.TextColumn("X vintage", width="small"),
+    "y_vintage": _CC.TextColumn("Y vintage", width="small"),
+    "x_evidence_label": _CC.TextColumn("X evidence", width="small"),
+    "y_evidence_label": _CC.TextColumn("Y evidence", width="small"),
+    "x_quality_grade": _CC.TextColumn("X quality", width="small"),
+    "y_quality_grade": _CC.TextColumn("Y quality", width="small"),
+}
+
+_EXCLUSION_COLUMNS = {
+    "country_iso3": _CC.TextColumn("Country", width="small"),
+    "y_period": _CC.TextColumn("Y period", width="small"),
+    "x_period": _CC.TextColumn("X period", width="small"),
+    "leg": _CC.TextColumn("Leg", width="small"),
+    "reason": _CC.TextColumn("Reason", width="medium"),
+    "detail": _CC.TextColumn("Detail", width="large"),
+}
+
 
 def _matrix_columns(countries: list[str]) -> dict:
     """Comparison-matrix columns: narrow period column plus one narrow
@@ -378,13 +429,27 @@ with st.expander("Labels legend"):
 # and state; the groups name where each tool lives. Methodology is the Labels
 # legend above plus each view's indicator-methodology expander.
 st.caption(
-    "**Explore** Country view · Comparison view · **Research** Provenance view "
-    "· **Briefing** AI briefing · **Methodology** Labels legend + methodology "
-    "expanders"
+    "**Explore** Country view · Comparison view · **Research** Research lab · "
+    "Provenance view · **Briefing** AI briefing · **Methodology** Labels legend "
+    "+ methodology expanders"
 )
 
-tab_overview, tab_country, tab_comparison, tab_provenance, tab_briefing = st.tabs(
-    ["Overview", "Country view", "Comparison view", "Provenance view", "AI briefing"]
+(
+    tab_overview,
+    tab_country,
+    tab_comparison,
+    tab_research,
+    tab_provenance,
+    tab_briefing,
+) = st.tabs(
+    [
+        "Overview",
+        "Country view",
+        "Comparison view",
+        "Research lab",
+        "Provenance view",
+        "AI briefing",
+    ]
 )
 
 # --- Overview (U04): the entry point - headline cards + ten-year trends ------
@@ -1239,6 +1304,319 @@ with tab_comparison:
                 "- never blank, zero, or interpolated; the chart leaves "
                 "gaps rather than drawing through missing periods.  \n"
                 f"**Freshness** computed against {as_of.isoformat()}."
+            )
+
+# --- Research lab (U07): an auditable paired sample + scatter ----------------
+#
+# X/Y selectors, economy, transforms, calendar lag, sample mode and an optional
+# Y window. Transforms run BEFORE pairing on exact calendar keys (views.pairing);
+# a positive lag k pairs X at t-k with Y at t. Compatible frequencies pair
+# directly; incompatible frequencies need the DOCUMENTED annual-mean aggregation
+# (disclosed, never a raw observation). Association is not causation - U07 draws
+# NO fit line and makes NO estimate (U08 owns regression). Every control below
+# except the X/Y indicator is a pure client-side dimension: it is NOT part of any
+# fetch cache key, so changing mode/economy/transform/lag/window/aggregation costs
+# ZERO extra API requests (the U05/U06 cache-neutrality precedent).
+
+_RESEARCH_FULL_RANGE = "(full range)"
+
+with tab_research:
+    st.subheader("Research lab — paired sample and scatter")
+    st.caption(
+        "Build an auditable paired sample: each scatter point is one X/Y pair "
+        "with matched dates, units, vintages, evidence labels and quality. "
+        "Transforms are applied before pairing on exact calendar keys; missing "
+        "legs are excluded, never filled. Association is not causation - this "
+        "view draws no fit line and makes no estimate (regression is U08). No "
+        "key and no AI request."
+    )
+    # Documented presets (U05 comparison precedent): on press, set the stable
+    # control keys and rerun. Every widget below is created with a key and NO
+    # default/index/value param, so the session-state value is authoritative
+    # (a widget created with a default AND set via session_state would raise).
+    preset_cols = st.columns(len(PAIR_PRESETS))
+    for col, preset in zip(preset_cols, PAIR_PRESETS, strict=True):
+        with col:
+            if st.button(
+                preset["label"],
+                key=f"research-lab-preset-{preset['key']}",
+                help=preset["description"],
+            ):
+                st.session_state["research-lab-mode"] = SAMPLE_MODE_LABELS[
+                    preset["mode"]
+                ]
+                st.session_state["research-lab-x"] = preset["x_indicator"]
+                st.session_state["research-lab-y"] = preset["y_indicator"]
+                st.session_state["research-lab-x-transform"] = PAIR_TRANSFORM_LABELS[
+                    preset["x_transform"]
+                ]
+                st.session_state["research-lab-y-transform"] = PAIR_TRANSFORM_LABELS[
+                    preset["y_transform"]
+                ]
+                st.session_state["research-lab-lag"] = preset["lag_steps"]
+                st.session_state["research-lab-aggregate"] = (
+                    preset["aggregation"] == AGGREGATION_ANNUAL_MEAN
+                )
+                if preset["mode"] == "time_series":
+                    st.session_state["research-lab-economy"] = (
+                        "USA" if "USA" in country_labels else next(iter(country_labels))
+                    )
+                else:
+                    st.session_state["research-lab-economies"] = list(country_labels)
+                st.session_state["research-lab-start"] = _RESEARCH_FULL_RANGE
+                st.session_state["research-lab-end"] = _RESEARCH_FULL_RANGE
+                st.rerun()
+    st.caption(
+        "Presets: "
+        + " ".join(f"**{p['label']}** — {p['description']}" for p in PAIR_PRESETS)
+    )
+    # Sample mode (time_series default). Stable key, NO index param; init ONCE.
+    if "research-lab-mode" not in st.session_state:
+        st.session_state["research-lab-mode"] = SAMPLE_MODE_LABELS["time_series"]
+    mode_label = st.radio(
+        "Sample mode",
+        list(SAMPLE_MODE_LABELS.values()),
+        horizontal=True,
+        key="research-lab-mode",
+        help=(
+            "Within-country time series: one economy, X at t-k paired with Y at "
+            "t across periods. Cross-sectional: one pair per economy at a single "
+            "common observed period (lag forced to 0)."
+        ),
+    )
+    mode = sample_mode_for_label(mode_label)
+    # X/Y indicators (the ONLY fetch cache-key dimensions). Default = Phillips.
+    if "research-lab-x" not in st.session_state:
+        st.session_state["research-lab-x"] = "unemployment_rate"
+    if "research-lab-y" not in st.session_state:
+        st.session_state["research-lab-y"] = "cpi_inflation"
+    x_indicator = st.selectbox(
+        "X indicator",
+        list(option_labels),
+        format_func=option_labels.get,
+        key="research-lab-x",
+        help=INDICATOR_HELP,
+    )
+    y_indicator = st.selectbox(
+        "Y indicator",
+        list(option_labels),
+        format_func=option_labels.get,
+        key="research-lab-y",
+        help=INDICATOR_HELP,
+    )
+    # Fetch ALL latest-vintage observations for X and Y (every country) so that
+    # mode/economy/economies/transform/lag/window/aggregation are all pure
+    # client-side filters - switching any of them costs ZERO extra requests.
+    try:
+        with st.spinner("Loading paired-sample observations…"):
+            x_obs_all = fetch_observations(
+                API_URL, x_indicator, None, vintage_mode="latest"
+            )
+            y_obs_all = fetch_observations(
+                API_URL, y_indicator, None, vintage_mode="latest"
+            )
+    except QueryServiceError as exc:
+        _render_query_failure(exc, "retry-research")
+    x_freq = indicator_frequency(x_indicator)
+    y_freq = indicator_frequency(y_indicator)
+    compatible = frequencies_compatible(x_freq, y_freq)
+    # Economy (time_series) / economies (cross_section). Stable keys, NO default.
+    if mode == "time_series":
+        if "research-lab-economy" not in st.session_state:
+            st.session_state["research-lab-economy"] = (
+                "USA" if "USA" in country_labels else next(iter(country_labels))
+            )
+        economy = st.selectbox(
+            "Economy",
+            list(country_labels),
+            format_func=lambda iso3: f"{iso3} — {country_labels[iso3]}",
+            key="research-lab-economy",
+        )
+        country_order = [economy]
+    else:
+        covered_xy = sorted(
+            {o["country_iso3"] for o in x_obs_all}
+            & {o["country_iso3"] for o in y_obs_all}
+        )
+        if "research-lab-economies" not in st.session_state:
+            st.session_state["research-lab-economies"] = covered_xy or list(
+                country_labels
+            )
+        economies = st.multiselect(
+            "Economies",
+            list(country_labels),
+            key="research-lab-economies",
+            format_func=lambda iso3: f"{iso3} — {country_labels[iso3]}",
+        )
+        country_order = economies
+    # Calendar lag k (frequency steps). Stable key, NO value param; init ONCE.
+    if "research-lab-lag" not in st.session_state:
+        st.session_state["research-lab-lag"] = 0
+    lag = st.number_input(
+        "Lag k (frequency steps)",
+        min_value=0,
+        step=1,
+        key="research-lab-lag",
+        help=LAG_NOTE,
+    )
+    # Transforms (applied BEFORE pairing). Stable keys, NO index param; init ONCE.
+    if "research-lab-x-transform" not in st.session_state:
+        st.session_state["research-lab-x-transform"] = PAIR_TRANSFORM_LABELS["level"]
+    if "research-lab-y-transform" not in st.session_state:
+        st.session_state["research-lab-y-transform"] = PAIR_TRANSFORM_LABELS["level"]
+    x_transform = pair_transform_for_label(
+        st.selectbox(
+            "X transform",
+            list(PAIR_TRANSFORM_LABELS.values()),
+            key="research-lab-x-transform",
+        )
+    )
+    y_transform = pair_transform_for_label(
+        st.selectbox(
+            "Y transform",
+            list(PAIR_TRANSFORM_LABELS.values()),
+            key="research-lab-y-transform",
+        )
+    )
+    # Optional inclusive Y window from the served Y grid (full range by default).
+    # Sanitize the stable keys against the current options so an indicator switch
+    # (which changes the grid) resets the window rather than raising.
+    y_periods = sorted(
+        {o["period"] for o in y_obs_all if o["country_iso3"] in country_order}
+    )
+    range_options = [_RESEARCH_FULL_RANGE, *y_periods]
+    for range_key in ("research-lab-start", "research-lab-end"):
+        if st.session_state.get(range_key) not in range_options:
+            st.session_state[range_key] = _RESEARCH_FULL_RANGE
+    start_sel = st.selectbox(
+        "Y window start (inclusive)", range_options, key="research-lab-start"
+    )
+    end_sel = st.selectbox(
+        "Y window end (inclusive)", range_options, key="research-lab-end"
+    )
+    dr_start = None if start_sel == _RESEARCH_FULL_RANGE else start_sel
+    dr_end = None if end_sel == _RESEARCH_FULL_RANGE else end_sel
+    if dr_start is None and dr_end is None:
+        date_range = None
+    elif y_periods:
+        date_range = (dr_start or y_periods[0], dr_end or y_periods[-1])
+    else:
+        date_range = None
+    # Incompatible frequencies: ONLY the documented annual-mean bridge (when one
+    # side is annual) can pair; otherwise an explicit unavailable state, no chart.
+    aggregation = None
+    if not compatible and "annual" in (x_freq, y_freq):
+        agg_on = st.checkbox(
+            "Apply documented annual-mean aggregation",
+            key="research-lab-aggregate",
+            help=(
+                "Mean of the OBSERVED members of each calendar year on the "
+                "higher-frequency side; missing months are never counted and "
+                "never filled. The aggregate is not a raw observation "
+                "(quality ungraded); the contributing member count travels on "
+                "every pair and export row."
+            ),
+        )
+        if agg_on:
+            aggregation = AGGREGATION_ANNUAL_MEAN
+    # Compatible frequencies pair directly; the documented annual-mean bridge
+    # pairs incompatible frequencies. Anything else is an explicit unavailable
+    # state (no chart, no export) - never an inferred pair.
+    can_pair = compatible or aggregation is not None
+    if not can_pair:
+        st.info(
+            frequency_incompatibility_message(x_indicator, x_freq, y_indicator, y_freq)
+        )
+    if can_pair:
+        if date_range is not None and date_range[0] > date_range[1]:
+            st.warning(
+                "The Y window start is after its end - no pairs are drawn. "
+                "Recover: set the start on or before the end, or reset both to "
+                f"{_RESEARCH_FULL_RANGE}."
+            )
+        else:
+            sample = build_pair_sample(
+                x_obs_all,
+                y_obs_all,
+                x_indicator=x_indicator,
+                y_indicator=y_indicator,
+                mode=mode,
+                lag_steps=int(lag),
+                x_transform=x_transform,
+                y_transform=y_transform,
+                date_range=date_range,
+                aggregation=aggregation,
+                country_order=country_order,
+            )
+            x_meta = indicator_by_id.get(x_indicator, {})
+            y_meta = indicator_by_id.get(y_indicator, {})
+            x_name = display_name(x_indicator, x_meta.get("name", x_indicator))
+            y_name = display_name(y_indicator, y_meta.get("name", y_indicator))
+            # U02 component-free fallback FIRST. pair_text_summary EMBEDS
+            # SUMMARY_PREAMBLE as its first line, so NO separate preamble caption
+            # is added here (unlike U02-U06).
+            st.markdown(pair_text_summary(sample))
+            st.caption(PAIRING_NOTE)
+            st.caption(LAG_NOTE)
+            if mode == "cross_section":
+                st.caption(CROSS_SECTION_NOTE)
+            if sample.aggregation is not None:
+                st.caption(aggregation_note(sample.aggregation))
+            st.caption(pair_caption(sample))
+            chart_title = wrap_title(f"{x_name} vs {y_name}")
+            if mode == "cross_section" and sample.matched_y_periods:
+                chart_title += f" · cross-section {sample.matched_y_periods[0]}"
+            if sample.points:
+                st.plotly_chart(
+                    scatter_chart(
+                        sample.points,
+                        chart_title,
+                        f"{x_name} ({unit_display(sample.x_unit)})",
+                        f"{y_name} ({unit_display(sample.y_unit)})",
+                    ),
+                    width="stretch",
+                    # Stable identity (U02): distinct from every other chart.
+                    key="research-lab-chart",
+                )
+            else:
+                st.info(empty_pair_message(sample))
+            # The matched-pairs table is the text equivalent of the scatter: ONE
+            # row per point (visible count == exported rows). Exclusions name every
+            # dropped candidate with the closed reason vocabulary.
+            st.caption(
+                "Matched pairs - one row per scatter point, full precision; "
+                "missing named, never zero. The CSV export carries exactly these "
+                "rows plus the pairing metadata."
+            )
+            # An empty row list would render a column-less frame; pass an empty
+            # column dict instead so the headers (and the table's identity) stay
+            # visible even at zero pairs / zero exclusions.
+            pair_rows = pair_matrix_rows(sample)
+            st.dataframe(
+                pair_rows or {k: [] for k in _PAIR_TABLE_COLUMNS},
+                width="stretch",
+                hide_index=True,
+                column_config=_PAIR_TABLE_COLUMNS,
+                key="research-lab-pairs-table",
+            )
+            st.caption(
+                "Exclusions - every candidate that did not become a pair, with "
+                "the reason (closed vocabulary). Missing legs are never filled."
+            )
+            excl_rows = exclusion_rows(sample)
+            st.dataframe(
+                excl_rows or {k: [] for k in _EXCLUSION_COLUMNS},
+                width="stretch",
+                hide_index=True,
+                column_config=_EXCLUSION_COLUMNS,
+                key="research-lab-exclusions-table",
+            )
+            st.download_button(
+                "Download pairs CSV",
+                data=pair_export_csv(sample),
+                file_name=f"macropulse-pairs-{x_indicator}-{y_indicator}.csv",
+                mime="text/csv",
+                key="research-lab-export",
             )
 
 # --- Provenance view: the vintage chain behind one series --------------------

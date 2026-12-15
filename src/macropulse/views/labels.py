@@ -26,13 +26,14 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+from macropulse.catalog import CATALOG
 from macropulse.metrics.transforms import FREQUENCY_STEP_MONTHS
 from macropulse.views.assembly import (
     coverage_counts,
     coverage_state,
     observed_span,
 )
-from macropulse.views.naming import unit_display
+from macropulse.views.naming import display_name, unit_display
 
 FRESHNESS_STATES = ("current", "lagging", "no_data")
 
@@ -499,3 +500,230 @@ def no_eligible_base_message(country_order: list[str]) -> str:
         "Indexed mode needs one common base for every country. Change the "
         "country selection, choose another indicator, or switch to Raw values."
     )
+
+
+# --- U07: Research lab pairing notes, caption and recovery messages --------------
+
+# Exact strings pinned by the U07 contract (evidence/U07/contract.md, section A):
+# the dashboard and the tests assert them verbatim. The ASCII hyphens in "t-k"
+# are part of the contract - do not "fix" them to en dashes.
+
+PAIRING_NOTE = (
+    "Each point is one auditable pair: X at t-k paired with Y at t (positive k). "
+    "Transforms are applied before pairing on exact calendar keys; missing legs "
+    "are excluded, never filled. Association is not causation; time-series pairs "
+    "are serially correlated, so treat any pattern as descriptive, not inference."
+)
+LAG_NOTE = (
+    "Lag k (frequency steps): X is taken k steps before Y. k=0 pairs the same "
+    "period. Calendar keys are exact (a missing month breaks the pair); pairs "
+    "never shift by row number across a gap."
+)
+CROSS_SECTION_NOTE = (
+    "Cross-sectional sample: one pair per economy at a single common observed "
+    "period (lag forced to 0). This is not a within-country time series."
+)
+
+# Readable mode/transform labels mirroring the U07 contract's pinned
+# SAMPLE_MODE_LABELS / PAIR_TRANSFORM_LABELS. The canonical maps live in
+# views.pairing (the pairing engine); the view layer keeps its own copy so
+# labels/summary stay importable without the engine. An unknown key renders
+# as itself - visible, never silently mapped to something real.
+_PAIR_MODE_LABELS = {
+    "time_series": "Within-country time series",
+    "cross_section": "Cross-sectional (one period)",
+}
+_PAIR_TRANSFORM_LABELS = {
+    "level": "Level (raw)",
+    "yoy": "Year-over-year % change",
+    "pp_change": "Percentage-point change (1 step)",
+}
+
+# Fixed order for naming missing-leg exclusion reasons (deterministic text
+# regardless of the exclusions' own order).
+_MISSING_LEG_REASONS = (
+    "x_no_record",
+    "x_missing",
+    "y_no_record",
+    "y_missing",
+    "transform_missing",
+)
+_MISSING_LEG_GLOSSES = {
+    "x_no_record": "no row at the exact X calendar period",
+    "x_missing": "X row present, value missing",
+    "y_no_record": "no row at the Y period",
+    "y_missing": "Y row present, value missing",
+    "transform_missing": "transform produced no value, e.g. insufficient history",
+}
+
+
+def _pair_indicator_name(indicator_id: str) -> str:
+    """Catalog display name for an indicator; an unknown id keeps its code
+    (never a guessed name - the same rule as the text summaries)."""
+    meta = next((i for i in CATALOG if i.indicator_id == indicator_id), None)
+    return display_name(indicator_id, meta.name if meta is not None else indicator_id)
+
+
+def _pair_mode_label(mode: str) -> str:
+    return _PAIR_MODE_LABELS.get(mode, mode)
+
+
+def _pair_transform_label(transform: str) -> str:
+    return _PAIR_TRANSFORM_LABELS.get(transform, transform)
+
+
+def _matched_span_text(matched_y_periods) -> str:
+    """Matched Y-period span wording, shared by the caption and the summary.
+    Empty is named honestly (no matched period), never rendered as a span."""
+    periods = sorted(matched_y_periods)
+    if not periods:
+        return "no matched Y period"
+    if len(periods) == 1:
+        return f"{periods[0]} (1 period)"
+    return f"{periods[0]} to {periods[-1]} ({len(periods)} periods)"
+
+
+def pair_caption(sample) -> str:
+    """Labelled pairing caption for the Research lab scatter (U07).
+
+    ``sample`` is a PairSample-shaped object (the pairing engine's frozen
+    dataclass or any stand-in exposing the same fields). One short-labelled
+    line per fact - mode, X/Y indicators with units and transforms, lag,
+    frequency, vintage policy, aggregation, the requested Y window, and the
+    pair count with the matched Y-period span - in the ``chart_caption``
+    style. Every number derives from the sample passed in; a zero-pair
+    sample reads "0 pairs ... no matched Y period", never an invented span.
+    Pure: catalog metadata only, no I/O, no streamlit.
+    """
+    n = len(sample.points)
+    countries = sample.countries
+    economy_word = "economy" if len(countries) == 1 else "economies"
+    step_word = "step" if sample.lag_steps == 1 else "steps"
+    pair_word = "pair" if n == 1 else "pairs"
+    aggregation = sample.aggregation if sample.aggregation is not None else "none"
+    if sample.date_range is not None:
+        window = f"{sample.date_range[0]} to {sample.date_range[1]} (inclusive)"
+    else:
+        window = "full served range"
+    lines = [
+        f"**Mode** {_pair_mode_label(sample.mode)}",
+        (
+            f"**X** {_pair_indicator_name(sample.x_indicator)} "
+            f"({unit_display(sample.x_unit)}) — "
+            f"transform {_pair_transform_label(sample.x_transform)}"
+        ),
+        (
+            f"**Y** {_pair_indicator_name(sample.y_indicator)} "
+            f"({unit_display(sample.y_unit)}) — "
+            f"transform {_pair_transform_label(sample.y_transform)}"
+        ),
+        (
+            f"**Lag** k={sample.lag_steps} {sample.frequency} {step_word} — "
+            "X at t-k paired with Y at t"
+        ),
+        (
+            f"**Frequency** {sample.frequency} · "
+            f"**Vintage policy** {sample.vintage_policy}"
+        ),
+        f"**Aggregation** {aggregation}",
+        f"**Y window** {window}",
+        (
+            f"**Pairs** {n} {pair_word} across {len(countries)} {economy_word} · "
+            f"matched Y periods {_matched_span_text(sample.matched_y_periods)}"
+        ),
+    ]
+    return "  \n".join(lines)
+
+
+def frequency_incompatibility_message(
+    x_indicator: str, x_freq: str, y_indicator: str, y_freq: str
+) -> str:
+    """Incompatible-frequency guard (U07): name BOTH indicators and BOTH
+    frequencies, state that no pairing is possible without compatible
+    frequencies or a documented aggregation, and give the recovery paths.
+    The caller renders this BEFORE calling the pairing engine (a raise
+    there is only a guard). Pure; unknown indicator ids keep their codes."""
+    return (
+        f"Incompatible frequencies: {_pair_indicator_name(x_indicator)} "
+        f"({x_indicator}) is {x_freq}; {_pair_indicator_name(y_indicator)} "
+        f"({y_indicator}) is {y_freq}. No pairing is possible without "
+        "compatible frequencies or a documented aggregation. Enable the "
+        "documented annual-mean aggregation (mean of observed members, "
+        "disclosed on every pair) or choose indicators with a common frequency."
+    )
+
+
+def aggregation_note(method: str) -> str:
+    """Disclosure for a documented aggregation (U07). ``annual_mean``: the
+    mean of OBSERVED members only - missing months are never counted and
+    never filled; the aggregate is not a raw observation and its quality
+    grade is ungraded (an aggregate is not individually graded). An unknown
+    method raises ValueError - a disclosure is never guessed."""
+    if method != "annual_mean":
+        raise ValueError(
+            f"unknown aggregation method {method!r}; expected 'annual_mean'"
+        )
+    return (
+        "Documented aggregation (annual_mean): each aggregated value is the "
+        "arithmetic mean of the OBSERVED members of its calendar year. Missing "
+        "months are never counted and never filled. The aggregate is not a raw "
+        "observation; its quality grade is ungraded (an aggregate is not "
+        "individually graded). The count of contributing observed members "
+        "travels on every pair and export row."
+    )
+
+
+def empty_pair_message(sample) -> str:
+    """Recovery when a sample has ZERO pairs (U07): name WHY from the
+    sample's own exclusions - no common observed period (cross-section),
+    candidates outside the requested Y window, or missing legs (with the
+    closed reason vocabulary and counts) - plus concrete recovery. A sample
+    with no exclusions at all had nothing served to pair. Never infers a
+    value; nothing is interpolated or zero-filled. Pure."""
+    reasons: dict[str, int] = {}
+    for e in sample.exclusions:
+        reasons[e.reason] = reasons.get(e.reason, 0) + 1
+    lines = [
+        (
+            f"**No pairs** — {_pair_indicator_name(sample.x_indicator)} "
+            f"({sample.x_indicator}) vs {_pair_indicator_name(sample.y_indicator)} "
+            f"({sample.y_indicator}) produced 0 auditable pairs; nothing is "
+            "interpolated or zero-filled."
+        )
+    ]
+    if not sample.exclusions:
+        lines.append(
+            "No candidate rows were served for this selection - there is "
+            "nothing to pair (no record, never a value of zero)."
+        )
+    else:
+        if "no_common_period" in reasons:
+            lines.append(
+                f"**No common period** ({reasons['no_common_period']}) - the "
+                "selected economies share no observed Y period, so no "
+                "cross-sectional pair exists."
+            )
+        if "out_of_range" in reasons:
+            window = (
+                f"{sample.date_range[0]} to {sample.date_range[1]}"
+                if sample.date_range is not None
+                else "the requested window"
+            )
+            lines.append(
+                f"**Out of range** ({reasons['out_of_range']}) - candidate "
+                f"Y periods fall outside {window}."
+            )
+        present = [r for r in _MISSING_LEG_REASONS if r in reasons]
+        if present:
+            counts = ", ".join(f"{r} x{reasons[r]}" for r in present)
+            glosses = "; ".join(f"{r}: {_MISSING_LEG_GLOSSES[r]}" for r in present)
+            lines.append(
+                f"**Missing legs** {counts} - a pair requires BOTH legs "
+                f"observed, never filled ({glosses})."
+            )
+    lines.append(
+        "**Recover:** widen the Y date window, reduce the lag (a positive k "
+        "shifts X before the served grid), choose covered economies or "
+        "indicators, or switch a transform to Level (raw)."
+    )
+    return "  \n".join(lines)

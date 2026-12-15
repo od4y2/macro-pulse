@@ -153,9 +153,19 @@ const CHROME =
   process.env.CHROME ||
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
-const TABS = ["Country view", "Comparison view", "Provenance view", "AI briefing"];
-const OVERVIEW_TAB = "Overview"; // U04 entry point; the original four keep their labels
-const DATA_TABS = TABS.slice(0, 3); // tabs that carry a text-summary fallback
+// U07: the Research lab tab is inserted after Comparison view, before Provenance
+// view. The original five tabs keep their EXACT labels and relative order. Named
+// constants keep the positional references self-documenting (no index churn).
+const COUNTRY_TAB = "Country view";
+const COMPARISON_TAB = "Comparison view";
+const RESEARCH_TAB = "Research lab"; // U07 paired sample + scatter
+const PROVENANCE_TAB = "Provenance view";
+const BRIEFING_TAB = "AI briefing";
+const TABS = [COUNTRY_TAB, COMPARISON_TAB, RESEARCH_TAB, PROVENANCE_TAB, BRIEFING_TAB];
+const OVERVIEW_TAB = "Overview"; // U04 entry point; the original tabs keep their labels
+// Tabs that carry a component-free text-summary fallback. Research lab embeds
+// its preamble in markdown (pair_text_summary); AI briefing does not.
+const DATA_TABS = [COUNTRY_TAB, COMPARISON_TAB, RESEARCH_TAB, PROVENANCE_TAB];
 const DESKTOP = { width: 1440, height: 900 };
 const MOBILE = { width: 390, height: 844 };
 const STEP_TIMEOUT = 60_000;
@@ -222,7 +232,7 @@ async function waitApp(page) {
     state: "visible",
     timeout: STEP_TIMEOUT,
   });
-  await page.getByRole("tab", { name: TABS[0] }).waitFor({ timeout: STEP_TIMEOUT });
+  await page.getByRole("tab", { name: COUNTRY_TAB }).waitFor({ timeout: STEP_TIMEOUT });
   await page
     .waitForFunction(
       () => !document.querySelector('[data-testid="stStatusWidget"] img[alt="Running"]'),
@@ -269,7 +279,7 @@ async function clickTab(page, name, evidName, shots, observations, { checkSummar
   observations.push({ tab: name, stExceptionWidgets: exceptions, plotlyCharts: plotly, dataFrames: dataframes });
   if (exceptions > 0) throw new Error(`stException widget visible in tab "${name}"`);
   if (checkSummary) {
-    await assertTextSummary(page, name, observations, { requireValue: name === TABS[0] });
+    await assertTextSummary(page, name, observations, { requireValue: name === COUNTRY_TAB });
   }
   const file = path.join(EVID_DIR, `${evidName}.png`);
   await page.screenshot({ path: file, fullPage: true });
@@ -418,7 +428,7 @@ async function runU03Session(browser, name) {
   // sparse Findex survey series - 5 observed waves (2011/2014/2017/2021/2024)
   // over a 66-period 1960-2025 grid, 61 source-confirmed gaps. The chart opens
   // on the observed span (2011-2024); the survey note is metadata-gated ON.
-  await clickTab(page, TABS[0], `${name}-country-survey`, shots, observations, { checkSummary: true });
+  await clickTab(page, COUNTRY_TAB, `${name}-country-survey`, shots, observations, { checkSummary: true });
   await assertCoverageCaption(page, "country/account(sparse-survey)", observations, {
     observedValues: 5, gridPeriods: 66, sourceGaps: 61, survey: true, noData: false,
   });
@@ -428,7 +438,7 @@ async function runU03Session(browser, name) {
   // Comparison view: switch to a DENSE series (Real GDP growth). The coverage
   // headline still separates the two missingness kinds, the survey note is
   // gated OFF (GDP metadata never says "survey"), and the same toggle works.
-  await clickTab(page, TABS[1], `${name}-comparison-default`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison-default`, shots, observations, { checkSummary: true });
   await selectIndicator(page, "Real GDP growth");
   // U05: the comparison default is now <=3 covered; press "All covered" to
   // restore the dense multi-country flow this session verifies (the preset
@@ -444,8 +454,8 @@ async function runU03Session(browser, name) {
   steps.push("comparison-gdp+fullhistory");
 
   // Remaining tabs; briefing inspected only (no paid generation).
-  await clickTab(page, TABS[2], `${name}-provenance`, shots, observations, { checkSummary: true });
-  await clickTab(page, TABS[3], `${name}-briefing`, shots, observations);
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance`, shots, observations, { checkSummary: true });
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
   await briefingUntouched(page, name, steps);
   steps.push("tabs:provenance,briefing");
 
@@ -611,7 +621,7 @@ async function runU04Session(browser, name) {
   const tabLabels = (await page.getByRole("tab").allInnerTexts()).map((t) => t.trim());
   observations.push({ tabOrder: tabLabels });
   if (tabLabels[0] !== OVERVIEW_TAB || JSON.stringify(tabLabels.slice(1)) !== JSON.stringify(TABS))
-    throw new Error(`tab bar must be [Overview, ...original four], saw ${JSON.stringify(tabLabels)}`);
+    throw new Error(`tab bar must be [Overview, ...the five data/nav tabs in order], saw ${JSON.stringify(tabLabels)}`);
   await assertOverviewActive(page, "default-entry", USA_CARDS[0].value, observations);
   const usaShot = path.join(EVID_DIR, `${name}-overview-usa.png`);
   await page.screenshot({ path: usaShot, fullPage: true });
@@ -658,9 +668,9 @@ async function runU04Session(browser, name) {
     });
     // U05: the Comparison default is now <=3 covered; press "All covered"
     // so the visited comparison carries the full panel (preset exercised).
-    if (tab === TABS[1])
+    if (tab === COMPARISON_TAB)
       await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "u04-comparison");
-    if (tab === TABS[3]) await briefingUntouched(page, name, steps);
+    if (tab === BRIEFING_TAB) await briefingUntouched(page, name, steps);
     await page.getByRole("tab", { name: OVERVIEW_TAB }).click();
     await page.waitForTimeout(1500);
     await assertOverviewActive(page, `return-from-${tab}`, USA_CARDS[0].value, observations);
@@ -1032,7 +1042,7 @@ async function runU041Session(browser, name) {
   steps.push("overview-connect-all-dense-zero-bridges");
 
   // Country view: BRA + the real sparse Findex survey (default indicator).
-  await clickTab(page, TABS[0], `${name}-country-connect-all`, shots, observations, { checkSummary: true });
+  await clickTab(page, COUNTRY_TAB, `${name}-country-connect-all`, shots, observations, { checkSummary: true });
   let countryCharts = await extractCharts(page);
   if (countryCharts.length !== 1) throw new Error("Country view: expected 1 chart");
   if (!normText(countryCharts[0].title).includes("Account ownership"))
@@ -1108,10 +1118,10 @@ async function runU041Session(browser, name) {
   steps.push("country-change-CHN-mode-persisted");
 
   // Persistence: tab navigation (Comparison -> Country) keeps the mode.
-  await clickTab(page, TABS[1], `${name}-comparison-nav`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison-nav`, shots, observations, { checkSummary: true });
   if ((await displayModeValue(page)) !== "Connect All Observations")
     throw new Error("display mode lost on tab navigation");
-  await clickTab(page, TABS[0], `${name}-country-return`, shots, observations, { checkSummary: true });
+  await clickTab(page, COUNTRY_TAB, `${name}-country-return`, shots, observations, { checkSummary: true });
   if ((await displayModeValue(page)) !== "Connect All Observations")
     throw new Error("display mode lost on return to Country");
   countryCharts = await extractCharts(page);
@@ -1120,7 +1130,7 @@ async function runU041Session(browser, name) {
 
   // Comparison: all 10 economies on the survey series - per-country bridges
   // against the API (MEX's 2022 wave included), duplicate-free 10-entry legend.
-  await clickTab(page, TABS[1], `${name}-comparison-connect-all`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison-connect-all`, shots, observations, { checkSummary: true });
   // U05: the comparison default is now <=3 covered; press "All covered" to
   // restore the 10-economy survey flow (preset exercised, every expectation
   // below kept: 10 analytical traces, per-country API bridges, 10-entry legend).
@@ -1218,15 +1228,15 @@ async function runU041Session(browser, name) {
   steps.push("comparison-dense-mode-identity");
 
   // Provenance + briefing revisited; briefing inspected only (no generation).
-  await clickTab(page, TABS[2], `${name}-provenance`, shots, observations, { checkSummary: true });
-  await clickTab(page, TABS[3], `${name}-briefing`, shots, observations);
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance`, shots, observations, { checkSummary: true });
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
   await briefingUntouched(page, name, steps);
   if ((await displayModeValue(page)) !== "Connect All Observations") throw new Error("mode lost across provenance/briefing");
   steps.push("provenance+briefing-revisited");
 
   // Mobile 390x844: drive the selector through the collapsed sidebar; the
   // note must reach the MAIN area (the sidebar caption alone would not).
-  await clickTab(page, TABS[0], `${name}-country-pre-mobile`, shots, observations, { checkSummary: true });
+  await clickTab(page, COUNTRY_TAB, `${name}-country-pre-mobile`, shots, observations, { checkSummary: true });
   await page.setViewportSize(MOBILE);
   await page.waitForTimeout(1500);
   // Streamlit 1.68: the collapsed-sidebar control is stExpandSidebarButton
@@ -1721,7 +1731,7 @@ async function runU05Session(browser, name) {
   // Step 1: the Comparison default is at most three covered economies. On
   // account ownership the covered order is BRA,CHN,DEU,... so the default is
   // BRA/CHN/DEU with three analytical traces; the default rule is documented.
-  await clickTab(page, TABS[1], `${name}-comparison-default`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison-default`, shots, observations, { checkSummary: true });
   const defaultSel = await waitSelection(page, ["BRA", "CHN", "DEU"], "default");
   if (defaultSel.length > 3) throw new Error(`default selection ${defaultSel.length} > 3`);
   await waitComparisonLine(page, 3, "default");
@@ -1959,7 +1969,7 @@ async function runU05Session(browser, name) {
 
   // Step 8: mobile 390x844 - the radio is usable, bar + heatmap render, no
   // horizontal overflow. Chart-level captures reviewed.
-  await clickTab(page, TABS[1], `${name}-comparison-pre-mobile`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison-pre-mobile`, shots, observations, { checkSummary: true });
   await selectIndicator(page, "Account ownership");
   await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "mobile-all-covered");
   await page.setViewportSize(MOBILE);
@@ -1989,7 +1999,7 @@ async function runU05Session(browser, name) {
   steps.push("mobile-radio-bar-heatmap-no-overflow");
 
   // Briefing inspected only (no paid generation).
-  await clickTab(page, TABS[3], `${name}-briefing`, shots, observations);
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
   await briefingUntouched(page, name, steps);
   steps.push("briefing-inspected-only");
 
@@ -2159,7 +2169,7 @@ async function runU06Session(browser, name) {
 
   // Step 1: Comparison default (account, BRA/CHN/DEU) in RAW mode. Record the
   // raw figure for the switch-back identity pin.
-  await clickTab(page, TABS[1], `${name}-comparison-default`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison-default`, shots, observations, { checkSummary: true });
   await waitSelection(page, ["BRA", "CHN", "DEU"], "u06-default");
   await waitComparisonLine(page, 3, "u06-default");
   if ((await valueModeValue(page)) !== "Raw values") throw new Error("value mode default is not Raw values");
@@ -2335,10 +2345,10 @@ async function runU06Session(browser, name) {
   steps.push("mobile-indexed-no-overflow");
 
   // Step 8: revisit all tabs; briefing inspected only (no paid generation).
-  await clickTab(page, TABS[0], `${name}-country`, shots, observations, { checkSummary: true });
-  await clickTab(page, TABS[2], `${name}-provenance`, shots, observations);
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance`, shots, observations);
   await clickTab(page, OVERVIEW_TAB, `${name}-overview`, shots, observations);
-  await clickTab(page, TABS[3], `${name}-briefing`, shots, observations);
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
   await briefingUntouched(page, name, steps);
   steps.push("all-tabs-revisited-briefing-inspected-only");
 
@@ -2347,6 +2357,619 @@ async function runU06Session(browser, name) {
   return {
     session: name,
     mode: "u06-indexed",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
+// --- U07: paired sample + scatter (Research lab) -----------------------------
+// Independent JS re-derivation of build_pair_sample (evidence/U07/contract.md),
+// mirroring /tmp/u07_pairs_expect.js (verified bit-for-bit against the Python
+// real-data pins). The in-browser API-identity gate asserts the rendered
+// scatter's x/y/customdata EQUAL this expectation exactly, and the ACCEPTANCE:
+// visible scatter point count == pairs-table rows == exported CSV data rows.
+const PAIR_STEP = { monthly: 1, quarterly: 3, annual: 12 };
+const PAIR_FREQ = {
+  unemployment_rate: "annual", cpi_inflation: "annual", gdp_real_growth: "annual",
+  policy_rate: "monthly", internet_users_pct: "annual", account_ownership_pct: "annual",
+};
+const PAIR_MODE_LABELS = ["Within-country time series", "Cross-sectional (one period)"];
+const PAIR_TRANSFORM_LABELS = ["Level (raw)", "Year-over-year % change", "Percentage-point change (1 step)"];
+const PAIR_PRESETS = [
+  { key: "phillips", label: "Phillips curve" },
+  { key: "okun", label: "Okun" },
+  { key: "policy_rate", label: "Policy rate" },
+  { key: "financial_inclusion", label: "Financial inclusion" },
+];
+const PAIR_CSV_HEADER = [
+  "country_iso3", "x_period", "y_period", "x_value", "y_value", "x_unit", "y_unit",
+  "x_vintage", "y_vintage", "x_evidence_label", "y_evidence_label", "x_quality_grade",
+  "y_quality_grade", "x_transform", "y_transform", "lag_steps", "frequency", "mode",
+  "aggregation", "x_aggregation_n", "y_aggregation_n",
+].join(",");
+const PAIRING_NOTE =
+  "Each point is one auditable pair: X at t-k paired with Y at t (positive k). " +
+  "Transforms are applied before pairing on exact calendar keys; missing legs " +
+  "are excluded, never filled. Association is not causation; time-series pairs " +
+  "are serially correlated, so treat any pattern as descriptive, not inference.";
+const LAG_NOTE =
+  "Lag k (frequency steps): X is taken k steps before Y. k=0 pairs the same " +
+  "period. Calendar keys are exact (a missing month breaks the pair); pairs " +
+  "never shift by row number across a gap.";
+const CROSS_SECTION_NOTE =
+  "Cross-sectional sample: one pair per economy at a single common observed " +
+  "period (lag forced to 0). This is not a within-country time series.";
+
+// Full-pagination observations; country omitted when null (all countries).
+async function pairObs(indicatorId, countryIso3) {
+  const rows = []; let offset = 0;
+  for (;;) {
+    const q = new URLSearchParams({ indicator_id: indicatorId, latest_vintage: "true", limit: "500", offset: String(offset) });
+    if (countryIso3) q.set("country_iso3", countryIso3);
+    const res = await fetch(`${API_URL}/observations?${q}`, { signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`API /observations -> ${res.status} (${indicatorId}/${countryIso3})`);
+    const total = Number(res.headers.get("x-total-count"));
+    const pr = await res.json(); rows.push(...pr); offset += pr.length;
+    if (!pr.length || (total && offset >= total) || (!total && pr.length < 500)) break;
+  }
+  return rows;
+}
+// One row per (country, period) = max vintage (ISO-date string compare).
+function pairLatestByPeriod(rows) {
+  const best = new Map();
+  for (const r of rows) {
+    const k = r.country_iso3 + "|" + r.period;
+    const cur = best.get(k);
+    if (!cur || r.vintage > cur.vintage) best.set(k, r);
+  }
+  return best;
+}
+// Exact calendar shift by months, day clamped (mirrors transforms._shift_months).
+function pairShiftMonths(iso, months) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const total = (y * 12 + (m - 1)) + months;
+  const ny = Math.floor(total / 12), nm = (total % 12) + 1;
+  const dim = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  const nd = Math.min(d, dim);
+  return `${ny}-${String(nm).padStart(2, "0")}-${String(nd).padStart(2, "0")}`;
+}
+// Exactly-rounded (Shewchuk) sum == CPython 3.12+ builtin sum() / math.fsum.
+// A naive JS reduce differs in the last bit for some policy years; this matches
+// Python bit-for-bit (verified across all 73 policy years, 0 mismatches).
+function pairFsum(vals) {
+  const partials = [];
+  for (let x of vals) {
+    let i = 0;
+    for (let y of partials) {
+      if (Math.abs(x) < Math.abs(y)) { const t = x; x = y; y = t; }
+      const hi = x + y, lo = y - (hi - x);
+      if (lo) partials[i++] = lo;
+      x = hi;
+    }
+    partials.length = i;
+    partials.push(x);
+  }
+  let s = 0;
+  for (const p of partials) s += p;
+  return s;
+}
+// Transform BEFORE pairing: level identity / yoy(12mo, zero-base guard) /
+// pp_change(one freq step). Missing input -> excluded (never zero-filled).
+function pairTransformMap(rows, country, transform, freq) {
+  const pts = [...pairLatestByPeriod(rows).values()].filter((r) => r.country_iso3 === country)
+    .sort((a, b) => (a.period < b.period ? -1 : 1));
+  const out = new Map();
+  if (transform === "level") {
+    for (const r of pts) if (r.value !== null) out.set(r.period, { value: r.value, row: r });
+    return out;
+  }
+  const lagMonths = transform === "yoy" ? 12 : PAIR_STEP[freq];
+  const byPeriod = new Map(pts.map((r) => [r.period, r]));
+  for (const r of pts) {
+    const prior = byPeriod.get(pairShiftMonths(r.period, -lagMonths));
+    if (r.value === null || !prior || prior.value === null) continue;
+    if (transform === "yoy") {
+      if (prior.value === 0) continue;
+      out.set(r.period, { value: ((r.value - prior.value) / prior.value) * 100.0, row: r });
+    } else {
+      out.set(r.period, { value: r.value - prior.value, row: r });
+    }
+  }
+  return out;
+}
+// annual_mean of OBSERVED members (missing never counted/filled); count disclosed,
+// vintage = max contributor, evidence "real" iff every contributor real, quality
+// "ungraded" (an aggregate is not a raw observation).
+function pairAnnualMean(rows, country) {
+  const byYear = new Map();
+  for (const r of pairLatestByPeriod(rows).values()) {
+    if (r.country_iso3 !== country || r.value === null) continue;
+    const yr = r.period.slice(0, 4);
+    if (!byYear.has(yr)) byYear.set(yr, []);
+    byYear.get(yr).push(r);
+  }
+  const out = new Map();
+  for (const [yr, rs0] of byYear) {
+    const rs = rs0.slice().sort((a, b) => (a.period < b.period ? -1 : 1));
+    out.set(`${yr}-01-01`, {
+      value: pairFsum(rs.map((r) => r.value)) / rs.length,
+      n: rs.length,
+      vintage: rs.map((r) => r.vintage).sort().pop(),
+      evidence: rs.every((r) => r.evidence_label === "real") ? "real" : "excluded",
+      quality: "ungraded",
+    });
+  }
+  return out;
+}
+// Normalize a leg map entry (level/transform carry .row; aggregate carries fields).
+function pairLeg(entry) {
+  if (entry.row) {
+    const r = entry.row;
+    return { value: entry.value, vintage: r.vintage, evidence: r.evidence_label, quality: r.quality_grade, n: null };
+  }
+  return { value: entry.value, vintage: entry.vintage, evidence: entry.evidence, quality: entry.quality, n: entry.n };
+}
+// time_series: X at t-k*step paired with Y at t (exact calendar keys). A pair
+// requires BOTH transformed legs observed. Sorted (y_period, x_period).
+function pairTimeSeries(xMap, yMap, lagSteps, freq, country) {
+  const pairs = [];
+  for (const [t, yEntry] of [...yMap.entries()].sort()) {
+    const xIso = pairShiftMonths(t, -lagSteps * PAIR_STEP[freq]);
+    const xEntry = xMap.get(xIso);
+    if (!xEntry) continue;
+    const x = pairLeg(xEntry), y = pairLeg(yEntry);
+    pairs.push({
+      country_iso3: country, x_period: xIso, y_period: t,
+      x_value: x.value, y_value: y.value, x_vintage: x.vintage, y_vintage: y.vintage,
+      x_evidence: x.evidence, y_evidence: y.evidence, x_quality: x.quality, y_quality: y.quality,
+      x_n: x.n, y_n: y.n,
+    });
+  }
+  return pairs.sort((a, b) => (a.y_period < b.y_period ? -1 : a.y_period > b.y_period ? 1 : a.x_period < b.x_period ? -1 : 1));
+}
+// cross_section: latest COMMON observed period across all countries (both legs);
+// one pair per country observed there (lag forced 0).
+function pairCrossSection(xRows, yRows, countries) {
+  const xb = pairLatestByPeriod(xRows), yb = pairLatestByPeriod(yRows);
+  const obsPeriods = (bm, c) => new Set([...bm.values()].filter((r) => r.country_iso3 === c && r.value !== null).map((r) => r.period));
+  let common = null;
+  if (countries.length) {
+    const sets = countries.map((c) => ({ x: obsPeriods(xb, c), y: obsPeriods(yb, c) }));
+    const inter = [...sets[0].x].filter((p) => sets.every((s) => s.x.has(p) && s.y.has(p))).sort();
+    common = inter.length ? inter[inter.length - 1] : null;
+  }
+  const pairs = [];
+  if (common) {
+    for (const c of countries) {
+      const xr = [...xb.values()].find((r) => r.country_iso3 === c && r.period === common && r.value !== null);
+      const yr = [...yb.values()].find((r) => r.country_iso3 === c && r.period === common && r.value !== null);
+      if (xr && yr) pairs.push({
+        country_iso3: c, x_period: common, y_period: common,
+        x_value: xr.value, y_value: yr.value, x_vintage: xr.vintage, y_vintage: yr.vintage,
+        x_evidence: xr.evidence_label, y_evidence: yr.evidence_label,
+        x_quality: xr.quality_grade, y_quality: yr.quality_grade, x_n: null, y_n: null,
+      });
+    }
+  }
+  return { common, pairs };
+}
+// Dispatcher: re-derive the expected paired sample from the live API.
+async function pairExpectation({ xIndicator, yIndicator, mode, lagSteps, xTransform, yTransform, aggregation, countries }) {
+  const xFreq = PAIR_FREQ[xIndicator], yFreq = PAIR_FREQ[yIndicator];
+  const compatible = xFreq === yFreq;
+  const xRows = await pairObs(xIndicator, null);
+  const yRows = await pairObs(yIndicator, null);
+  if (mode === "cross_section") {
+    const { common, pairs } = pairCrossSection(xRows, yRows, countries);
+    return { mode, common, pairs, count: pairs.length, countries: [...new Set(pairs.map((p) => p.country_iso3))], aggregation: null };
+  }
+  const country = countries[0];
+  const appliedAgg = !compatible && aggregation === "annual_mean" && (xFreq === "annual" || yFreq === "annual") ? "annual_mean" : null;
+  const xMap = appliedAgg && xFreq !== "annual" ? pairAnnualMean(xRows, country) : pairTransformMap(xRows, country, xTransform, xFreq);
+  const yMap = appliedAgg && yFreq !== "annual" ? pairAnnualMean(yRows, country) : pairTransformMap(yRows, country, yTransform, yFreq);
+  const freq = appliedAgg ? "annual" : xFreq;
+  const pairs = pairTimeSeries(xMap, yMap, lagSteps, freq, country);
+  return { mode, common: null, pairs, count: pairs.length, countries: [country], aggregation: appliedAgg };
+}
+
+// The scatter is an EXCLUDED chart type: markers only, NO display modes, NO
+// episode bands, NO fit line. hovertext is a 1-D array of per-point strings
+// (unlike the heatmap's 2-D grid), so extract it as strings, not char arrays.
+async function extractResearchChart(page) {
+  const loc = page.locator(".st-key-research-lab-chart .js-plotly-plot").first();
+  await loc.waitFor({ timeout: STEP_TIMEOUT });
+  return loc.evaluate((el) => ({
+    title: (el.layout && el.layout.title && el.layout.title.text) || "",
+    xaxisTitle: (el.layout && el.layout.xaxis && el.layout.xaxis.title && el.layout.xaxis.title.text) || "",
+    yaxisTitle: (el.layout && el.layout.yaxis && el.layout.yaxis.title && el.layout.yaxis.title.text) || "",
+    shapes: (el.layout && el.layout.shapes) || [],
+    traces: (el.data || []).map((t) => ({
+      type: t.type, name: t.name, mode: t.mode, showlegend: t.showlegend,
+      x: Array.from(t.x || []), y: Array.from(t.y || []),
+      customdata: t.customdata ? Array.from(t.customdata, (r) => Array.from(r)) : null,
+      hovertext: t.hovertext ? Array.from(t.hovertext, (h) => String(h)) : null,
+      hovertemplate: t.hovertemplate || null,
+      markerColor: (t.marker && t.marker.color) || null,
+      markerSymbol: (t.marker && t.marker.symbol) || null,
+    })),
+  }));
+}
+const isScatterTrace = (t) => t.type === "scatter" && t.mode === "markers";
+
+// Content-based readiness: the keyed scatter carries exactly n marker points.
+async function waitResearchScatter(page, n, scope) {
+  await page.waitForFunction((count) => {
+    const el = document.querySelector(".st-key-research-lab-chart .js-plotly-plot");
+    if (!el || el.getClientRects().length === 0) return false;
+    const traces = (el.data || []).filter((t) => t.type === "scatter" && t.mode === "markers");
+    return traces.reduce((s, t) => s + (t.x ? t.x.length : 0), 0) === count;
+  }, n, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1000);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException waiting for research scatter (${scope})`);
+}
+
+// Assert the rendered scatter EQUALS the independent expectation: one marker
+// trace per country, raw x/y, the 9-column customdata audit, full-repr hover,
+// legend iff multi-country, NO shapes (no bands / no fit line). Returns the
+// visible point count (the acceptance's "visible count").
+function assertScatterIdentity(chart, exp, scope, observations) {
+  if (chart.shapes.length !== 0) throw new Error(`${scope}: scatter carries shapes (bands/fit line are excluded)`);
+  const traces = chart.traces.filter(isScatterTrace);
+  if (traces.length !== exp.countries.length)
+    throw new Error(`${scope}: scatter trace count ${traces.length} != expected countries ${exp.countries.length}`);
+  const multi = exp.countries.length > 1;
+  let total = 0;
+  for (const c of exp.countries) {
+    const t = traces.find((tr) => tr.name === c);
+    if (!t) throw new Error(`${scope}: no scatter trace for ${c}`);
+    const cp = exp.pairs.filter((p) => p.country_iso3 === c);
+    if (!sameJson(t.x, cp.map((p) => p.x_value))) throw new Error(`${scope} ${c}: scatter x != independent paired X values`);
+    if (!sameJson(t.y, cp.map((p) => p.y_value))) throw new Error(`${scope} ${c}: scatter y != independent paired Y values`);
+    if (t.showlegend !== multi) throw new Error(`${scope} ${c}: showlegend ${t.showlegend} != ${multi}`);
+    const cd = cp.map((p) => [p.country_iso3, p.x_period, p.y_period, p.x_vintage, p.y_vintage, p.x_evidence, p.y_evidence, p.x_quality, p.y_quality]);
+    if (!sameJson(t.customdata, cd)) throw new Error(`${scope} ${c}: customdata != the 9-column pair audit`);
+    for (let i = 0; i < cp.length; i++) {
+      const ht = t.hovertext ? String(t.hovertext[i]) : "";
+      if (!ht.includes(pyFloatRepr(cp[i].x_value)) || !ht.includes(pyFloatRepr(cp[i].y_value)))
+        throw new Error(`${scope} ${c}: hovertext[${i}] does not disclose full-precision X/Y`);
+    }
+    total += t.x.length;
+  }
+  if (total !== exp.count) throw new Error(`${scope}: visible scatter points ${total} != expected ${exp.count}`);
+  observations.push({ scope, scatterTraces: traces.length, scatterPoints: total, expectedCount: exp.count, showlegend: multi, shapes: chart.shapes.length });
+  return total;
+}
+
+// The pairs table is identified by its 13-column header signature (dataframes
+// carry no st-key class in this Streamlit build). aria-rowcount is the FULL row
+// count (glide-data-grid virtualizes the rendered window).
+async function researchPairsTable(page) {
+  const grids = page.locator('[data-testid="stDataFrame"] [role="grid"]');
+  const n = await grids.count();
+  for (let i = 0; i < n; i++) {
+    const info = await grids.nth(i).evaluate((el) => {
+      const headers = [...el.querySelectorAll('[role="columnheader"]')].map((h) => (h.textContent || "").trim());
+      return { headers, ariaRowCount: Number(el.getAttribute("aria-rowcount")) };
+    });
+    if (info.headers[0] === "Country" && info.headers.includes("X period") && info.headers.includes("X value") && info.headers.includes("X evidence"))
+      return info;
+  }
+  throw new Error("Research lab pairs table not found by its header signature");
+}
+
+// Capture the pairs CSV download: exact 21-column header, ONE data row per point.
+async function capturePairsCsv(page, scope) {
+  const btn = page.locator(".st-key-research-lab-export button").first();
+  await btn.waitFor({ timeout: STEP_TIMEOUT });
+  const label = (await btn.innerText()).trim();
+  if (label !== "Download pairs CSV") throw new Error(`${scope}: export label "${label}" != "Download pairs CSV"`);
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: STEP_TIMEOUT }),
+    btn.click(),
+  ]);
+  const suggested = download.suggestedFilename();
+  const content = fs.readFileSync(await download.path(), "utf8");
+  const lines = content.split(/\r\n/).filter((l) => l.length > 0);
+  if (lines[0] !== PAIR_CSV_HEADER) throw new Error(`${scope}: CSV header != the pinned 21-column header`);
+  return { suggested, dataRows: lines.length - 1, content };
+}
+
+// --- Research lab control drivers (stable keys; content-based readiness) ------
+async function pressPairPreset(page, key, observations, scope) {
+  const preset = PAIR_PRESETS.find((p) => p.key === key);
+  const btn = page.locator(`.st-key-research-lab-preset-${key} button`).first();
+  await btn.waitFor({ timeout: STEP_TIMEOUT });
+  const text = (await btn.innerText()).trim();
+  if (text !== preset.label) throw new Error(`preset button label "${text}" != "${preset.label}"`);
+  await btn.click();
+  await page.waitForTimeout(2500);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after pair preset "${preset.label}" (${scope})`);
+  observations.push({ pairPreset: scope, key, label: preset.label, stExceptionWidgets: exc });
+  log(`pair preset -> ${preset.label} (${scope})`);
+}
+async function setPairLag(page, value, observations, scope) {
+  const input = page.locator(".st-key-research-lab-lag input").first();
+  await input.waitFor({ timeout: STEP_TIMEOUT });
+  await input.fill(String(value));
+  await input.press("Enter");
+  await page.waitForTimeout(2000);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after lag ${value} (${scope})`);
+  observations.push({ pairLag: scope, value, stExceptionWidgets: exc });
+}
+async function setPairAggregate(page, on, observations, scope) {
+  const cb = page.locator(".st-key-research-lab-aggregate").first();
+  await cb.waitFor({ timeout: STEP_TIMEOUT });
+  const input = cb.locator('input[type="checkbox"]').first();
+  const before = await input.isChecked();
+  if (before !== on) await cb.click();
+  await page.waitForFunction((want) => {
+    const el = document.querySelector(".st-key-research-lab-aggregate input[type='checkbox']");
+    return el && el.checked === want;
+  }, on, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(2000);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after aggregate=${on} (${scope})`);
+  observations.push({ pairAggregate: scope, on, stExceptionWidgets: exc });
+}
+async function setPairWindow(page, start, end, observations, scope) {
+  for (const [label, value] of [["Y window start (inclusive)", start], ["Y window end (inclusive)", end]]) {
+    const box = page.getByLabel(label, { exact: true }).first();
+    await box.waitFor({ timeout: STEP_TIMEOUT });
+    const options = page.locator('[role="option"]');
+    let opened = false;
+    for (let attempt = 0; attempt < 6 && !opened; attempt++) {
+      await box.click({ timeout: 10_000 });
+      opened = await options.first().waitFor({ state: "visible", timeout: 4_000 }).then(() => true, () => false);
+    }
+    if (!opened) throw new Error(`pair window dropdown did not open (${scope})`);
+    // The react-aria listbox VIRTUALIZES long option lists: the served Y grid
+    // spans 66 periods (1960-2025) but only ~11 options render at a time, so a
+    // far-down date (e.g. 2024-01-01) is NOT in the DOM until filtered. Type the
+    // exact value into the searchable combobox to filter the list to the target,
+    // then click it. The selected-value assertion is unchanged (exact option).
+    await box.fill(value);
+    await page.waitForTimeout(800);
+    const target = options.filter({ hasText: value }).first();
+    await target.waitFor({ state: "visible", timeout: STEP_TIMEOUT });
+    await target.click();
+    await page.waitForTimeout(1500);
+  }
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after window ${start}..${end} (${scope})`);
+  observations.push({ pairWindow: scope, start, end, stExceptionWidgets: exc });
+}
+
+// U07 changed-flow session on real data: the Research lab paired sample +
+// scatter. Default Phillips (34 pairs, summary-first, notes, scatter==API,
+// acceptance visible==exported), calendar-exact lag 1 (33), Okun pp_change
+// hand pin, the policy incompatible-frequency guard + documented annual-mean
+// bridge (65, fsum hand pins, ungraded/real provenance), the financial-inclusion
+// cross-section (10 @2024, multi-country legend), the reversed-window honest
+// state, cache neutrality, mobile, all tabs revisited. Briefing inspected only
+// (no paid generation). NO regression / fit line / causal claim (U08 owns those).
+async function runU07Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  let apiRequests = 0;
+  page.on("request", (r) => { if (r.url().includes("/observations")) apiRequests += 1; });
+
+  log(`session ${name} (u07-research-lab): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Step 1: Research lab default = Phillips USA time_series lag 0 level/level.
+  await clickTab(page, RESEARCH_TAB, `${name}-research-default`, shots, observations, { checkSummary: true });
+  // Summary FIRST: a visible markdown block embeds the preamble + names the
+  // sample. Filter on BOTH the preamble and "Paired sample" so the tab HEADER
+  // ("Research lab - paired sample and scatter", a case-insensitive hasText
+  // match) is never mistaken for the summary body.
+  const summaryMd = await page.locator('[data-testid="stMarkdownContainer"]:visible')
+    .filter({ hasText: SUMMARY_PREAMBLE })
+    .filter({ hasText: "Paired sample" }).first().innerText();
+  if (!summaryMd.includes(SUMMARY_PREAMBLE)) throw new Error("Research lab summary does not embed the preamble");
+  if (!summaryMd.includes("34 pairs")) throw new Error(`default Phillips summary does not name 34 pairs: ${normText(summaryMd).slice(0, 160)}`);
+  const caps1 = await visibleCaptions(page);
+  if (!caps1.some((t) => normText(t) === PAIRING_NOTE)) throw new Error("PAIRING_NOTE caption missing");
+  if (!caps1.some((t) => normText(t) === LAG_NOTE)) throw new Error("LAG_NOTE caption missing");
+  // Sample-mode radio offers EXACTLY the pinned vocabulary, default time series.
+  const modeOpts1 = await page.locator('.st-key-research-lab-mode [data-testid="stRadioOption"]')
+    .evaluateAll((els) => els.map((el) => (el.textContent || "").trim()));
+  if (!sameJson(modeOpts1, PAIR_MODE_LABELS)) throw new Error(`pair mode options ${JSON.stringify(modeOpts1)} != ${JSON.stringify(PAIR_MODE_LABELS)}`);
+  const modeChecked1 = await page.locator('.st-key-research-lab-mode [data-testid="stRadioOption"]').evaluateAll((els) => {
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return hit ? (hit.textContent || "").trim() : null;
+  });
+  if (modeChecked1 !== PAIR_MODE_LABELS[0]) throw new Error(`default pair mode "${modeChecked1}" != "${PAIR_MODE_LABELS[0]}"`);
+  const expPhillips = await pairExpectation({ xIndicator: "unemployment_rate", yIndicator: "cpi_inflation", mode: "time_series", lagSteps: 0, xTransform: "level", yTransform: "level", aggregation: null, countries: ["USA"] });
+  if (expPhillips.count !== 34) throw new Error(`independent Phillips expectation ${expPhillips.count} != pinned 34`);
+  await waitResearchScatter(page, 34, "phillips-default");
+  const chart1 = await extractResearchChart(page);
+  const visible1 = assertScatterIdentity(chart1, expPhillips, "phillips-default", observations);
+  // Real-data hand pin @2024: X=4.022 Y=2.94952520485207, both vintage 2026-09-10.
+  const hand1 = expPhillips.pairs.find((p) => p.y_period === "2024-01-01");
+  if (hand1.x_value !== 4.022 || hand1.y_value !== 2.94952520485207 || hand1.x_vintage !== "2026-09-10" || hand1.y_vintage !== "2026-09-10")
+    throw new Error(`Phillips 2024 hand pin mismatch: ${JSON.stringify(hand1)}`);
+  // ACCEPTANCE: visible scatter count == pairs-table rows == exported CSV rows.
+  const tbl1 = await researchPairsTable(page);
+  const csv1 = await capturePairsCsv(page, "phillips-default");
+  if (csv1.suggested !== "macropulse-pairs-unemployment_rate-cpi_inflation.csv") throw new Error(`pairs CSV filename ${csv1.suggested} incorrect`);
+  if (!(visible1 === 34 && csv1.dataRows === 34 && (tbl1.ariaRowCount === 34 || tbl1.ariaRowCount === 35)))
+    throw new Error(`ACCEPTANCE fail: visible ${visible1}, CSV rows ${csv1.dataRows}, table aria-rowcount ${tbl1.ariaRowCount} (expected 34)`);
+  observations.push({ u07AcceptancePhillips: { visible: visible1, csvRows: csv1.dataRows, tableAriaRowCount: tbl1.ariaRowCount, header: PAIR_CSV_HEADER } });
+  await chartShot(page, "research-lab-chart", `${name}-step1-phillips-scatter`, shots);
+  await fullShot(page, `${name}-step1-phillips`, shots);
+  steps.push("phillips-default-34-summary-first-acceptance");
+
+  // Step 2: calendar-exact lag 1 -> 33 pairs (earliest Y 1991 loses its pair:
+  // X at 1990 absent). Cache neutrality: a lag change costs ZERO extra requests.
+  const reqBeforeLag = apiRequests;
+  await setPairLag(page, 1, observations, "phillips-lag1");
+  const expLag1 = await pairExpectation({ xIndicator: "unemployment_rate", yIndicator: "cpi_inflation", mode: "time_series", lagSteps: 1, xTransform: "level", yTransform: "level", aggregation: null, countries: ["USA"] });
+  if (expLag1.count !== 33) throw new Error(`independent lag-1 expectation ${expLag1.count} != pinned 33`);
+  const firstLag1 = expLag1.pairs[0];
+  if (firstLag1.y_period !== "1992-01-01" || firstLag1.x_period !== "1991-01-01")
+    throw new Error(`lag-1 first pair ${JSON.stringify(firstLag1)} != Y1992/X1991 (calendar-exact)`);
+  await waitResearchScatter(page, 33, "phillips-lag1");
+  const visibleLag1 = assertScatterIdentity(await extractResearchChart(page), expLag1, "phillips-lag1", observations);
+  const csvLag1 = await capturePairsCsv(page, "phillips-lag1");
+  if (!(visibleLag1 === 33 && csvLag1.dataRows === 33)) throw new Error(`lag-1 acceptance fail: visible ${visibleLag1}, CSV ${csvLag1.dataRows}`);
+  if (apiRequests !== reqBeforeLag) throw new Error(`lag change cost ${apiRequests - reqBeforeLag} extra API requests (must be cache-neutral)`);
+  observations.push({ u07Lag1: { visible: visibleLag1, csvRows: csvLag1.dataRows, firstPair: firstLag1, extraApiRequests: apiRequests - reqBeforeLag } });
+  await chartShot(page, "research-lab-chart", `${name}-step2-lag1-scatter`, shots);
+  steps.push("calendar-exact-lag1-33-cache-neutral");
+  await setPairLag(page, 0, observations, "phillips-lag-restore");
+  await waitResearchScatter(page, 34, "phillips-lag-restore");
+
+  // Step 3: Okun preset (gdp level X / unemployment pp_change Y). 34 pairs;
+  // hand @2025 Y(pp_change)=0.17600000000000016. Y transform label pinned.
+  await pressPairPreset(page, "okun", observations, "okun");
+  const yTransformVal = await page.getByLabel("Y transform", { exact: true }).first().inputValue();
+  if (yTransformVal.trim() !== "Percentage-point change (1 step)") throw new Error(`Okun Y transform "${yTransformVal}" != pp_change label`);
+  const expOkun = await pairExpectation({ xIndicator: "gdp_real_growth", yIndicator: "unemployment_rate", mode: "time_series", lagSteps: 0, xTransform: "level", yTransform: "pp_change", aggregation: null, countries: ["USA"] });
+  if (expOkun.count !== 34) throw new Error(`independent Okun expectation ${expOkun.count} != pinned 34`);
+  await waitResearchScatter(page, 34, "okun");
+  const visibleOkun = assertScatterIdentity(await extractResearchChart(page), expOkun, "okun", observations);
+  const handOkun = expOkun.pairs.find((p) => p.y_period === "2025-01-01");
+  if (handOkun.y_value !== 0.17600000000000016 || handOkun.x_value !== 2.16138195623856)
+    throw new Error(`Okun 2025 hand pin mismatch: ${JSON.stringify(handOkun)}`);
+  const csvOkun = await capturePairsCsv(page, "okun");
+  if (!(visibleOkun === 34 && csvOkun.dataRows === 34)) throw new Error(`Okun acceptance fail: visible ${visibleOkun}, CSV ${csvOkun.dataRows}`);
+  observations.push({ u07Okun: { visible: visibleOkun, csvRows: csvOkun.dataRows, hand2025: handOkun } });
+  await chartShot(page, "research-lab-chart", `${name}-step3-okun-scatter`, shots);
+  steps.push("okun-pp-change-34-hand-pin");
+
+  // Step 4: Policy rate preset (monthly X vs annual Y -> incompatible). The
+  // documented annual-mean bridge yields 65 pairs; fsum hand pins; the X leg is
+  // quality "ungraded", evidence "real" (all contributors real). Unchecking the
+  // bridge restores the explicit unavailable state (NO chart, NO export).
+  await pressPairPreset(page, "policy_rate", observations, "policy");
+  const expPolicy = await pairExpectation({ xIndicator: "policy_rate", yIndicator: "cpi_inflation", mode: "time_series", lagSteps: 0, xTransform: "level", yTransform: "level", aggregation: "annual_mean", countries: ["USA"] });
+  if (expPolicy.count !== 65) throw new Error(`independent policy expectation ${expPolicy.count} != pinned 65`);
+  await waitResearchScatter(page, 65, "policy-agg");
+  const chartPolicy = await extractResearchChart(page);
+  const visiblePolicy = assertScatterIdentity(chartPolicy, expPolicy, "policy-agg", observations);
+  const hand2024 = expPolicy.pairs.find((p) => p.y_period === "2024-01-01");
+  const hand1960 = expPolicy.pairs.find((p) => p.y_period === "1960-01-01");
+  if (hand2024.x_value !== 5.1433333333333335 || hand2024.x_n !== 12 || hand2024.x_quality !== "ungraded" || hand2024.x_evidence !== "real")
+    throw new Error(`policy 2024 hand pin mismatch: ${JSON.stringify(hand2024)}`);
+  if (hand1960.x_value !== 3.2158333333333338 || hand1960.x_n !== 12)
+    throw new Error(`policy 1960 fsum hand pin mismatch: ${JSON.stringify(hand1960)}`);
+  const capsPolicy = await visibleCaptions(page);
+  if (!capsPolicy.some((t) => normText(t).includes("annual_mean") || normText(t).includes("Documented aggregation"))) throw new Error("aggregation note caption missing");
+  const csvPolicy = await capturePairsCsv(page, "policy-agg");
+  if (!(visiblePolicy === 65 && csvPolicy.dataRows === 65)) throw new Error(`policy acceptance fail: visible ${visiblePolicy}, CSV ${csvPolicy.dataRows}`);
+  if (!csvPolicy.content.includes("annual_mean")) throw new Error("policy CSV does not disclose the annual_mean aggregation");
+  observations.push({ u07PolicyAgg: { visible: visiblePolicy, csvRows: csvPolicy.dataRows, hand2024, hand1960 } });
+  await chartShot(page, "research-lab-chart", `${name}-step4-policy-agg-scatter`, shots);
+  // Uncheck the bridge -> explicit incompatible-frequency unavailable state.
+  await setPairAggregate(page, false, observations, "policy-guard");
+  await page.waitForFunction(() => {
+    const chart = document.querySelector(".st-key-research-lab-chart .js-plotly-plot");
+    const chartVisible = chart && chart.getClientRects().length > 0;
+    const alert = [...document.querySelectorAll('[data-testid="stAlert"]')].some((el) => el.getClientRects().length > 0 && /incompatible|compatible frequencies|annual/i.test(el.textContent || ""));
+    return !chartVisible && alert;
+  }, { timeout: STEP_TIMEOUT });
+  if ((await page.locator(".st-key-research-lab-export").count()) !== 0) throw new Error("pairs export persists in the incompatible-frequency guard state");
+  const guardAlert = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!/policy_rate/.test(guardAlert) || !/monthly/.test(guardAlert) || !/annual/.test(guardAlert)) throw new Error("guard alert does not name both indicators + frequencies");
+  observations.push({ u07PolicyGuard: { alert: normText(guardAlert).slice(0, 200), exportPresent: false } });
+  await fullShot(page, `${name}-step4-policy-guard`, shots);
+  // Re-check -> 65 pairs restored.
+  await setPairAggregate(page, true, observations, "policy-restore");
+  await waitResearchScatter(page, 65, "policy-restore");
+  steps.push("policy-incompatible-guard+annual-mean-65-fsum-pins");
+
+  // Step 5: Financial inclusion cross-section (internet X / account Y). 10 pairs
+  // at the latest common observed period 2024-01-01; multi-country legend; lag
+  // forced 0; CROSS_SECTION_NOTE; per-country hand pins.
+  await pressPairPreset(page, "financial_inclusion", observations, "fi");
+  const modeVal = await page.locator('.st-key-research-lab-mode [data-testid="stRadioOption"]').evaluateAll((els) => {
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return hit ? (hit.textContent || "").trim() : null;
+  });
+  if (modeVal !== "Cross-sectional (one period)") throw new Error(`FI mode "${modeVal}" != cross_section label`);
+  const capsFi = await visibleCaptions(page);
+  if (!capsFi.some((t) => normText(t) === CROSS_SECTION_NOTE)) throw new Error("CROSS_SECTION_NOTE caption missing");
+  const fiCountries = ["BRA", "CHN", "DEU", "GBR", "IND", "JPN", "KOR", "MEX", "USA", "ZAF"];
+  const expFi = await pairExpectation({ xIndicator: "internet_users_pct", yIndicator: "account_ownership_pct", mode: "cross_section", lagSteps: 0, xTransform: "level", yTransform: "level", aggregation: null, countries: fiCountries });
+  if (expFi.count !== 10 || expFi.common !== "2024-01-01") throw new Error(`independent FI expectation ${expFi.count}@${expFi.common} != pinned 10@2024-01-01`);
+  await waitResearchScatter(page, 10, "fi");
+  const chartFi = await extractResearchChart(page);
+  const visibleFi = assertScatterIdentity(chartFi, expFi, "fi", observations);
+  if (!chartFi.title.includes("2024-01-01")) throw new Error("FI scatter title does not name the cross-section period");
+  const usaFi = expFi.pairs.find((p) => p.country_iso3 === "USA");
+  if (usaFi.x_value !== 94.69380188 || usaFi.y_value !== 97.0230983290589) throw new Error(`FI USA hand pin mismatch: ${JSON.stringify(usaFi)}`);
+  const csvFi = await capturePairsCsv(page, "fi");
+  if (!(visibleFi === 10 && csvFi.dataRows === 10)) throw new Error(`FI acceptance fail: visible ${visibleFi}, CSV ${csvFi.dataRows}`);
+  observations.push({ u07FinancialInclusion: { visible: visibleFi, csvRows: csvFi.dataRows, common: expFi.common, countries: expFi.countries, usa: usaFi } });
+  await chartShot(page, "research-lab-chart", `${name}-step5-fi-scatter`, shots);
+  await fullShot(page, `${name}-step5-fi`, shots);
+  steps.push("financial-inclusion-cross-section-10-at-2024");
+
+  // Step 6: reversed Y window honest state (start after end) -> warning, NO
+  // chart; reset to full range restores the sample. Restore Phillips first.
+  await pressPairPreset(page, "phillips", observations, "phillips-restore");
+  await waitResearchScatter(page, 34, "phillips-restore");
+  await setPairWindow(page, "2024-01-01", "1991-01-01", observations, "reversed-window");
+  await page.waitForFunction(() => {
+    const chart = document.querySelector(".st-key-research-lab-chart .js-plotly-plot");
+    const chartVisible = chart && chart.getClientRects().length > 0;
+    const warn = [...document.querySelectorAll('[data-testid="stAlert"]')].some((el) => el.getClientRects().length > 0 && /start is after its end/i.test(el.textContent || ""));
+    return !chartVisible && warn;
+  }, { timeout: STEP_TIMEOUT });
+  observations.push({ u07ReversedWindow: { chartPresent: false, warning: true } });
+  await fullShot(page, `${name}-step6-reversed-window`, shots);
+  await setPairWindow(page, "(full range)", "(full range)", observations, "window-reset");
+  await waitResearchScatter(page, 34, "window-reset");
+  steps.push("reversed-window-honest-state+reset");
+
+  // Step 7: mobile 390x844 — Research lab Phillips renders, no horizontal overflow.
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  const mobChart = await extractResearchChart(page);
+  if (mobChart.traces.filter(isScatterTrace).reduce((s, t) => s + t.x.length, 0) !== 34) throw new Error("mobile Phillips scatter point count != 34");
+  const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u07 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("stException on mobile Research lab");
+  const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
+  await page.screenshot({ path: mobileShot, fullPage: false });
+  shots.push(mobileShot);
+  observations.push({ u07MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-research-lab-no-overflow");
+
+  // Step 8: revisit all tabs; briefing inspected only (no paid generation).
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison`, shots, observations, { checkSummary: true });
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance`, shots, observations);
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview`, shots, observations);
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  observations.push({ u07TotalApiRequests: apiRequests });
+  steps.push("all-tabs-revisited-briefing-inspected-only");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u07-research-lab",
     steps,
     shots,
     observations,
@@ -2391,7 +3014,7 @@ async function runSession(browser, name, { mode, mobile = false }) {
       steps.push(`tab:${tab}`);
     }
     await page.setViewportSize(DESKTOP);
-    await clickTab(page, TABS[3], `${name}-tab-briefing`, shots, observations);
+    await clickTab(page, BRIEFING_TAB, `${name}-tab-briefing`, shots, observations);
     await briefingUntouched(page, name, steps);
   } else {
     // Normal assets: all four tabs; assert the text summary in the data tabs.
@@ -2403,11 +3026,11 @@ async function runSession(browser, name, { mode, mobile = false }) {
     }
     if (mode === "warm-switch") {
       // One warm country switch in the Country view, then re-verify render.
-      await clickTab(page, TABS[0], `${name}-tab-country-pre-change`, shots, observations, {
+      await clickTab(page, COUNTRY_TAB, `${name}-tab-country-pre-change`, shots, observations, {
         checkSummary: true,
       });
       await changeCountry(page, shots, name);
-      await assertTextSummary(page, `${TABS[0]} (after switch)`, observations, { requireValue: true });
+      await assertTextSummary(page, `${COUNTRY_TAB} (after switch)`, observations, { requireValue: true });
       const exceptions = await page.locator('[data-testid="stException"]').count();
       if (exceptions > 0) throw new Error("stException after country switch");
       steps.push("country-change");
@@ -2421,7 +3044,7 @@ async function runSession(browser, name, { mode, mobile = false }) {
       steps.push("mobile-viewport");
       await page.setViewportSize(DESKTOP);
     }
-    await clickTab(page, TABS[3], `${name}-tab-briefing-final`, shots, observations);
+    await clickTab(page, BRIEFING_TAB, `${name}-tab-briefing-final`, shots, observations);
     await briefingUntouched(page, name, steps);
   }
 
@@ -2490,6 +3113,8 @@ function sessionPassed(r) {
     results.push(await runU05Session(browser, "u05-comparison"));
     // U06: the indexed-comparison changed flow on real data.
     results.push(await runU06Session(browser, "u06-indexed"));
+    // U07: the paired-sample-and-scatter Research lab changed flow on real data.
+    results.push(await runU07Session(browser, "u07-research-lab"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -2509,7 +3134,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 10) failed = true; // a session never completed
+  if (results.length < 11) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -2527,6 +3152,7 @@ function sessionPassed(r) {
     u041DisplayModesFlow: results.some((r) => r.mode === "u041-display-modes"),
     u05ComparisonFlow: results.some((r) => r.mode === "u05-comparison"),
     u06IndexedFlow: results.some((r) => r.mode === "u06-indexed"),
+    u07ResearchLabFlow: results.some((r) => r.mode === "u07-research-lab"),
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,

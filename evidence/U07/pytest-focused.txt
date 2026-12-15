@@ -1,0 +1,8 @@
+=== tests/test_pairing.py ===
+119 passed in 0.13s
+=== tests/test_pairing_views.py ===
+29 passed in 0.19s
+=== tests/test_research_lab.py ===
+14 passed in 6.37s
+=== combined three new files ===
+162 passed in 6.59s

@@ -33,7 +33,13 @@ from macropulse.views.assembly import (
     latest_observed_by_country,
     provenance_rows,
 )
-from macropulse.views.labels import quality_badge
+from macropulse.views.labels import (
+    _matched_span_text,
+    _pair_indicator_name,
+    _pair_mode_label,
+    _pair_transform_label,
+    quality_badge,
+)
 from macropulse.views.naming import display_name, unit_display
 
 # Rendered above the text summary so a reader knows it is the component-free
@@ -389,4 +395,106 @@ def indexed_text_summary(
             f"{latest['evidence_label']}, "
             f"quality {quality_badge(latest['quality_grade'])}"
         )
+    return "\n".join(lines)
+
+
+# --- U07: Research lab paired-sample fallback (component-free, rendered FIRST) ---
+
+
+def pair_text_summary(sample) -> str:
+    """Component-free fallback for the Research lab paired sample (U07),
+    rendered FIRST (U02).
+
+    Starts with ``SUMMARY_PREAMBLE``, then names the mode, the X/Y indicator
+    names + units, transforms (applied before pairing), lag, frequency,
+    vintage policy, aggregation (if any), the pair count, the matched
+    Y-period span and the exclusion count. Each selected country gets its
+    latest pair (max Y period, tie: max X period) as a headline bullet at
+    FULL precision (``repr``) with both legs' periods, vintages, evidence
+    labels and quality grades; an aggregated leg discloses its contributing
+    observed-member count. A country with no pair is named; a zero-pair
+    sample is named honestly (no fabricated value, no invented span). Ends
+    with the association-not-causation + serial-correlation caveat: U07 is
+    descriptive association only, never inference or a causal claim.
+
+    ``sample`` is a PairSample-shaped object whose points/exclusions expose
+    the pinned PairedPoint/PairExclusion fields (attribute access). Pure:
+    no streamlit/plotly import, no I/O, no clock; deterministic.
+    """
+    n = len(sample.points)
+    step_word = "step" if sample.lag_steps == 1 else "steps"
+    pair_word = "pair" if n == 1 else "pairs"
+    aggregation = sample.aggregation if sample.aggregation is not None else "none"
+    lines = [
+        SUMMARY_PREAMBLE,
+        (
+            f"**Paired sample** — {_pair_mode_label(sample.mode)}: "
+            f"X = {_pair_indicator_name(sample.x_indicator)} "
+            f"({unit_display(sample.x_unit)}), "
+            f"Y = {_pair_indicator_name(sample.y_indicator)} "
+            f"({unit_display(sample.y_unit)})."
+        ),
+        (
+            f"- **Transforms** X: {_pair_transform_label(sample.x_transform)} · "
+            f"Y: {_pair_transform_label(sample.y_transform)} — applied before "
+            "pairing on exact calendar keys"
+        ),
+        (
+            f"- **Lag** k={sample.lag_steps} {sample.frequency} {step_word} — "
+            "X at t-k paired with Y at t"
+        ),
+        (
+            f"- **Frequency** {sample.frequency} · "
+            f"**Vintage policy** {sample.vintage_policy}"
+        ),
+        f"- **Aggregation** {aggregation}",
+        (
+            f"- **Pairs** {n} {pair_word} · matched Y periods "
+            f"{_matched_span_text(sample.matched_y_periods)}"
+        ),
+        (
+            f"- **Exclusions** {len(sample.exclusions)} — named in the exclusions "
+            "table; a pair requires both legs observed, missing is never filled"
+        ),
+    ]
+    if n == 0:
+        lines.append(
+            "- **No pairs** — this sample is empty by design; no value is "
+            "inferred, interpolated or zero-filled."
+        )
+    by_country: dict[str, list] = {}
+    for p in sample.points:
+        by_country.setdefault(p.country_iso3, []).append(p)
+    for country in sample.countries:
+        pts = by_country.get(country, [])
+        if not pts:
+            lines.append(
+                f"- **{country}**: no pair — every candidate excluded "
+                "(see the exclusions table)"
+            )
+            continue
+        latest = max(pts, key=lambda p: (p.y_period, p.x_period))
+        x_agg = (
+            f" (annual mean of {latest.x_aggregation_n} observed members)"
+            if latest.x_aggregation_n is not None
+            else ""
+        )
+        y_agg = (
+            f" (annual mean of {latest.y_aggregation_n} observed members)"
+            if latest.y_aggregation_n is not None
+            else ""
+        )
+        lines.append(
+            f"- **{country}**: X {latest.x_value!r} ({latest.x_period})"
+            f"{x_agg} · Y {latest.y_value!r} ({latest.y_period}){y_agg} — "
+            f"vintage X {latest.x_vintage} / Y {latest.y_vintage}, "
+            f"evidence X {latest.x_evidence_label} / "
+            f"Y {latest.y_evidence_label}, "
+            f"quality X {quality_badge(latest.x_quality_grade)} / "
+            f"Y {quality_badge(latest.y_quality_grade)}"
+        )
+    lines.append(
+        "Association is not causation; time-series pairs are serially "
+        "correlated, so treat any pattern as descriptive, not inference."
+    )
     return "\n".join(lines)

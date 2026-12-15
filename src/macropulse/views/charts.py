@@ -38,6 +38,13 @@ Governance carried into the figure (unchanged from S14/S15/S18):
   value "index" and adds the RAW value as a fourth customdata column so a
   tooltip always discloses the original observation. When None (default)
   the figure is byte-identical to the verified U04.1/U05 default.
+- U07: ``scatter_chart`` (Research lab paired sample) is another EXCLUDED
+  chart type - no ``display_mode``, no episode bands (its axes are two
+  indicators' value spaces, not a rendered time window). One marker per
+  auditable pair at RAW X/Y values; the FULL pair (both legs' period,
+  value, unit, vintage, evidence, quality) travels on hover; a zero-pair
+  sample raises (an explicit caller state). No fit line and no causal
+  claim: U07 is the paired sample + scatter only (U08 owns any estimate).
 """
 
 from __future__ import annotations
@@ -49,6 +56,7 @@ import plotly.graph_objects as go
 from macropulse.case_study.macro_episodes import MACRO_EPISODES
 from macropulse.views.annotations import apply_overlays, episode_overlays
 from macropulse.views.assembly import bridge_pairs, isolated_point_indices
+from macropulse.views.naming import unit_display
 from macropulse.views.theme import (
     ACCENT,
     BRIDGE_DASH,
@@ -544,6 +552,125 @@ def heatmap_chart(matrix: dict, title: str, unit_title: str) -> go.Figure:
     return fig
 
 
+# --- U07: paired-sample scatter (Research lab; EXCLUDED chart type) -------------
+
+
+def _pair_field(point, name: str):
+    """Read one PairedPoint field: attribute access on objects (the pairing
+    engine's frozen dataclass or any stand-in exposing the same fields), item
+    access on a dict of the same shape. Nothing is defaulted or guessed - a
+    missing field raises, so an incomplete pair can never reach the figure."""
+    if isinstance(point, dict):
+        return point[name]
+    return getattr(point, name)
+
+
+def scatter_chart(
+    points: list,
+    title: str,
+    xaxis_title: str,
+    yaxis_title: str,
+) -> go.Figure:
+    """One marker per auditable pair: raw X/Y values, entity colors, full hover.
+
+    ``points`` are PairedPoint-shaped objects (``views.pairing.PairedPoint``
+    or any object exposing the same fields; dicts of the same shape are also
+    accepted). x = ``x_value``, y = ``y_value`` - the RAW paired values,
+    never rounded, converted, interpolated or zero-filled. A pair exists
+    only when BOTH legs were observed (the pairing engine excludes missing
+    legs with named reasons), so no marker ever stands for a fabricated
+    value. Every point maps to exactly one auditable pair: the visible
+    point count equals ``len(points)`` equals the exported CSV row count.
+
+    Governance:
+
+    - one trace per country in first-appearance order (the sample's
+      (country_iso3, y_period, x_period) sort), each in its entity color
+      (``series_style(country, False)``) with the relief marker symbol
+      (``marker_symbol(country)``) and the surface-outline mark spec; a
+      legend when more than one country is present (identity otherwise
+      rides the trace name and the caller's caption);
+    - ``customdata`` carries the pinned nine-column provenance row per
+      point: country_iso3, X/Y periods, X/Y vintages, X/Y evidence labels,
+      X/Y quality grades - the pair's audit trail as data;
+    - hover discloses the FULL pair: X and Y periods from ``customdata``,
+      both values at FULL precision (``repr``) with their readable units in
+      per-point ``hovertext`` (the heatmap precedent - a value is never
+      display-rounded in an audit), plus both legs' vintage/evidence/
+      quality from ``customdata``;
+    - empty ``points`` raises ValueError: a zero-pair sample is an explicit
+      caller state (``labels.empty_pair_message``), never a blank figure;
+    - EXCLUDED chart type (U04.1/U05 policy, carried into U07): NO
+      ``display_mode`` parameter and NO episode bands - the axes are two
+      indicators' value spaces, not a rendered time window, so display
+      modes and time bands carry no meaning here. NO fit line / regression
+      is drawn and no causal claim is made: U07 is the paired sample +
+      scatter only (U08 owns any estimate); association is never causation.
+    """
+    if not points:
+        raise ValueError(
+            "scatter_chart requires at least one paired point; a zero-pair "
+            "sample is an explicit caller state (empty_pair_message), never "
+            "a blank figure"
+        )
+    by_country: dict[str, list] = {}
+    for p in points:
+        by_country.setdefault(_pair_field(p, "country_iso3"), []).append(p)
+    multi_country = len(by_country) > 1
+    hovertemplate = (
+        "%{hovertext}<br>"
+        "X period: %{customdata[1]}<br>"
+        "Y period: %{customdata[2]}<br>"
+        "vintage: X %{customdata[3]} · Y %{customdata[4]}<br>"
+        "evidence: X %{customdata[5]} · Y %{customdata[6]}<br>"
+        "quality: X %{customdata[7]} · Y %{customdata[8]}"
+        "<extra>%{fullData.name}</extra>"
+    )
+    fig = go.Figure()
+    for country, pts in by_country.items():
+        style = series_style(country, False)
+        fig.add_trace(
+            go.Scatter(
+                x=[_pair_field(p, "x_value") for p in pts],  # raw, never rounded
+                y=[_pair_field(p, "y_value") for p in pts],
+                mode="markers",
+                name=country,
+                marker={
+                    "size": MARKER_SIZE_ISOLATED,
+                    "color": style["color"],
+                    "symbol": marker_symbol(country),  # relief shape
+                    "line": {"color": SURFACE, "width": MARKER_OUTLINE_WIDTH},
+                },
+                showlegend=multi_country,
+                customdata=[
+                    [
+                        _pair_field(p, "country_iso3"),
+                        _pair_field(p, "x_period"),
+                        _pair_field(p, "y_period"),
+                        _pair_field(p, "x_vintage"),
+                        _pair_field(p, "y_vintage"),
+                        _pair_field(p, "x_evidence_label"),
+                        _pair_field(p, "y_evidence_label"),
+                        _pair_field(p, "x_quality_grade"),
+                        _pair_field(p, "y_quality_grade"),
+                    ]
+                    for p in pts
+                ],
+                hovertext=[
+                    f"X: {_pair_field(p, 'x_value')!r} "
+                    f"{unit_display(_pair_field(p, 'x_unit'))}<br>"
+                    f"Y: {_pair_field(p, 'y_value')!r} "
+                    f"{unit_display(_pair_field(p, 'y_unit'))}"
+                    for p in pts
+                ],
+                hovertemplate=hovertemplate,
+            )
+        )
+    fig.update_layout(**layout_update(title, yaxis_title))
+    fig.update_xaxes(title_text=xaxis_title)
+    return fig
+
+
 __all__ = [
     "COMPARISON_VIEWS",
     "COMPARISON_VIEW_LABELS",
@@ -555,4 +682,5 @@ __all__ = [
     "display_mode_for_label",
     "heatmap_chart",
     "line_chart",
+    "scatter_chart",
 ]

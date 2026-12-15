@@ -642,7 +642,11 @@ def test_dashboard_value_mode_radio_default_raw_and_identity(dash_env) -> None:
     assert all(len(row) == 3 for row in bra["customdata"])
     # no indexed matrix / export in raw mode (exactly one comparison matrix).
     assert len(_matrix_dfs(at, ["BRA", "CHN", "DEU"])) == 1
-    assert not at.get("download_button")
+    # Scope to the INDEXED export: raw comparison mode renders none. (U07's
+    # Research lab pairs export is a separate feature with its own stable key.)
+    assert not [
+        b for b in at.get("download_button") if b.key == "comparison-indexed-export"
+    ]
 
 
 def test_dashboard_indexed_base_default_and_hand_pins(dash_env) -> None:
@@ -817,7 +821,11 @@ def test_dashboard_indexed_export_button_labeled(dash_env) -> None:
     captured: list = []
     with _download_spy(captured):
         _indexed_mode(at)
-    buttons = at.get("download_button")
+    # Scope to the INDEXED export button and payload: U07's Research lab pairs
+    # export is a separate feature (own key + filename), not the indexed export.
+    buttons = [
+        b for b in at.get("download_button") if b.key == "comparison-indexed-export"
+    ]
     assert len(buttons) == 1
     b = buttons[0]
     assert b.key == "comparison-indexed-export"
@@ -825,12 +833,15 @@ def test_dashboard_indexed_export_button_labeled(dash_env) -> None:
     # The payload the wiring handed to st.download_button (captured during the
     # run) carries raw + indexed + base disclosure columns, the right filename
     # and mime type.
-    assert len(captured) == 1
-    assert captured[0]["mimetype"] == "text/csv"
-    assert captured[0]["file_name"] == (
+    indexed_caps = [
+        c for c in captured if (c["file_name"] or "").startswith("macropulse-indexed-")
+    ]
+    assert len(indexed_caps) == 1
+    assert indexed_caps[0]["mimetype"] == "text/csv"
+    assert indexed_caps[0]["file_name"] == (
         "macropulse-indexed-account_ownership_pct-base-2011-01-01.csv"
     )
-    data = captured[0]["data"]
+    data = indexed_caps[0]["data"]
     if isinstance(data, bytes):
         data = data.decode("utf-8")
     header = data.splitlines()[0]
