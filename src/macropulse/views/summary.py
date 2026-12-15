@@ -29,6 +29,8 @@ from __future__ import annotations
 from macropulse.views.assembly import (
     comparison_matrix,
     country_view_rows,
+    covered_countries,
+    latest_observed_by_country,
     provenance_rows,
 )
 from macropulse.views.labels import quality_badge
@@ -191,3 +193,145 @@ def failure_recovery_message(api_url: str, error: object) -> str:
         "it persists, confirm the query service is running (see docs/Dashboard.md). "
         "Retries are bounded — there is no automatic retry loop."
     )
+
+
+# --- U05: comparison bar/heatmap fallbacks and empty-state recovery --------------
+
+
+def bar_text_summary(entries: list[dict], mode: str, meta: dict) -> str:
+    """Component-free fallback for the bar views (U05), rendered FIRST.
+
+    ``mode`` is "common" (one shared period) or "latest" (each country's
+    own latest observed period - the dates differ and every line discloses
+    its own). ``meta`` carries the indicator display name under "name"
+    (optional, falls back to "Comparison") and the shared period under
+    "period" (common mode; falls back to the entries' own period). One
+    line per country in entry order: full-precision value (``repr`` -
+    exactly the table formatting), period, unit and provenance, in the
+    same bullet style as ``comparison_text_summary``. Empty entries yield
+    an explicit no-bar line; an unknown mode raises ValueError.
+    """
+    if mode not in ("common", "latest"):
+        raise ValueError(f"unknown bar mode {mode!r}; expected 'common' or 'latest'")
+    name = meta.get("name") or "Comparison"
+    if not entries:
+        return (
+            f"**{name}** — no observed value for any selected country; "
+            "no bars are drawn (missing is never zero)."
+        )
+    if mode == "common":
+        period = meta.get("period") or entries[0]["period"]
+        header = f"**{name}** — common period {period}, one bar per country:"
+    else:
+        header = (
+            f"**{name}** — latest available per country "
+            "(each bar's own observed period; the dates differ):"
+        )
+    lines = [header]
+    for e in entries:
+        lines.append(
+            _observed_line(e["country"], unit_display(e["unit"]), e, repr(e["value"]))
+        )
+    return "\n".join(lines)
+
+
+def heatmap_text_summary(matrix: dict) -> str:
+    """Counts-only fallback for the heatmap (U05) - no table reference.
+
+    N countries × M periods; K observed cells, L missing cells. Missing is
+    blank, never zero; a real 0.0 counts as observed. Reused on Overview,
+    so the text must not assume the comparison matrix table is present.
+    """
+    n = len(matrix["countries"])
+    m = len(matrix["periods"])
+    observed = sum(1 for row in matrix["z"] for v in row if v is not None)
+    missing = n * m - observed
+    return (
+        f"Heatmap: {n} {'country' if n == 1 else 'countries'} × "
+        f"{m} {'period' if m == 1 else 'periods'}; "
+        f"{observed} observed {'cell' if observed == 1 else 'cells'}, "
+        f"{missing} missing {'cell' if missing == 1 else 'cells'} "
+        "(blank - never zero)."
+    )
+
+
+def empty_comparison_message(
+    all_obs: list[dict], selected: list[str], indicator_id: str
+) -> str:
+    """Recovery when the filtered selection has NO rows (U05).
+
+    Names the selected countries without rows, states whether the
+    indicator has any coverage at all (observed values elsewhere, rows
+    without values, or nothing served), and gives concrete recovery:
+    press the "All covered" / "Default (3 covered)" preset, select a
+    covered country, or choose another indicator. Never infers a value.
+    """
+    served = {o["country_iso3"] for o in all_obs}
+    without_rows = [c for c in selected if c not in served]
+    covered = covered_countries(all_obs, sorted(served))
+    names = ", ".join(without_rows or selected) or "none"
+    lines = [
+        (
+            f"**{indicator_id}** has no rows for the selected countries "
+            f"({names}); nothing is inferred or zero-filled."
+        )
+    ]
+    if covered:
+        lines.append(
+            "This indicator IS covered elsewhere: observed values exist for "
+            + ", ".join(covered)
+            + "."
+        )
+        lines.append(
+            '**Recover:** press the "All covered" or "Default (3 covered)" '
+            f"preset, select a covered country ({', '.join(covered[:3])}), "
+            "or choose another indicator."
+        )
+    elif all_obs:
+        lines.append(
+            "Rows are served for this indicator but NONE has an observed "
+            "value, so no country is covered."
+        )
+        lines.append(
+            "**Recover:** choose another indicator - no preset can select "
+            "a covered country for this one."
+        )
+    else:
+        lines.append("No rows are served for this indicator at all.")
+        lines.append(
+            "**Recover:** choose another indicator - no preset can select "
+            "a covered country for this one."
+        )
+    return "\n".join(lines)
+
+
+def no_common_period_message(observations: list[dict], country_order: list[str]) -> str:
+    """Recovery when NO period is observed for ALL selected countries.
+
+    Names each selected country's last observed period (or "no observed
+    value"), states the no-common-period fact, and offers concrete
+    recovery: the Line or Country-by-time heatmap views (each country's
+    own dates, gaps named), deselecting uncovered countries, another
+    indicator, or the latest-available bar mode (each bar's date is
+    disclosed). Never mixes dates silently.
+    """
+    latest = latest_observed_by_country(observations, country_order)
+    lines = [
+        (
+            "**No common period** - no period is observed for ALL selected "
+            "countries, so a common-period bar comparison cannot be drawn."
+        )
+    ]
+    for country in country_order:
+        row = latest[country]
+        if row is None:
+            lines.append(f"- **{country}**: no observed value")
+        else:
+            lines.append(f"- **{country}**: last observed period {row['period']}")
+    lines.append(
+        "**Recover:** switch to the Line or Country-by-time heatmap view "
+        "(each country's own dates, gaps named), deselect uncovered "
+        "countries, choose another indicator, or use the latest-available "
+        "bar mode (each bar's own date is disclosed)."
+    )
+    return "\n".join(lines)

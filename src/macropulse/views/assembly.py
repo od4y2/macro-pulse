@@ -426,3 +426,248 @@ def coverage_state(observations: list[dict]) -> str:
     if observed == 1:
         return "single"
     return "ok"
+
+
+# --- U05: comparison controls (presets, common periods, bars, heatmap) ----------
+
+
+def covered_countries(observations: list[dict], country_order: list[str]) -> list[str]:
+    """Countries of ``country_order`` with at least one OBSERVED row.
+
+    "Observed" is the ``coverage_counts`` rule: ``value is not None`` (the
+    evidence label is NOT filtered here - coverage is about values, not
+    provenance). Registration order is preserved; countries outside
+    ``country_order`` and countries with only NULL rows never appear.
+    Pure: no value is rounded, converted, imputed or zero-filled.
+    """
+    observed = {o["country_iso3"] for o in observations if o["value"] is not None}
+    return [c for c in country_order if c in observed]
+
+
+def comparison_presets(covered: list[str], registered: list[str]) -> list[dict]:
+    """Ordered AVAILABLE comparison presets (U05).
+
+    Each preset is ``{"key", "label", "countries", "help"}``; the help
+    sentence documents membership. Availability rules:
+
+    - ``default`` / ``all-covered`` exist only when ``covered`` is
+      non-empty; the default takes the first three covered economies in
+      registration order (at most three).
+    - ``us-chn`` exists only when BOTH USA and CHN are REGISTERED -
+      "where available" means registered, coverage is not required (the
+      preset may honestly lead to a missing-country state).
+    """
+    presets: list[dict] = []
+    if covered:
+        first_three = covered[:3]
+        presets.append(
+            {
+                "key": "default",
+                "label": "Default (3 covered)",
+                "countries": first_three,
+                "help": (
+                    "At most three covered economies, first in registration "
+                    f"order: {', '.join(first_three)}."
+                ),
+            }
+        )
+    if "USA" in registered and "CHN" in registered:
+        presets.append(
+            {
+                "key": "us-chn",
+                "label": "US–China",
+                "countries": ["USA", "CHN"],
+                "help": (
+                    "USA and CHN, available whenever both are registered "
+                    "(coverage is not required)."
+                ),
+            }
+        )
+    if covered:
+        presets.append(
+            {
+                "key": "all-covered",
+                "label": "All covered",
+                "countries": list(covered),
+                "help": (
+                    f"All {len(covered)} covered "
+                    + ("economy" if len(covered) == 1 else "economies")
+                    + f": {', '.join(covered)}."
+                ),
+            }
+        )
+    return presets
+
+
+def common_observed_periods(
+    observations: list[dict], country_order: list[str]
+) -> list[str]:
+    """Sorted periods where EVERY country in ``country_order`` is observed.
+
+    The intersection of the per-country observed-period sets - a selected
+    country with zero rows (or only NULL rows) makes the result empty,
+    honestly: it is never silently dropped from the comparison. Empty
+    ``country_order`` yields [] (no selection, no common period).
+    """
+    if not country_order:
+        return []
+    observed_by_country: dict[str, set[str]] = {c: set() for c in country_order}
+    for o in observations:
+        if o["value"] is not None and o["country_iso3"] in observed_by_country:
+            observed_by_country[o["country_iso3"]].add(o["period"])
+    common = set.intersection(*(observed_by_country[c] for c in country_order))
+    return sorted(common)
+
+
+def latest_common_period(
+    observations: list[dict], country_order: list[str]
+) -> str | None:
+    """The latest period observed for EVERY selected country, or None.
+
+    ISO period strings sort in calendar order, so the last element of
+    ``common_observed_periods`` is the max. None when no period is common
+    (including an empty selection) - the caller shows an explicit state,
+    never a silently mixed-date comparison.
+    """
+    periods = common_observed_periods(observations, country_order)
+    return periods[-1] if periods else None
+
+
+def latest_observed_by_country(
+    observations: list[dict], country_order: list[str]
+) -> dict[str, dict | None]:
+    """Per country: the observed row with max period (tie: max vintage).
+
+    Keys are EVERY country in ``country_order``; a country with no
+    observed row maps to None (never a fabricated row). The row is the
+    served record itself - every provenance field travels untouched.
+    """
+    latest: dict[str, dict | None] = {c: None for c in country_order}
+    for o in observations:
+        country = o["country_iso3"]
+        if o["value"] is None or country not in latest:
+            continue
+        current = latest[country]
+        if current is None or (o["period"], o["vintage"]) > (
+            current["period"],
+            current["vintage"],
+        ):
+            latest[country] = o
+    return latest
+
+
+def _bar_entry(o: dict) -> dict:
+    """One bar entry: raw value + the provenance a bar hover/label needs.
+
+    ``value`` is never None here - both bar builders admit observed rows
+    only. Nothing is rounded, converted or imputed.
+    """
+    return {
+        "country": o["country_iso3"],
+        "period": o["period"],
+        "value": o["value"],
+        "unit": o["unit"],
+        "vintage": o["vintage"],
+        "evidence_label": o["evidence_label"],
+        "quality_grade": o["quality_grade"],
+    }
+
+
+def common_period_bars(
+    observations: list[dict], country_order: list[str], period: str
+) -> list[dict]:
+    """One entry per country OBSERVED at ``period``, in country_order.
+
+    Countries not observed at that period (NULL row or no row) are
+    EXCLUDED - never drawn as zero; the caller names them. On duplicate
+    rows for one country/period the max vintage wins (the same
+    latest-vintage tie-break as ``latest_observed_by_country``).
+    """
+    by_country: dict[str, dict] = {}
+    for o in observations:
+        if o["period"] != period or o["value"] is None:
+            continue
+        current = by_country.get(o["country_iso3"])
+        if current is None or o["vintage"] > current["vintage"]:
+            by_country[o["country_iso3"]] = o
+    return [_bar_entry(by_country[c]) for c in country_order if c in by_country]
+
+
+def latest_available_bars(
+    observations: list[dict], country_order: list[str]
+) -> list[dict]:
+    """Each country's OWN latest observed row as a bar entry, order kept.
+
+    Countries with no observed value are skipped (the caller names them);
+    the entries' periods DIFFER across countries - the latest-available
+    mode must disclose each bar's own date (``LATEST_AVAILABLE_NOTE``).
+    """
+    latest = latest_observed_by_country(observations, country_order)
+    return [_bar_entry(latest[c]) for c in country_order if latest[c] is not None]
+
+
+def heatmap_matrix(observations: list[dict], country_order: list[str]) -> dict:
+    """Country-by-time matrix: raw z values + per-cell state/provenance.
+
+    The period grid is the union of ALL served periods (including NULL
+    rows) - exactly the ``comparison_matrix`` grid, so the heatmap and the
+    table are cell-by-cell identical: ``z[j][i]`` is None exactly when the
+    table cell is "missing"/"missing (reason)"; otherwise
+    ``_fmt_value(z[j][i], reason)`` equals that table cell string.
+
+    Cell states keep the two kinds of missing apart (``coverage_counts``):
+    ``source_no_data`` (a row exists with a NULL value, reason carried) vs
+    ``no_record`` (no row at all - vintage/evidence/quality None). A real
+    0.0 is an OBSERVED cell; missing is never zero. ``unit`` is the single
+    served unit, None when empty or mixed (a shared color scale would
+    mislead). Row-less countries keep their (all-missing) row. Empty
+    input: periods [], one empty z/cells list per country.
+    """
+    values: dict[tuple[str, str], dict] = {}
+    for o in observations:
+        values[(o["period"], o["country_iso3"])] = o
+    periods = sorted({p for p, _ in values})
+    countries = list(country_order)
+    z: list[list[float | None]] = []
+    cells: list[list[dict]] = []
+    for country in countries:
+        z_row: list[float | None] = []
+        cell_row: list[dict] = []
+        for period in periods:
+            o = values.get((period, country))
+            if o is None:
+                z_row.append(None)
+                cell_row.append(
+                    {
+                        "state": "no_record",
+                        "value": None,
+                        "vintage": None,
+                        "evidence_label": None,
+                        "quality_grade": None,
+                        "missing_reason": None,
+                    }
+                )
+            else:
+                z_row.append(o["value"])
+                cell_row.append(
+                    {
+                        "state": (
+                            "observed" if o["value"] is not None else "source_no_data"
+                        ),
+                        "value": o["value"],
+                        "vintage": o["vintage"],
+                        "evidence_label": o["evidence_label"],
+                        "quality_grade": o["quality_grade"],
+                        "missing_reason": o["missing_reason"],
+                    }
+                )
+        z.append(z_row)
+        cells.append(cell_row)
+    units = {o["unit"] for o in observations}
+    return {
+        "periods": periods,
+        "countries": countries,
+        "z": z,
+        "cells": cells,
+        "unit": next(iter(units)) if len(units) == 1 else None,
+    }

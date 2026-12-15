@@ -1,0 +1,5 @@
+809ae92e1ca7a04de00d1f37d278f60b96c1b4c2
+# U05 previous good SHA / rollback target = U04.1 accepted checkpoint.
+# Tag: macropulse/r20261215a/U04.1 (annotated tag object 4b9ead61c9c660e5e8af8c203b71940c21aba22a).
+# Verified at U04.1 acceptance: local HEAD == origin/innovationlab-upgrade == peeled tag SHA.
+# Re-verified at U05 start (gate 1): git rev-parse HEAD == 809ae92e..., tree clean, services 200.

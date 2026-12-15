@@ -32,6 +32,7 @@ from macropulse.views.assembly import (
     coverage_state,
     observed_span,
 )
+from macropulse.views.naming import unit_display
 
 FRESHNESS_STATES = ("current", "lagging", "no_data")
 
@@ -388,4 +389,57 @@ def survey_wave_note(metadata: dict[str, str]) -> str | None:
         "for survey years. The periods between are source-confirmed gaps (the "
         "source reports no value), not retrieval failures; nothing is "
         "interpolated between waves."
+    )
+
+
+# --- U05: comparison-view captions and recovery messages ------------------------
+
+# Exact strings pinned by the U05 design contract (evidence/U05/design-notes.md,
+# Contract 2): the dashboard, the browser harness and the tests assert them
+# verbatim. The ASCII hyphens and the en dash in "US–China" are part of the
+# contract - do not "fix" them to em dashes.
+
+LATEST_AVAILABLE_NOTE = (
+    "Latest-available mode: each bar is that country's own latest observed "
+    "period - the dates differ across countries and are shown on every bar. "
+    "This is not a common-period comparison."
+)
+
+HEATMAP_ENCODING_NOTE = (
+    "Rows are countries, columns are every served period. Colored cells are "
+    "observed values (hover for value and provenance); blank cells are "
+    "missing - never zero."
+)
+
+
+def common_period_caption(period: str) -> str:
+    """Caption for the common-period bar view: one shared date, no mixing."""
+    return (
+        f"Common period: {period} - the latest period observed for every "
+        f"selected country. No dates are mixed."
+    )
+
+
+def mixed_units_message(units) -> str:
+    """Mixed-unit guard: name the served units, refuse a shared scale.
+
+    ``units`` is any iterable of the served unit tokens. A shared axis or
+    color scale across different units would mislead, so only the tables
+    are shown. Units are named in readable form (``unit_display``), sorted
+    so the message is deterministic regardless of input order.
+    """
+    names = ", ".join(unit_display(u) for u in sorted(units))
+    return (
+        f"Mixed units in this selection: {names}. A shared axis or color "
+        "scale would mislead, so only the tables are shown - no chart is "
+        "drawn and nothing is converted."
+    )
+
+
+def empty_selection_message() -> str:
+    """Empty-selection recovery: press a preset or pick countries manually."""
+    return (
+        "Select at least one country to compare. Recover: press a preset "
+        "(Default (3 covered) / US–China / All covered) or pick countries "
+        "manually in the Countries selector."
     )

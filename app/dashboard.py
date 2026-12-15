@@ -53,19 +53,29 @@ from macropulse.views.annotations import (
 from macropulse.views.assembly import (
     briefing_highlights,
     chart_traces,
+    common_period_bars,
     comparison_matrix,
+    comparison_presets,
     country_view_rows,
     coverage_counts,
     coverage_state,
+    covered_countries,
     default_chart_range,
     grid_span,
+    heatmap_matrix,
+    latest_available_bars,
+    latest_common_period,
     provenance_rows,
 )
 from macropulse.views.charts import (
+    COMPARISON_VIEW_LABELS,
     CONNECT_ALL_NOTE,
     DISPLAY_MODE_LABELS,
     DISPLAY_MODES,
+    bar_chart,
+    comparison_view_for_label,
     display_mode_for_label,
+    heatmap_chart,
     line_chart,
 )
 from macropulse.views.chrome_css import dashboard_css
@@ -80,13 +90,18 @@ from macropulse.views.fetch import (
 from macropulse.views.labels import (
     FRESHNESS_LAG_STEPS,
     GRADE_MEANINGS,
+    HEATMAP_ENCODING_NOTE,
+    LATEST_AVAILABLE_NOTE,
     QUALITY_BADGES,
     chart_caption,
+    common_period_caption,
     coverage_caption,
     coverage_state_note,
+    empty_selection_message,
     freshness_summary,
     merge_freshness,
     missingness_note,
+    mixed_units_message,
     quality_badge,
     survey_wave_note,
 )
@@ -104,9 +119,13 @@ from macropulse.views.overview import (
 )
 from macropulse.views.summary import (
     SUMMARY_PREAMBLE,
+    bar_text_summary,
     comparison_text_summary,
     country_text_summary,
+    empty_comparison_message,
     failure_recovery_message,
+    heatmap_text_summary,
+    no_common_period_message,
     provenance_text_summary,
 )
 
@@ -499,6 +518,49 @@ with tab_overview:
             "full history and tables."
         )
 
+        # U05: reuse the country-by-time heatmap on Overview. One heatmap per
+        # AVAILABLE headline card for the selected economy, built from the
+        # ALREADY fetched overview_obs - zero extra API requests (the matrix
+        # and figure are pure shaping of rows in hand). Unavailable series get
+        # no heatmap; the Unavailable card above names them. The shared
+        # encoding note + each heatmap's coverage caption are the accessible
+        # text equivalent here (the cards above carry the headline values).
+        # NO SUMMARY_PREAMBLE inside: the count-of-4 invariant is preserved.
+        with st.expander("Country-by-time heatmaps"):
+            st.caption(HEATMAP_ENCODING_NOTE)
+            available_cards = [c for c in cards if c["state"] != "unavailable"]
+            if not available_cards:
+                st.info(
+                    "No headline series observed for this economy - no heatmap "
+                    "is drawn rather than inferred."
+                )
+            else:
+                # 2x2 grid (two horizontal blocks), matching the card layout;
+                # narrow screens stack the columns. Fewer than four available
+                # cards fill the first slots (strict=False: the grid is fixed
+                # at four, the available set is a subset).
+                heat_cols = st.columns(2) + st.columns(2)
+                for col, card in zip(heat_cols, available_cards, strict=False):
+                    rows_i = [
+                        o
+                        for o in overview_obs
+                        if o["indicator_id"] == card["indicator_id"]
+                    ]
+                    matrix_i = heatmap_matrix(rows_i, [overview_iso3])
+                    with col:
+                        st.plotly_chart(
+                            heatmap_chart(
+                                matrix_i,
+                                wrap_title(card["title"]),
+                                unit_display(matrix_i["unit"]),
+                            ),
+                            width="stretch",
+                            # Unique per indicator (U02): a loop of
+                            # plotly_chart elements needs explicit keys.
+                            key=f"overview-heatmap-{card['indicator_id']}",
+                        )
+                        st.caption(coverage_caption(rows_i))
+
         st.markdown(
             "**Where to go next**  \n"
             "- **Explore** — *Country view*: the full table, freshness and "
@@ -698,119 +760,293 @@ with tab_comparison:
         format_func=option_labels.get,
         help=INDICATOR_HELP,
     )
+    # U05 step 2: fetch ALL latest-vintage observations for the indicator
+    # BEFORE the country widgets - coverage drives the default selection.
+    # This is the existing cached fetch; neither the chart view nor the
+    # latest-available flag is a cache-key dimension, so switching views
+    # costs ZERO extra API requests. Spinner kept; failure behavior unchanged.
+    with st.spinner("Loading comparison…"):
+        all_obs = fetch_observations(
+            API_URL, comparison_indicator, None, vintage_mode="latest"
+        )
+    covered = covered_countries(all_obs, list(country_labels))
+    presets = comparison_presets(covered, list(country_labels))
+    # U05 step 4: documented presets (only the available ones). On press, set
+    # the stable selection key and rerun; the multiselect below has NO default
+    # param, so the session-state value is authoritative (a widget created
+    # with a default AND set via session_state would raise).
+    if presets:
+        preset_cols = st.columns(len(presets))
+        for col, preset in zip(preset_cols, presets, strict=True):
+            with col:
+                if st.button(
+                    preset["label"],
+                    key=f"comparison-preset-{preset['key']}",
+                    help=preset["help"],
+                ):
+                    st.session_state["comparison-countries"] = preset["countries"]
+                    st.rerun()
+    st.caption(
+        "**Default selection** the first three covered economies in "
+        "registration order (at most three). Presets: "
+        + " ".join(f"**{p['label']}** — {p['help']}" for p in presets)
+    )
+    # U05 step 5: stable key, NO default param; initialize ONCE. The fallback
+    # (zero coverage -> first three registered) shows an honest no-data state
+    # instead of an empty widget, still at most three. The selection persists
+    # across indicator AND view changes (the key never changes).
+    if "comparison-countries" not in st.session_state:
+        st.session_state["comparison-countries"] = (
+            covered[:3] or list(country_labels)[:3]
+        )
     comparison_countries = st.multiselect(
         "Countries",
         list(country_labels),
-        default=list(country_labels),
+        key="comparison-countries",
         format_func=lambda iso3: f"{iso3} — {country_labels[iso3]}",
     )
     if not comparison_countries:
-        st.info("Select at least one country.")
+        # U05 step 6: empty selection -> explicit recovery, nothing else.
+        st.info(empty_selection_message())
     else:
-        # Entity color per country (S18 palette): every selected country
-        # is distinguishable on the chart and named in the legend (fix
-        # 2026-11-01 - uniform context grey made non-focus countries
-        # unreadable). The focus country adds a heavier line and a
-        # direct end label. The matrix table below carries the numbers;
-        # hover carries per-point provenance on every line.
+        # U05 step 7: focus applies to the LINE view only, but renders in every
+        # view so its identity (exact label + options, no key) stays stable.
+        # Entity color per country (S18 palette) distinguishes every selected
+        # country; the matrix table below carries the numbers and hover
+        # carries per-point provenance on every mark.
         comparison_focus = st.selectbox(
             "Focus country (heavier line + direct label)",
             comparison_countries,
             index=0,
             format_func=lambda iso3: f"{iso3} — {country_labels[iso3]}",
+            help=(
+                "Applies to the Line view only: a heavier line and a direct "
+                "end label. The bar and heatmap color every country by its "
+                "fixed panel color instead."
+            ),
         )
-        with st.spinner("Loading comparison…"):
-            obs = [
-                o
-                for o in fetch_observations(
-                    API_URL, comparison_indicator, None, vintage_mode="latest"
-                )
-                if o["country_iso3"] in comparison_countries
-            ]
+        # U05 step 8: filter the already-fetched rows to the selection.
+        obs = [o for o in all_obs if o["country_iso3"] in comparison_countries]
         if not obs:
             st.info(
-                f"No observations for {comparison_indicator} under the "
-                "selected countries."
+                empty_comparison_message(
+                    all_obs, comparison_countries, comparison_indicator
+                )
             )
         else:
-            st.caption(SUMMARY_PREAMBLE)
-            st.markdown(
-                comparison_text_summary(obs, comparison_countries, indicator_by_id)
+            meta = indicator_by_id.get(comparison_indicator, {})
+            indicator_name = display_name(
+                comparison_indicator, meta.get("name", comparison_indicator)
             )
-            traces = chart_traces(obs, comparison_countries)
-            if traces:
-                meta = indicator_by_id.get(comparison_indicator, {})
-                # U03: same observed-span default + full-history access as the
-                # country view, so a sparse survey indicator is legible across
-                # countries too. The matrix/coverage tables below always carry
-                # every served period.
-                grid = grid_span(obs)
-                default_range = default_chart_range(obs)
-                full_history = st.checkbox(
-                    "Show full history",
+            units = {o["unit"] for o in obs}
+            mixed_units = len(units) > 1
+            # U05 step 9: a shared axis/color scale across units would mislead.
+            if mixed_units:
+                st.warning(mixed_units_message(units))
+            # U05 step 10: full-history renders in ALL views so its state
+            # survives view switches. It chooses the LINE window only; the
+            # heatmap always spans the full served grid, the bar ignores it.
+            grid = grid_span(obs)
+            default_range = default_chart_range(obs)
+            full_history = st.checkbox(
+                "Show full history",
+                value=False,
+                key=f"comparison-full-history-{comparison_indicator}",
+                help=(
+                    "Chooses the Line view's window: the first-to-last observed "
+                    "period across the selected countries, or the full served "
+                    "grid when ticked. The heatmap always spans the full grid; "
+                    "the bar ignores it. The tables always carry every period."
+                ),
+            )
+            x_range = grid if full_history else default_range
+            # U05 step 11: the view radio (Line is the safe default).
+            view_label = st.radio(
+                "Chart view",
+                list(COMPARISON_VIEW_LABELS.values()),
+                horizontal=True,
+                key="comparison-view",
+                index=0,
+            )
+            view = comparison_view_for_label(view_label)
+            # Prepare the view's data. The bar-only latest-available control
+            # renders with the other controls (before the text summary, which
+            # needs the mode/entries it determines); re-entering the bar view
+            # starts at the safe common-period default (value=False).
+            entries: list[dict] = []
+            bar_mode = "common"
+            bar_period: str | None = None
+            matrix: dict | None = None
+            if view == "common_period_bar" and not mixed_units:
+                latest_available = st.checkbox(
+                    "Latest available per country (shows each bar's own date)",
                     value=False,
-                    key=f"comparison-full-history-{comparison_indicator}",
+                    key=f"comparison-latest-available-{comparison_indicator}",
                     help=(
-                        "The chart opens on the first-to-last observed period "
-                        "across the selected countries; tick to span the full "
-                        "served grid. The tables always carry every period."
+                        "Off (default): one common period observed for every "
+                        "selected country. On: each country's OWN latest "
+                        "observed period - the dates differ and every bar "
+                        "shows its own. This is not a common-period comparison."
                     ),
                 )
-                x_range = grid if full_history else default_range
-                state = coverage_state(obs)
-                state_note = coverage_state_note(obs)
-                if state_note and state in ("no_data", "empty"):
-                    st.info(state_note)
-                st.plotly_chart(
-                    line_chart(
-                        traces,
-                        wrap_title(
-                            display_name(
-                                comparison_indicator,
-                                meta.get("name", comparison_indicator),
-                            )
+                if latest_available:
+                    bar_mode = "latest"
+                    entries = latest_available_bars(obs, comparison_countries)
+                else:
+                    bar_period = latest_common_period(obs, comparison_countries)
+                    entries = (
+                        common_period_bars(obs, comparison_countries, bar_period)
+                        if bar_period
+                        else []
+                    )
+            elif view == "heatmap":
+                matrix = heatmap_matrix(obs, comparison_countries)
+            # U05 step 12: component-free fallback FIRST (U02 pattern). With
+            # mixed units the per-country line summary is the honest fallback
+            # (it names each country's own unit); no chart is drawn.
+            st.caption(SUMMARY_PREAMBLE)
+            if mixed_units or view == "line":
+                st.markdown(
+                    comparison_text_summary(obs, comparison_countries, indicator_by_id)
+                )
+            elif view == "common_period_bar":
+                st.markdown(
+                    bar_text_summary(
+                        entries,
+                        bar_mode,
+                        {"name": indicator_name, "period": bar_period},
+                    )
+                )
+            else:
+                st.markdown(heatmap_text_summary(matrix))
+            # U05 step 13: the view branch. Bar/heatmap draw NO episode bands
+            # and take NO display mode (excluded chart types, U04.1 policy).
+            if mixed_units:
+                pass  # no chart in any view; the tables below still render
+            elif view == "line":
+                # EXISTING chart code unchanged (traces, x_range, display_mode,
+                # key, connect-all note, episode bands, no-data/single notes).
+                traces = chart_traces(obs, comparison_countries)
+                if traces:
+                    state = coverage_state(obs)
+                    state_note = coverage_state_note(obs)
+                    if state_note and state in ("no_data", "empty"):
+                        st.info(state_note)
+                    st.plotly_chart(
+                        line_chart(
+                            traces,
+                            wrap_title(indicator_name),
+                            unit_display(traces[0]["unit"]),
+                            focus=comparison_focus,
+                            x_range=x_range,
+                            display_mode=display_mode,
                         ),
-                        unit_display(traces[0]["unit"]),
-                        focus=comparison_focus,
-                        x_range=x_range,
-                        display_mode=display_mode,
+                        width="stretch",
+                        # Stable identity (U02): distinct from the country chart
+                        # even when the two figures are identical (single-
+                        # country comparison) - no StreamlitDuplicateElementId.
+                        key="comparison-view-chart",
+                    )
+                    if display_mode == "connect_all":
+                        st.caption(CONNECT_ALL_NOTE)
+                    if x_range is not None:
+                        band_caption = episode_captions(
+                            episodes_in_range(
+                                MACRO_EPISODES,
+                                date.fromisoformat(x_range[0]),
+                                date.fromisoformat(x_range[1]),
+                            )
+                        )
+                        if band_caption:
+                            st.caption(band_caption)
+                    if state_note and state == "single":
+                        st.caption(state_note)
+            elif view == "common_period_bar":
+                if bar_mode == "latest":
+                    if not entries:
+                        st.info(
+                            "No observed value for any selected country - no "
+                            "bars are drawn (missing is never zero). Recover: "
+                            "select a covered country, press a preset, or "
+                            "choose another indicator."
+                        )
+                    else:
+                        st.plotly_chart(
+                            bar_chart(
+                                entries,
+                                wrap_title(indicator_name)
+                                + " · latest available per country",
+                                unit_display(entries[0]["unit"]),
+                                show_periods=True,
+                            ),
+                            width="stretch",
+                            key="comparison-bar-chart",
+                        )
+                        st.caption(LATEST_AVAILABLE_NOTE)
+                        drawn = {e["country"] for e in entries}
+                        no_value = [c for c in comparison_countries if c not in drawn]
+                        if no_value:
+                            st.caption(
+                                "No observed value (no bar drawn - never zero): "
+                                + ", ".join(no_value)
+                                + "."
+                            )
+                elif bar_period is None:
+                    st.info(no_common_period_message(obs, comparison_countries))
+                else:
+                    st.plotly_chart(
+                        bar_chart(
+                            entries,
+                            wrap_title(indicator_name)
+                            + f" · common period {bar_period}",
+                            unit_display(entries[0]["unit"]),
+                            show_periods=False,
+                        ),
+                        width="stretch",
+                        key="comparison-bar-chart",
+                    )
+                    st.caption(common_period_caption(bar_period))
+            else:  # heatmap
+                st.plotly_chart(
+                    heatmap_chart(
+                        matrix,
+                        wrap_title(indicator_name),
+                        unit_display(matrix["unit"]),
                     ),
                     width="stretch",
-                    # Stable identity (U02): distinct from the country chart
-                    # even when the two figures are identical (single-country
-                    # comparison) - no StreamlitDuplicateElementId crash.
-                    key="comparison-view-chart",
+                    key="comparison-heatmap-chart",
                 )
-                if display_mode == "connect_all":
-                    st.caption(CONNECT_ALL_NOTE)
-                if x_range is not None:
-                    band_caption = episode_captions(
-                        episodes_in_range(
-                            MACRO_EPISODES,
-                            date.fromisoformat(x_range[0]),
-                            date.fromisoformat(x_range[1]),
-                        )
+                st.caption(HEATMAP_ENCODING_NOTE)
+                st.caption(
+                    "The matrix table below is the text equivalent of the heatmap."
+                )
+                if matrix["periods"]:
+                    st.caption(
+                        f"Grid span: {matrix['periods'][0]} to "
+                        f"{matrix['periods'][-1]} ({len(matrix['periods'])} "
+                        "served periods, including missing cells)."
                     )
-                    if band_caption:
-                        st.caption(band_caption)
-                st.caption(coverage_caption(obs))
-                if state_note and state == "single":
-                    st.caption(state_note)
-                entry = catalog_by_id.get(comparison_indicator)
-                if entry is not None:
-                    survey_note = survey_wave_note(
-                        {
-                            "coverage": entry.primary_source.coverage,
-                            "comparability_notes": entry.comparability_notes,
-                            "limitations": entry.limitations,
-                        }
-                    )
-                    if survey_note:
-                        st.caption(survey_note)
-                st.caption(chart_caption(obs))
-                note = missingness_note(obs)
-                if note:
-                    st.caption(note)
+            # Data-level captions describe the DATA, not the chart, so they
+            # render below EVERY view (U05 step 13).
+            st.caption(coverage_caption(obs))
+            entry = catalog_by_id.get(comparison_indicator)
+            if entry is not None:
+                survey_note = survey_wave_note(
+                    {
+                        "coverage": entry.primary_source.coverage,
+                        "comparability_notes": entry.comparability_notes,
+                        "limitations": entry.limitations,
+                    }
+                )
+                if survey_note:
+                    st.caption(survey_note)
+            st.caption(chart_caption(obs))
+            note = missingness_note(obs)
+            if note:
+                st.caption(note)
+            # U05 step 14: matrix + coverage/freshness tables under EVERY view;
+            # content is byte-identical across views (it never depends on the
+            # view or the latest-available flag).
             st.dataframe(
                 comparison_matrix(obs, comparison_countries),
                 width="stretch",
@@ -831,11 +1067,20 @@ with tab_comparison:
                 column_config=_COMPARISON_FRESHNESS_COLUMNS,
             )
             st.caption(
-                "**Reading the chart** every country wears its fixed panel "
-                "color and a legend entry; the focus country adds a heavier "
-                "line and a direct end label, and ZAF/MEX also a dash and "
-                "marker shape (palette relief). Hover any line for per-point "
-                "provenance; the matrix carries every value.  \n"
+                "**Reading the chart** three views share one selection. "
+                "**Line** every country wears its fixed panel color and a "
+                "legend entry; the focus country adds a heavier line and a "
+                "direct end label, and ZAF/MEX also a dash and marker shape "
+                "(palette relief); the sidebar Display Mode applies. "
+                "**Common-period bar** one bar per country at the latest "
+                "period observed for EVERY selected country (no dates mixed); "
+                "the latest-available option instead shows each country's own "
+                "latest date on every bar. **Country-by-time heatmap** rows "
+                "are countries, columns every served period; colored cells "
+                "are observed, blank cells missing - never zero. Presets "
+                "(Default / US–China / All covered) set the selection. Hover "
+                "any mark for per-point provenance; the matrix carries every "
+                "value.  \n"
                 "**Tables** latest vintage per period. Cells without an "
                 "observation are named missing (with reason when recorded) "
                 "- never blank, zero, or interpolated; the chart leaves "

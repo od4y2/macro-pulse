@@ -75,6 +75,38 @@
  *     restores Continuous Segments at the end. All seven earlier sessions are
  *     kept unchanged.
  *
+ * U05 extension (Comparison Controls and Charts) - the changed flow, on REAL
+ * data:
+ *   - ONE u05-comparison session: the Comparison view now opens on at most
+ *     three covered economies (account default = BRA, CHN, DEU) with preset
+ *     buttons "Default (3 covered)" / "US–China" (en dash) / "All covered" and
+ *     a documented default rule. Presets drive the selection (US–China ->
+ *     USA+CHN, All covered -> 10, Default -> BRA/CHN/DEU); a "Chart view"
+ *     radio switches Line / Common-period bar / Country-by-time heatmap. The
+ *     bar's x/y/customdata/colors are verified against the paginated API at
+ *     the independently computed latest common observed period; the heatmap's
+ *     z is verified cell-by-cell (observed raw, missing null) with the exact
+ *     encoding note, sequential colorscale and colorbar unit; the selection
+ *     survives every view switch and the Line view still honors the U04.1
+ *     display mode (40 bridges / MEX endpoints on the survey). The
+ *     latest-available toggle (cpi, where USA's latest 2024 differs from the
+ *     others' 2025) prints each bar's OWN period and the exact disclosure
+ *     note; OFF returns the common period. policy_rate + custom-added BRA
+ *     exercises the no-common-period recovery (USA's last period named, BRA
+ *     none), the heatmap's blank BRA row and the matrix's all-"missing" BRA
+ *     column. Clearing the selection shows the recovery info; a preset
+ *     restores it. The Overview "Country-by-time heatmaps" expander
+ *     pre-renders four keyed USA heatmaps (gdp z identity, 1960 null) and
+ *     three for BRA (policy absent, Unavailable card) with no rerun on open.
+ *     A 390x844 mobile section drives the radio and renders bar + heatmap
+ *     with no horizontal overflow. Captures are per-step, including
+ *     scroll-into-view chart-level shots.
+ *   - The u03 / u04 / u041 comparison flows now press "All covered" first
+ *     (exercising the preset) and keep EVERY existing expectation (10
+ *     analytical traces, 40 bridges, MEX endpoints, 10-entry legend, coverage
+ *     captions). No assertion is weakened; all eight earlier sessions still
+ *     run. Per-attempt logs go to DISTINCT timestamped files (U04.1 lesson).
+ *
  * The AI briefing tab is inspected only - "Generate briefing" is NEVER
  * clicked (no paid LLM generation during smoke).
  *
@@ -83,7 +115,7 @@
  * Environment overrides:
  *   DASH_URL   (default http://127.0.0.1:8501)
  *   API_URL    (default http://127.0.0.1:8000) - health-probed before start
- *   EVID_DIR   (default evidence/U04.1/browser)
+ *   EVID_DIR   (default evidence/U05/browser)
  *   CHROME     (default "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
  * Exit code: 0 = smoke passed, 1 = smoke failed, 2 = environment/app unreachable.
  */
@@ -95,7 +127,7 @@ const path = require("path");
 
 const DASH_URL = process.env.DASH_URL || "http://127.0.0.1:8501";
 const API_URL = process.env.API_URL || "http://127.0.0.1:8000";
-const EVID_DIR = process.env.EVID_DIR || path.join("evidence", "U04.1", "browser");
+const EVID_DIR = process.env.EVID_DIR || path.join("evidence", "U05", "browser");
 const CHROME =
   process.env.CHROME ||
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -108,9 +140,23 @@ const MOBILE = { width: 390, height: 844 };
 const STEP_TIMEOUT = 60_000;
 const SUMMARY_PREAMBLE = "Plain-text summary";
 
+// Per-attempt logs to DISTINCT files (U04.1 lesson: a single overwritten
+// smoke.log lost the earlier attempt's evidence). Each process run appends
+// to its own timestamped file under EVID_DIR; the console mirror is kept.
+const RUN_STAMP = new Date().toISOString().replace(/[:.]/g, "-");
+let RUN_LOG_PATH = null;
+
 function log(msg) {
   const stamp = new Date().toISOString();
-  console.log(`[${stamp}] ${msg}`);
+  const line = `[${stamp}] ${msg}`;
+  console.log(line);
+  if (RUN_LOG_PATH) {
+    try {
+      fs.appendFileSync(RUN_LOG_PATH, line + "\n");
+    } catch {
+      // A log-sink failure must never fail the smoke itself.
+    }
+  }
 }
 
 async function probe(url, label) {
@@ -313,9 +359,17 @@ async function assertFullHistoryToggle(page, evidName, shots, observations) {
 // "Indicator"; the provenance one is "Indicator (provenance)", so no clash).
 async function selectIndicator(page, matchText) {
   const box = page.getByLabel(/^Indicator$/, { exact: true }).first();
-  await box.click({ timeout: 10_000 });
   const options = page.locator('[role="option"]');
-  await options.first().waitFor({ timeout: 10_000 });
+  // A click that lands mid-rerun can be swallowed by the combobox (the U05
+  // Overview heatmaps + comparison machinery lengthen each rerun), leaving
+  // aria-expanded=false with zero options. Retry the open until the listbox
+  // actually appears; the option-presence/selection assertion is unchanged.
+  let opened = false;
+  for (let attempt = 0; attempt < 6 && !opened; attempt++) {
+    await box.click({ timeout: 10_000 });
+    opened = await options.first().waitFor({ state: "visible", timeout: 4_000 }).then(() => true, () => false);
+  }
+  if (!opened) throw new Error(`Indicator dropdown did not open for "${matchText}"`);
   const target = options.filter({ hasText: matchText }).first();
   await target.click();
   log(`comparison indicator switched to: ${matchText}`);
@@ -355,6 +409,10 @@ async function runU03Session(browser, name) {
   // gated OFF (GDP metadata never says "survey"), and the same toggle works.
   await clickTab(page, TABS[1], `${name}-comparison-default`, shots, observations, { checkSummary: true });
   await selectIndicator(page, "Real GDP growth");
+  // U05: the comparison default is now <=3 covered; press "All covered" to
+  // restore the dense multi-country flow this session verifies (the preset
+  // is exercised, every existing expectation below is kept).
+  await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "u03-comparison-gdp");
   await assertCoverageCaption(page, "comparison/gdp(dense)", observations, { survey: false, noData: false });
   await assertFullHistoryToggle(page, `${name}-comparison-fullhistory`, shots, observations);
   const exc = await page.locator('[data-testid="stException"]').count();
@@ -477,9 +535,15 @@ async function assertTrendCharts(page, scope, expectedCount, observations) {
 // view's widget is "Country", so no clash).
 async function selectEconomy(page, iso3) {
   const box = page.getByLabel(/^Economy$/, { exact: true }).first();
-  await box.click({ timeout: 10_000 });
   const options = page.locator('[role="option"]');
-  await options.first().waitFor({ timeout: 10_000 });
+  // Retry the open: a click landing mid-rerun (heavier U05 Overview render)
+  // can be swallowed, leaving the listbox closed. Assertion unchanged.
+  let opened = false;
+  for (let attempt = 0; attempt < 6 && !opened; attempt++) {
+    await box.click({ timeout: 10_000 });
+    opened = await options.first().waitFor({ state: "visible", timeout: 4_000 }).then(() => true, () => false);
+  }
+  if (!opened) throw new Error(`Economy dropdown did not open for "${iso3}"`);
   const target = options.filter({ hasText: iso3 }).first();
   await target.click();
   log(`overview economy switched to: ${iso3}`);
@@ -571,6 +635,10 @@ async function runU04Session(browser, name) {
     await clickTab(page, tab, `${name}-visit-${tab.split(" ")[0].toLowerCase()}`, shots, observations, {
       checkSummary: DATA_TABS.includes(tab),
     });
+    // U05: the Comparison default is now <=3 covered; press "All covered"
+    // so the visited comparison carries the full panel (preset exercised).
+    if (tab === TABS[1])
+      await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "u04-comparison");
     if (tab === TABS[3]) await briefingUntouched(page, name, steps);
     await page.getByRole("tab", { name: OVERVIEW_TAB }).click();
     await page.waitForTimeout(1500);
@@ -785,8 +853,16 @@ async function setDisplayMode(page, label, observations, scope) {
           el.textContent.includes("Dashed lines connect available observations")),
       { timeout: STEP_TIMEOUT });
   } else if (label === "Observed Points") {
+    // Readiness scope: display modes apply ONLY to time-series (scatter)
+    // charts. Bar and heatmap are contractually EXCLUDED chart types and never
+    // carry a `mode`; the U05 Overview country-by-time heatmaps sit in a
+    // collapsed expander yet still report client rects, so counting them here
+    // makes the markers-only gate unsatisfiable. Scope to scatter-bearing plots
+    // (the same charts extractCharts/assertTrendCharts assert on via :visible);
+    // the per-chart markers/data assertions below are unchanged.
     await page.waitForFunction(() => {
-      const els = [...document.querySelectorAll(".js-plotly-plot")].filter((el) => el.getClientRects().length > 0);
+      const els = [...document.querySelectorAll(".js-plotly-plot")].filter(
+        (el) => el.getClientRects().length > 0 && (el.data || []).some((t) => t.type === "scatter" || t.type === "scattergl"));
       return els.length > 0 && els.every((el) => (el.data || []).length > 0 && el.data.every((t) => t.mode === "markers"));
     }, { timeout: STEP_TIMEOUT });
   } else {
@@ -1024,6 +1100,10 @@ async function runU041Session(browser, name) {
   // Comparison: all 10 economies on the survey series - per-country bridges
   // against the API (MEX's 2022 wave included), duplicate-free 10-entry legend.
   await clickTab(page, TABS[1], `${name}-comparison-connect-all`, shots, observations, { checkSummary: true });
+  // U05: the comparison default is now <=3 covered; press "All covered" to
+  // restore the 10-economy survey flow (preset exercised, every expectation
+  // below kept: 10 analytical traces, per-country API bridges, 10-entry legend).
+  await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "u041-comparison-survey");
   let compCharts = await extractCharts(page);
   if (compCharts.length !== 1) throw new Error("Comparison: expected 1 chart");
   if (!normText(compCharts[0].title).includes("Account ownership"))
@@ -1064,6 +1144,23 @@ async function runU041Session(browser, name) {
     bridges: compBridges.length, legend: legendNames.length,
     mexBridgeEndpoints: compBridges.filter((b) => b.name === "MEX").map((b) => b.x),
   });
+  // U05 explicit pins on top of the API-derived checks: the survey bridge
+  // total is 40, and MEX's endpoints are its OWN waves 2011/2014/2017/2022/
+  // 2024 (MEX serves 2022 where the other economies serve 2021).
+  if (compBridges.length !== 40)
+    throw new Error(`Comparison survey bridges ${compBridges.length} != pinned 40`);
+  const mexEndpoints = compBridges
+    .filter((b) => b.name === "MEX")
+    .map((b) => b.x)
+    .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const MEX_PINNED = [
+    ["2011-01-01", "2014-01-01"],
+    ["2014-01-01", "2017-01-01"],
+    ["2017-01-01", "2022-01-01"],
+    ["2022-01-01", "2024-01-01"],
+  ];
+  if (!sameJson(mexEndpoints, MEX_PINNED))
+    throw new Error(`MEX bridge endpoints ${JSON.stringify(mexEndpoints)} != pinned ${JSON.stringify(MEX_PINNED)}`);
   const compShot = path.join(EVID_DIR, `${name}-comparison-connect-all.png`);
   await page.screenshot({ path: compShot, fullPage: true });
   shots.push(compShot);
@@ -1181,6 +1278,716 @@ async function runU041Session(browser, name) {
   };
 }
 
+// --- U05: comparison controls and charts (presets, views, heatmaps) ---------
+
+// Registration order (the API /countries order, alphabetical) - the preset
+// and default-selection order. Pinned from the paginated API, not assumed.
+const REGISTERED = ["BRA", "CHN", "DEU", "GBR", "IND", "JPN", "KOR", "MEX", "USA", "ZAF"];
+
+// Entity-fixed panel colors (views/theme.py COUNTRY_COLORS: the S01 panel
+// order USA,CHN,JPN,DEU,GBR,IND,BRA,KOR,ZAF,MEX zipped with the validated
+// hues). Color follows the entity, never its rank - a bar keeps its hue
+// across selection changes.
+const COUNTRY_COLORS = {
+  USA: "#9d2244", CHN: "#0e95a6", JPN: "#a5760d", DEU: "#7a4a9e",
+  GBR: "#c05a2e", IND: "#3a66c4", BRA: "#a0447c", KOR: "#4c8a4f",
+  ZAF: "#b8912a", MEX: "#17a6b3",
+};
+
+// The sequential heatmap scale (views/theme.py HEATMAP_COLORSCALE): existing
+// validated chrome tokens, light -> dark; the lowest stop is visibly tinted
+// against the white plot surface so a real 0.0 never reads as a blank cell.
+const HEATMAP_COLORSCALE = [
+  [0.0, "#EAF0FA"], [1 / 3, "#DCE2EA"], [2 / 3, "#526174"], [1.0, "#2457A7"],
+];
+
+// Contract 2 exact texts (views/labels.py) - asserted verbatim via normText.
+const LATEST_AVAILABLE_NOTE =
+  "Latest-available mode: each bar is that country's own latest observed " +
+  "period - the dates differ across countries and are shown on every bar. " +
+  "This is not a common-period comparison.";
+const HEATMAP_ENCODING_NOTE =
+  "Rows are countries, columns are every served period. Colored cells are " +
+  "observed values (hover for value and provenance); blank cells are " +
+  "missing - never zero.";
+const commonPeriodCaption = (period) =>
+  `Common period: ${period} - the latest period observed for every selected country. No dates are mixed.`;
+
+// Contract 4 pinned widgets: the view radio labels (insertion order = UI
+// order), their chart keys, and the preset buttons (label -> stable key).
+// "US–China" uses an EN DASH (U+2013), not a hyphen.
+const VIEW_LABELS = ["Line", "Common-period bar", "Country-by-time heatmap"];
+const VIEW_KEYS = {
+  Line: "comparison-view-chart",
+  "Common-period bar": "comparison-bar-chart",
+  "Country-by-time heatmap": "comparison-heatmap-chart",
+};
+const PRESETS = [
+  { label: "Default (3 covered)", key: "comparison-preset-default" },
+  { label: "US–China", key: "comparison-preset-us-chn" },
+  { label: "All covered", key: "comparison-preset-all-covered" },
+];
+const OVERVIEW_HEATMAP_IDS = ["gdp_real_growth", "cpi_inflation", "unemployment_rate", "policy_rate"];
+
+// Python repr(float) keeps a ".0" for integral values; JS String() drops it.
+// The builders' hover uses Python repr, so mirror it here. Served values are
+// ordinary decimals (no exponent notation), where the two agree otherwise.
+const pyFloatRepr = (v) => {
+  const s = String(v);
+  return /^-?\d+$/.test(s) ? s + ".0" : s;
+};
+
+// The comparison multiselect's selection, read from its react-aria tags.
+// Each tag's aria-label is the formatted value "ISO3 — Name" (em dash), so
+// the ISO3 is the first token. Scoped to the stable widget key class.
+async function comparisonSelection(page) {
+  const root = page.locator(".st-key-comparison-countries").first();
+  await root.waitFor({ timeout: STEP_TIMEOUT });
+  return root.locator("[data-tag]").evaluateAll((els) =>
+    els.map((el) => {
+      const label = el.getAttribute("aria-label") || el.textContent || "";
+      const m = label.trim().match(/^([A-Z]{3})\b/);
+      return m ? m[1] : label.trim();
+    })
+  );
+}
+
+// Content-based wait: the selection tags equal the expected ISO3 SET
+// (membership is what a preset pins; the click order is recorded, not
+// asserted, so a manual add cannot false-fail on ordering).
+async function waitSelection(page, expected, scope) {
+  await page.waitForFunction((exp) => {
+    const root = document.querySelector(".st-key-comparison-countries");
+    if (!root) return false;
+    const got = [...root.querySelectorAll("[data-tag]")].map((el) => {
+      const label = el.getAttribute("aria-label") || el.textContent || "";
+      const m = label.trim().match(/^([A-Z]{3})\b/);
+      return m ? m[1] : label.trim();
+    });
+    const s = (a) => JSON.stringify([...a].sort());
+    return got.length === exp.length && s(got) === s(exp);
+  }, expected, { timeout: STEP_TIMEOUT });
+  const got = await comparisonSelection(page);
+  log(`selection ${scope}: ${got.join(",")}`);
+  return got;
+}
+
+// Wait until the keyed LINE chart carries exactly n analytical traces
+// (content-based; never a fixed sleep alone). Bridges are excluded.
+async function waitComparisonLine(page, n, scope) {
+  await page.waitForFunction((count) => {
+    const el = document.querySelector(".st-key-comparison-view-chart .js-plotly-plot");
+    if (!el || el.getClientRects().length === 0) return false;
+    const analytical = (el.data || []).filter((t) => t.mode === "lines" && t.hoverinfo !== "skip");
+    return analytical.length === count;
+  }, n, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1200); // let Plotly finish redrawing
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException waiting for comparison line chart (${scope})`);
+}
+
+// Press a preset button (exact label asserted), wait for the selection, and
+// (in the Line view) for the chart to re-render with the new country count.
+async function pressPreset(page, label, expected, observations, scope, { lineChart = true } = {}) {
+  const preset = PRESETS.find((p) => p.label === label);
+  if (!preset) throw new Error(`unknown preset label "${label}"`);
+  const btn = page.locator(`.st-key-${preset.key} button`).first();
+  await btn.waitFor({ timeout: STEP_TIMEOUT });
+  const text = (await btn.innerText()).trim();
+  if (text !== label) throw new Error(`preset button label "${text}" != "${label}"`);
+  await btn.click();
+  const got = await waitSelection(page, expected, `${scope}/${label}`);
+  if (lineChart) await waitComparisonLine(page, expected.length, `${scope}/${label}`);
+  else await page.waitForTimeout(1500);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after preset "${label}" (${scope})`);
+  observations.push({ preset: scope, label, selection: got, stExceptionWidgets: exc });
+  return got;
+}
+
+async function comparisonViewValue(page) {
+  return page.locator('.st-key-comparison-view [data-testid="stRadioOption"]').evaluateAll((els) => {
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return hit ? (hit.textContent || "").trim() : null;
+  });
+}
+
+// Drive the "Chart view" radio. The exact option set/order is asserted, the
+// selection must land, and readiness is CONTENT-based: the target view's
+// keyed chart renders with data (or, for a recovery state, the named alert).
+async function setComparisonView(page, label, observations, scope, { expect = "chart", alertText = null } = {}) {
+  const group = page.locator(".st-key-comparison-view").first();
+  await group.waitFor({ timeout: STEP_TIMEOUT });
+  const opts = group.locator('[data-testid="stRadioOption"]');
+  const texts = await opts.evaluateAll((els) => els.map((el) => (el.textContent || "").trim()));
+  if (!sameJson(texts, VIEW_LABELS))
+    throw new Error(`chart-view options ${JSON.stringify(texts)} != ${JSON.stringify(VIEW_LABELS)}`);
+  await opts.nth(VIEW_LABELS.indexOf(label)).click();
+  await page.waitForFunction((lbl) => {
+    const els = [...document.querySelectorAll('.st-key-comparison-view [data-testid="stRadioOption"]')];
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return hit && (hit.textContent || "").trim() === lbl;
+  }, label, { timeout: STEP_TIMEOUT });
+  const key = VIEW_KEYS[label];
+  if (expect === "chart") {
+    await page.waitForFunction((k) => {
+      const el = document.querySelector(`.st-key-${k} .js-plotly-plot`);
+      return el && el.getClientRects().length > 0 && (el.data || []).length > 0;
+    }, key, { timeout: STEP_TIMEOUT });
+  } else if (expect === "alert") {
+    await page.waitForFunction((t) =>
+      [...document.querySelectorAll('[data-testid="stAlert"]')].some(
+        (el) => el.getClientRects().length > 0 && (el.textContent || "").includes(t)),
+      alertText, { timeout: STEP_TIMEOUT });
+  }
+  await page.waitForTimeout(1200); // let Plotly finish redrawing
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after view switch to "${label}" (${scope})`);
+  observations.push({ comparisonViewSwitch: scope, label, expect, stExceptionWidgets: exc });
+  log(`comparison view -> ${label} (${scope})`);
+}
+
+// One keyed comparison/overview chart with FULL bar/heatmap detail (z, text,
+// customdata, marker colors, colorscale, colorbar, hovertext) so data identity
+// with the API is checked, not just trace counts.
+async function extractComparisonChart(page, key) {
+  const loc = page.locator(`.st-key-${key} .js-plotly-plot`).first();
+  await loc.waitFor({ timeout: STEP_TIMEOUT });
+  return loc.evaluate((el) => ({
+    title: (el.layout && el.layout.title && el.layout.title.text) || "",
+    yaxisTitle: (el.layout && el.layout.yaxis && el.layout.yaxis.title && el.layout.yaxis.title.text) || "",
+    shapes: (el.layout && el.layout.shapes) || [],
+    annotations: (el.layout && el.layout.annotations) || [],
+    traces: (el.data || []).map((t) => ({
+      type: t.type,
+      name: t.name,
+      mode: t.mode,
+      connectgaps: t.connectgaps,
+      showlegend: t.showlegend,
+      hoverinfo: t.hoverinfo || null,
+      x: Array.from(t.x || []),
+      y: Array.from(t.y || []),
+      z: t.z ? Array.from(t.z, (row) => Array.from(row)) : null,
+      text: t.text ? Array.from(t.text) : null,
+      textposition: t.textposition || null,
+      base: t.base === undefined ? null : t.base,
+      customdata: t.customdata ? Array.from(t.customdata, (r) => Array.from(r)) : null,
+      markerColor: t.marker && t.marker.color
+        ? (Array.isArray(t.marker.color) ? Array.from(t.marker.color) : t.marker.color)
+        : null,
+      colorscale: t.colorscale ? Array.from(t.colorscale, (s) => Array.from(s)) : null,
+      colorbarTitle: (t.colorbar && t.colorbar.title && t.colorbar.title.text) || null,
+      zmin: t.zmin === undefined ? null : t.zmin,
+      zmax: t.zmax === undefined ? null : t.zmax,
+      xgap: t.xgap,
+      ygap: t.ygap,
+      hoverongaps: t.hoverongaps,
+      hovertext: t.hovertext ? Array.from(t.hovertext, (r) => Array.from(r)) : null,
+      hovertemplate: t.hovertemplate || null,
+    })),
+  }));
+}
+
+// Add one country through the comparison multiselect (react-aria ComboBox):
+// open the input, pick the option, wait for the tag to land.
+async function addCountry(page, iso3) {
+  const root = page.locator(".st-key-comparison-countries").first();
+  await root.locator("input").first().click({ timeout: 10_000 });
+  const options = page.locator('[role="option"]');
+  await options.first().waitFor({ timeout: 10_000 });
+  await options.filter({ hasText: iso3 }).first().click();
+  await page.waitForFunction((iso) => {
+    const r = document.querySelector(".st-key-comparison-countries");
+    return r && [...r.querySelectorAll("[data-tag]")].some((el) =>
+      (el.getAttribute("aria-label") || el.textContent || "").trim().startsWith(iso));
+  }, iso3, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1500);
+  log(`comparison country added: ${iso3}`);
+}
+
+// Deselect everything via the multiselect's "Clear all" control.
+async function clearSelection(page) {
+  const root = page.locator(".st-key-comparison-countries").first();
+  await root.locator('[aria-label="Clear all"]').first().click({ timeout: 10_000 });
+  await page.waitForFunction(() => {
+    const r = document.querySelector(".st-key-comparison-countries");
+    return r && r.querySelectorAll("[data-tag]").length === 0;
+  }, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1500);
+  log("comparison selection cleared");
+}
+
+// Read one country column from the comparison matrix's glide-data-grid
+// accessibility DOM (role=grid / columnheader / gridcell). The accessibility
+// tree renders the loaded row window (virtualized), so this returns the
+// rendered cells plus aria-rowcount; the heatmap z identity carries the FULL
+// grid proof. Cells are matched by header index (thead/tbody share columns).
+async function readMatrixColumn(page, iso3) {
+  const grids = page.locator('[data-testid="stDataFrame"] [role="grid"]');
+  const n = await grids.count();
+  for (let i = 0; i < n; i++) {
+    const data = await grids.nth(i).evaluate((el, target) => {
+      const headers = [...el.querySelectorAll('[role="columnheader"]')].map((h) => (h.textContent || "").trim());
+      const col = headers.indexOf(target);
+      if (col < 0) return null;
+      const body = el.querySelector('tbody[role="rowgroup"]') || el;
+      const cells = [...body.querySelectorAll('tr[role="row"]')].map((tr) => {
+        const tds = [...tr.querySelectorAll('td[role="gridcell"]')];
+        const td = tds[col];
+        return { rowIndex: Number(tr.getAttribute("aria-rowindex")), text: td ? (td.textContent || "").trim() : null };
+      }).filter((c) => c.text !== null);
+      return { headers, col, cells, ariaRowCount: Number(el.getAttribute("aria-rowcount")) };
+    }, iso3);
+    if (data) return data;
+  }
+  throw new Error(`matrix column "${iso3}" not found in any dataframe accessibility grid`);
+}
+
+// Independently computed latest-common-period bar expectation from the API
+// (full pagination per country). The common period is the latest period
+// observed for EVERY selected country; entries exclude uncovered countries.
+async function commonPeriodExpectation(indicatorId, selected) {
+  const perCountry = {};
+  for (const c of selected) perCountry[c] = await apiObs(indicatorId, c);
+  const sets = selected.map((c) => new Set(perCountry[c].filter((r) => r.value !== null).map((r) => r.period)));
+  const common = sets.length ? [...sets[0]].filter((p) => sets.every((s) => s.has(p))).sort() : [];
+  const period = common.length ? common[common.length - 1] : null;
+  const entries = period
+    ? selected.map((c) => {
+        const r = perCountry[c].find((x) => x.period === period && x.value !== null);
+        return r && { country: c, period, value: r.value, unit: r.unit, vintage: r.vintage, evidence_label: r.evidence_label, quality_grade: r.quality_grade };
+      }).filter(Boolean)
+    : [];
+  return { perCountry, common, period, entries };
+}
+
+// Independently computed latest-available bar expectation: each country's
+// OWN latest observed period (period desc, vintage tie-break); countries with
+// no observed value are excluded (no bar drawn - never zero).
+async function latestAvailableExpectation(indicatorId, selected) {
+  const entries = [];
+  for (const c of selected) {
+    const o = (await apiObs(indicatorId, c)).filter((r) => r.value !== null);
+    if (!o.length) continue;
+    const l = o.reduce((a, b) => (b.period > a.period || (b.period === a.period && b.vintage > a.vintage)) ? b : a);
+    entries.push({ country: c, period: l.period, value: l.value, unit: l.unit, vintage: l.vintage, evidence_label: l.evidence_label, quality_grade: l.quality_grade });
+  }
+  return entries;
+}
+
+// Independently computed heatmap expectation: the union served grid, raw
+// observed values, null for every missing cell (source gap OR no record).
+async function heatmapExpectation(indicatorId, selected) {
+  const perCountry = {};
+  for (const c of selected) perCountry[c] = await apiObs(indicatorId, c);
+  const periods = [...new Set(selected.flatMap((c) => perCountry[c].map((r) => r.period)))].sort();
+  const z = selected.map((c) => periods.map((p) => {
+    const r = perCountry[c].find((x) => x.period === p);
+    return r ? r.value : null;
+  }));
+  return { perCountry, periods, countries: selected, z };
+}
+
+function assertBarChart(chart, entries, scope, observations, showPeriods) {
+  if (chart.traces.length !== 1) throw new Error(`${scope}: bar chart must be a single trace, saw ${chart.traces.length}`);
+  const t = chart.traces[0];
+  if (t.type !== "bar") throw new Error(`${scope}: trace type "${t.type}" != bar`);
+  const xs = entries.map((e) => e.country);
+  if (!sameJson(t.x, xs)) throw new Error(`${scope}: bar x ${JSON.stringify(t.x)} != entry order ${JSON.stringify(xs)}`);
+  if (!sameJson(t.y, entries.map((e) => e.value))) throw new Error(`${scope}: bar y != raw API values`);
+  if (!sameJson(t.markerColor, xs.map((c) => COUNTRY_COLORS[c]))) throw new Error(`${scope}: bar colors != entity palette`);
+  const cd = entries.map((e) => [e.period, e.vintage, e.evidence_label, e.quality_grade]);
+  if (!sameJson(t.customdata, cd)) throw new Error(`${scope}: bar customdata != provenance`);
+  if (showPeriods) {
+    if (!sameJson(t.text, entries.map((e) => e.period))) throw new Error(`${scope}: latest-available bar text != each country's own period`);
+    if (t.textposition !== "outside") throw new Error(`${scope}: bar textposition != outside`);
+  } else if (t.text != null) {
+    throw new Error(`${scope}: common-period bar must carry no per-bar text`);
+  }
+  if (t.base != null) throw new Error(`${scope}: bar base shifted (negatives must draw below zero)`);
+  if ((chart.shapes || []).length || (chart.annotations || []).length) throw new Error(`${scope}: bar chart carries episode bands`);
+  observations.push({ scope, bars: entries.length, period: entries[0] && entries[0].period, showPeriods });
+}
+
+function assertHeatmapIdentity(chart, exp, unitTitle, scope, observations) {
+  if (chart.traces.length !== 1) throw new Error(`${scope}: heatmap must be a single trace, saw ${chart.traces.length}`);
+  const t = chart.traces[0];
+  if (t.type !== "heatmap") throw new Error(`${scope}: trace type "${t.type}" != heatmap`);
+  if (!sameJson(t.x, exp.periods)) throw new Error(`${scope}: heatmap x != union served grid`);
+  if (!sameJson(t.y, exp.countries)) throw new Error(`${scope}: heatmap y != selected countries`);
+  if (!sameJson(t.z, exp.z)) throw new Error(`${scope}: heatmap z != API identity (missing must be null, never zero)`);
+  if (!sameJson(t.colorscale, HEATMAP_COLORSCALE)) throw new Error(`${scope}: heatmap colorscale != theme.HEATMAP_COLORSCALE`);
+  if (t.colorbarTitle !== unitTitle) throw new Error(`${scope}: colorbar title "${t.colorbarTitle}" != "${unitTitle}"`);
+  if (t.xgap !== 1 || t.ygap !== 1) throw new Error(`${scope}: heatmap gaps != 1`);
+  if (t.hoverongaps !== true) throw new Error(`${scope}: hoverongaps != true`);
+  if (t.zmin != null || t.zmax != null) throw new Error(`${scope}: heatmap overrides zmin/zmax`);
+  if ((chart.shapes || []).length || (chart.annotations || []).length) throw new Error(`${scope}: heatmap carries episode bands`);
+  for (let j = 0; j < exp.countries.length; j++) {
+    for (let i = 0; i < exp.periods.length; i++) {
+      const hv = t.hovertext[j][i];
+      const v = exp.z[j][i];
+      if (v === null) {
+        if (hv.includes("value:")) throw new Error(`${scope}: missing cell hover fabricates a value (${exp.countries[j]}/${exp.periods[i]})`);
+        if (!hv.includes("missing (")) throw new Error(`${scope}: missing cell hover not named missing`);
+      } else if (!hv.includes(`value: ${pyFloatRepr(v)}`)) {
+        throw new Error(`${scope}: observed cell hover missing value ${v} (${exp.countries[j]}/${exp.periods[i]})`);
+      }
+    }
+  }
+  observations.push({ scope, countries: exp.countries.length, periods: exp.periods.length, observed: exp.z.flat().filter((v) => v !== null).length });
+}
+
+async function fullShot(page, name, shots) {
+  const file = path.join(EVID_DIR, `${name}.png`);
+  await page.screenshot({ path: file, fullPage: true });
+  shots.push(file);
+}
+
+// Scroll-into-view chart-level capture (viewport-only lesson: a full-page
+// shot can miss a chart's rendered pixels; capture the element itself).
+async function chartShot(page, key, name, shots) {
+  const loc = page.locator(`.st-key-${key} .js-plotly-plot`).first();
+  await loc.scrollIntoViewIfNeeded().catch(() => {});
+  await page.waitForTimeout(600);
+  const file = path.join(EVID_DIR, `${name}.png`);
+  try {
+    await loc.screenshot({ path: file });
+  } catch {
+    await page.screenshot({ path: file, fullPage: false });
+  }
+  shots.push(file);
+}
+
+async function captionVisible(page, text) {
+  const caps = await visibleCaptions(page);
+  return caps.some((t) => normText(t) === text);
+}
+
+// Open an expander only if its content is not already visible (the open
+// state can survive a rerun, so an unconditional summary click could CLOSE
+// it). Opening is a client-side toggle - the keyed plots are pre-rendered.
+async function ensureExpanderOpen(page, expander, probeKey) {
+  const probe = page.locator(`.st-key-${probeKey} .js-plotly-plot`).first();
+  // Collapsed-expander content still reports client rects in this Streamlit
+  // build, so getClientRects cannot detect the open state; use Playwright's
+  // visibility - the same predicate extractComparisonChart waits on.
+  const visible = await probe.isVisible().catch(() => false);
+  if (!visible) {
+    await expander.locator("summary").click();
+    await probe.waitFor({ state: "visible", timeout: STEP_TIMEOUT });
+  }
+  await page.waitForTimeout(1500);
+}
+
+// U05 changed-flow session on real data: default <=3 covered + presets, the
+// three views with API data identity, latest-available disclosure, the
+// no-common-period / missing-country recovery, empty-selection recovery, the
+// Overview heatmap expander, and a mobile section. Briefing inspected only.
+async function runU05Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+
+  log(`session ${name} (u05-comparison): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Step 1: the Comparison default is at most three covered economies. On
+  // account ownership the covered order is BRA,CHN,DEU,... so the default is
+  // BRA/CHN/DEU with three analytical traces; the default rule is documented.
+  await clickTab(page, TABS[1], `${name}-comparison-default`, shots, observations, { checkSummary: true });
+  const defaultSel = await waitSelection(page, ["BRA", "CHN", "DEU"], "default");
+  if (defaultSel.length > 3) throw new Error(`default selection ${defaultSel.length} > 3`);
+  await waitComparisonLine(page, 3, "default");
+  let lineChart = await extractComparisonChart(page, VIEW_KEYS.Line);
+  let analytical = lineChart.traces.filter((t) => t.mode === "lines" && t.hoverinfo !== "skip");
+  if (!sameJson(analytical.map((t) => t.name).sort(), ["BRA", "CHN", "DEU"]))
+    throw new Error(`default line traces ${JSON.stringify(analytical.map((t) => t.name))} != BRA/CHN/DEU`);
+  for (const at of analytical) {
+    const rows = await apiObs("account_ownership_pct", at.name);
+    if (!sameJson(at.x, rows.map((r) => r.period)) || !sameJson(at.y, rows.map((r) => r.value)))
+      throw new Error(`default ${at.name}: line data != served grid`);
+  }
+  // The default-rule caption + the three preset buttons (exact labels).
+  const caps = await visibleCaptions(page);
+  const ruleCap = caps.find((t) => t.includes("first three covered") && t.includes("at most three"));
+  if (!ruleCap) throw new Error("default-rule caption (first three covered / at most three) missing");
+  if (!ruleCap.includes("registration order")) throw new Error("default-rule caption does not name registration order");
+  for (const p of PRESETS) {
+    const btn = page.locator(`.st-key-${p.key} button`).first();
+    await btn.waitFor({ timeout: STEP_TIMEOUT });
+    if ((await btn.innerText()).trim() !== p.label) throw new Error(`preset button label != "${p.label}"`);
+  }
+  observations.push({ defaultSelection: defaultSel, defaultRuleCaption: normText(ruleCap), presets: PRESETS.map((p) => p.label) });
+  await assertCoverageCaption(page, "u05-comparison/account(default3)", observations, { survey: true, noData: false });
+  await fullShot(page, `${name}-step1-default`, shots);
+  steps.push("default-3-covered+presets+rule");
+
+  // Step 2: presets drive the selection (membership pinned; order recorded).
+  await pressPreset(page, PRESETS[1].label, ["USA", "CHN"], observations, "preset-us-chn");
+  await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "preset-all-covered");
+  await pressPreset(page, PRESETS[0].label, ["BRA", "CHN", "DEU"], observations, "preset-default");
+  steps.push("presets-us-chn-all-default");
+
+  // Step 3: view switches on account ownership with ALL covered. The bar's
+  // x/y/customdata/colors match the API at the independently computed latest
+  // common period; the heatmap's z matches cell-by-cell; the selection is
+  // unchanged across switches; the Line view still honors the U04.1 mode.
+  await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "views-all-covered");
+  const selBefore = await comparisonSelection(page);
+  const accCommon = await commonPeriodExpectation("account_ownership_pct", REGISTERED);
+  if (accCommon.period !== "2024-01-01")
+    throw new Error(`account common period ${accCommon.period} != pinned 2024-01-01 (MEX serves 2022, not 2021)`);
+
+  await setComparisonView(page, "Common-period bar", observations, "account-bar");
+  let barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
+  assertBarChart(barChart, accCommon.entries, "account/bar/common", observations, false);
+  if (!(await captionVisible(page, commonPeriodCaption(accCommon.period))))
+    throw new Error("common-period caption missing on the bar view");
+  if (!normText(barChart.title).includes("common period 2024-01-01"))
+    throw new Error(`bar title does not name the common period: "${barChart.title}"`);
+  if (!sameJson(await comparisonSelection(page), selBefore)) throw new Error("selection changed on Line->bar switch");
+  await chartShot(page, VIEW_KEYS["Common-period bar"], `${name}-step3-bar`, shots);
+
+  await setComparisonView(page, "Country-by-time heatmap", observations, "account-heatmap");
+  const accHeat = await heatmapExpectation("account_ownership_pct", REGISTERED);
+  let heatChart = await extractComparisonChart(page, VIEW_KEYS["Country-by-time heatmap"]);
+  assertHeatmapIdentity(heatChart, accHeat, "% of adults", "account/heatmap", observations);
+  if (!(await captionVisible(page, HEATMAP_ENCODING_NOTE))) throw new Error("heatmap encoding note missing");
+  if (!sameJson(await comparisonSelection(page), selBefore)) throw new Error("selection changed on bar->heatmap switch");
+  await chartShot(page, VIEW_KEYS["Country-by-time heatmap"], `${name}-step3-heatmap`, shots);
+
+  await setComparisonView(page, "Line", observations, "account-line-return");
+  if (!sameJson(await comparisonSelection(page), selBefore)) throw new Error("selection changed on heatmap->Line switch");
+  await waitComparisonLine(page, 10, "line-return");
+  if ((await displayModeValue(page)) !== "Continuous Segments") throw new Error("display mode not honored after view switches");
+  lineChart = await extractComparisonChart(page, VIEW_KEYS.Line);
+  if (lineChart.traces.filter((t) => t.mode === "lines" && t.hoverinfo === "skip").length !== 0)
+    throw new Error("bridges present in the default Continuous Segments mode");
+  // The Line view still honors connect_all: 40 survey bridges, MEX's own waves.
+  await setDisplayMode(page, "Connect All Observations", observations, "u05-line-connect-all");
+  lineChart = await extractComparisonChart(page, VIEW_KEYS.Line);
+  const u05Bridges = lineChart.traces.filter((t) => t.mode === "lines" && t.hoverinfo === "skip");
+  if (u05Bridges.length !== 40) throw new Error(`u05 line connect_all bridges ${u05Bridges.length} != 40`);
+  const u05Mex = u05Bridges.filter((b) => b.name === "MEX").map((b) => b.x).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  if (!sameJson(u05Mex, [["2011-01-01", "2014-01-01"], ["2014-01-01", "2017-01-01"], ["2017-01-01", "2022-01-01"], ["2022-01-01", "2024-01-01"]]))
+    throw new Error(`u05 MEX endpoints ${JSON.stringify(u05Mex)} != pinned waves`);
+  await setDisplayMode(page, "Continuous Segments", observations, "u05-line-restore");
+  await fullShot(page, `${name}-step3-views`, shots);
+  steps.push("view-switches-bar-heatmap-line-api-identity");
+
+  // Step 4: latest-available disclosure on cpi (USA's latest 2024 differs
+  // from the others' 2025 - the real unequal-final-dates case). The selection
+  // persists across the indicator change; every bar prints its OWN period.
+  await selectIndicator(page, "Consumer price inflation");
+  await waitComparisonLine(page, 10, "cpi-line");
+  if (!sameJson((await comparisonSelection(page)).sort(), [...REGISTERED].sort()))
+    throw new Error("selection did not persist across the indicator change");
+  await setComparisonView(page, "Common-period bar", observations, "cpi-bar-common");
+  const cpiCommon = await commonPeriodExpectation("cpi_inflation", REGISTERED);
+  if (cpiCommon.period !== "2024-01-01") throw new Error(`cpi common period ${cpiCommon.period} != 2024-01-01`);
+  barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
+  assertBarChart(barChart, cpiCommon.entries, "cpi/bar/common", observations, false);
+
+  const latestCb = page
+    .locator('.st-key-comparison-latest-available-cpi_inflation [data-testid="stCheckbox"]')
+    .first();
+  await latestCb.waitFor({ timeout: STEP_TIMEOUT });
+  await latestCb.click();
+  await page.waitForFunction(() => {
+    const el = document.querySelector(".st-key-comparison-bar-chart .js-plotly-plot");
+    return el && (el.data || []).some((t) => t.type === "bar" && t.text && t.text.length > 0);
+  }, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1200);
+  const cpiLatest = await latestAvailableExpectation("cpi_inflation", REGISTERED);
+  barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
+  assertBarChart(barChart, cpiLatest, "cpi/bar/latest", observations, true);
+  const usaBar = cpiLatest.find((e) => e.country === "USA");
+  if (usaBar.period !== "2024-01-01") throw new Error(`USA cpi latest ${usaBar.period} != 2024-01-01`);
+  if (cpiLatest.filter((e) => e.country !== "USA").some((e) => e.period !== "2025-01-01"))
+    throw new Error("non-USA cpi latest periods != 2025-01-01 (dates must differ)");
+  if (!(await captionVisible(page, LATEST_AVAILABLE_NOTE))) throw new Error("latest-available disclosure note missing");
+  if (!normText(barChart.title).includes("latest available per country")) throw new Error("latest-available bar title missing");
+  await chartShot(page, VIEW_KEYS["Common-period bar"], `${name}-step4-latest-available`, shots);
+
+  await latestCb.click(); // OFF returns the common period
+  await page.waitForFunction(() => {
+    const el = document.querySelector(".st-key-comparison-bar-chart .js-plotly-plot");
+    return el && (el.data || []).some((t) => t.type === "bar" && (t.text == null || t.text.length === 0));
+  }, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1200);
+  barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
+  assertBarChart(barChart, cpiCommon.entries, "cpi/bar/common-restored", observations, false);
+  if (!(await captionVisible(page, commonPeriodCaption(cpiCommon.period)))) throw new Error("common-period caption not restored after toggle OFF");
+  steps.push("latest-available-disclosure-cpi");
+
+  // Step 5: policy_rate (USA-only catalog) + custom-added BRA -> no common
+  // period. The Default preset resets the selection to the covered [USA];
+  // adding BRA (zero rows) triggers the recovery, the heatmap's blank BRA
+  // row, and the matrix's all-"missing" BRA column.
+  await selectIndicator(page, "Short-term policy rate");
+  await pressPreset(page, PRESETS[0].label, ["USA"], observations, "policy-default", { lineChart: false });
+  await setComparisonView(page, "Common-period bar", observations, "policy-bar-usa");
+  const polCommon = await commonPeriodExpectation("policy_rate", ["USA"]);
+  if (polCommon.period !== "2026-08-01") throw new Error(`USA policy latest ${polCommon.period} != 2026-08-01`);
+  barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
+  assertBarChart(barChart, polCommon.entries, "policy/bar/usa", observations, false);
+
+  await addCountry(page, "BRA");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[data-testid="stAlert"]')].some(
+      (el) => el.getClientRects().length > 0 && /no observed value/i.test(el.textContent || "")),
+    { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1200);
+  const recoveryAlert = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  // USA's last observed period is named; BRA (zero rows) is "no observed
+  // value". Country naming may be ISO3 or full name - accept either.
+  if (!recoveryAlert.includes("2026-08-01") || !/no observed value/i.test(recoveryAlert))
+    throw new Error(`no-common-period recovery does not name USA's last period (2026-08-01) and BRA's none: "${recoveryAlert}"`);
+  if (!/(USA|United States)/.test(recoveryAlert) || !/(BRA|Brazil)/.test(recoveryAlert))
+    throw new Error(`no-common-period recovery does not name both countries: "${recoveryAlert}"`);
+  if (await page.locator(`.st-key-${VIEW_KEYS["Common-period bar"]} .js-plotly-plot`).count() !== 0)
+    throw new Error("a bar chart rendered despite no common period");
+  observations.push({ noCommonPeriodRecovery: normText(recoveryAlert) });
+  await fullShot(page, `${name}-step5-no-common-period`, shots);
+
+  await setComparisonView(page, "Country-by-time heatmap", observations, "policy-heatmap");
+  const polHeat = await heatmapExpectation("policy_rate", ["USA", "BRA"]);
+  heatChart = await extractComparisonChart(page, VIEW_KEYS["Country-by-time heatmap"]);
+  assertHeatmapIdentity(heatChart, polHeat, "% per annum", "policy/heatmap", observations);
+  const braRow = polHeat.z[polHeat.countries.indexOf("BRA")];
+  if (braRow.some((v) => v !== null)) throw new Error("BRA policy heatmap row is not entirely blank");
+  const braCol = await readMatrixColumn(page, "BRA");
+  if (!braCol.cells.length || braCol.cells.some((c) => !c.text.startsWith("missing")))
+    throw new Error(`matrix BRA column not all missing: ${JSON.stringify(braCol.cells.slice(0, 5))}`);
+  observations.push({ matrixBraColumn: { renderedCells: braCol.cells.length, ariaRowCount: braCol.ariaRowCount, allMissing: true } });
+  await chartShot(page, VIEW_KEYS["Country-by-time heatmap"], `${name}-step5-heatmap-bra-blank`, shots);
+  steps.push("policy-no-common-period+bra-blank-row+matrix-missing");
+
+  // Step 6: empty-selection recovery, then a preset restores the selection.
+  await clearSelection(page);
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[data-testid="stAlert"]')].some(
+      (el) => el.getClientRects().length > 0 && (el.textContent || "").includes("Select at least one country")),
+    { timeout: STEP_TIMEOUT });
+  const emptyAlert = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!emptyAlert.includes("Default") || !emptyAlert.includes("All covered"))
+    throw new Error(`empty-selection recovery does not name the presets: "${emptyAlert}"`);
+  for (const key of Object.values(VIEW_KEYS)) {
+    if (await page.locator(`.st-key-${key} .js-plotly-plot:visible`).count() !== 0)
+      throw new Error(`a comparison chart rendered with an empty selection (${key})`);
+  }
+  observations.push({ emptySelectionRecovery: normText(emptyAlert) });
+  await fullShot(page, `${name}-step6-empty-selection`, shots);
+  await pressPreset(page, PRESETS[0].label, ["USA"], observations, "policy-recover", { lineChart: false });
+  await setComparisonView(page, "Line", observations, "policy-line-recover");
+  await waitComparisonLine(page, 1, "policy-recover-line");
+  steps.push("empty-selection-recovery+preset-restore");
+
+  // Step 7: the Overview "Country-by-time heatmaps" expander. USA pre-renders
+  // four keyed heatmaps (gdp z identity, 1960 null); BRA three (policy absent,
+  // Unavailable card). The heatmaps are in the DOM BEFORE opening (the fetch
+  // already happened at page load), so opening is a client-side toggle with no
+  // rerun and no extra API request. (The rigorous zero-request proof is the
+  // phase-2 AppTest request counter; browser-side fetches are server-side.)
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview`, shots, observations);
+  await assertOverviewActive(page, "u05-overview-usa", USA_CARDS[0].value, observations);
+  const expander = page.locator('[data-testid="stExpander"]').filter({ hasText: "Country-by-time heatmaps" }).first();
+  await expander.waitFor({ timeout: STEP_TIMEOUT });
+  const preRendered = {};
+  for (const id of OVERVIEW_HEATMAP_IDS) {
+    preRendered[id] = await page.locator(`.st-key-overview-heatmap-${id} .js-plotly-plot`).count();
+  }
+  if (OVERVIEW_HEATMAP_IDS.some((id) => preRendered[id] < 1))
+    throw new Error(`USA overview heatmaps not pre-rendered in the DOM: ${JSON.stringify(preRendered)}`);
+  const hiddenBefore = !(await page.locator(`.st-key-overview-heatmap-gdp_real_growth .js-plotly-plot`).first()
+    .isVisible().catch(() => false));
+  observations.push({ overviewHeatmapsPreRendered: preRendered, collapsedBeforeOpen: hiddenBefore });
+  await ensureExpanderOpen(page, expander, "overview-heatmap-gdp_real_growth");
+  const gdpExp = await heatmapExpectation("gdp_real_growth", ["USA"]);
+  const gdpChart = await extractComparisonChart(page, "overview-heatmap-gdp_real_growth");
+  assertHeatmapIdentity(gdpChart, gdpExp, "% per year", "overview/heatmap/gdp", observations);
+  if (gdpExp.z[0][0] !== null) throw new Error("USA gdp 1960 cell is not null (the pinned missing first period)");
+  if (!(await captionVisible(page, HEATMAP_ENCODING_NOTE))) throw new Error("overview heatmap encoding note missing");
+  const expText = await expander.innerText();
+  if (expText.includes(SUMMARY_PREAMBLE)) throw new Error("SUMMARY_PREAMBLE leaked into the overview expander (count-of-4 invariant)");
+  const expCaps = (await expander.locator('[data-testid="stCaptionContainer"]').allInnerTexts()).join("\n");
+  if (!expCaps.includes("Observed") || !expCaps.includes("Grid")) throw new Error("overview heatmaps missing coverage captions");
+  await chartShot(page, "overview-heatmap-gdp_real_growth", `${name}-step7-overview-gdp-heatmap`, shots);
+  await fullShot(page, `${name}-step7-overview-usa`, shots);
+
+  await selectEconomy(page, "BRA");
+  await assertOverviewCards(page, "u05-BRA", BRA_CARDS, observations);
+  const braPre = {};
+  for (const id of OVERVIEW_HEATMAP_IDS) braPre[id] = await page.locator(`.st-key-overview-heatmap-${id} .js-plotly-plot`).count();
+  if (braPre.policy_rate !== 0) throw new Error("BRA policy heatmap rendered despite the Unavailable card");
+  if (["gdp_real_growth", "cpi_inflation", "unemployment_rate"].some((id) => braPre[id] < 1))
+    throw new Error(`BRA overview heatmaps missing: ${JSON.stringify(braPre)}`);
+  const braExpander = page.locator('[data-testid="stExpander"]').filter({ hasText: "Country-by-time heatmaps" }).first();
+  await ensureExpanderOpen(page, braExpander, "overview-heatmap-gdp_real_growth");
+  observations.push({ braOverviewHeatmaps: braPre, policyAbsent: braPre.policy_rate === 0 });
+  await fullShot(page, `${name}-step7-overview-bra`, shots);
+  await selectEconomy(page, "USA");
+  await assertOverviewActive(page, "u05-overview-usa-restored", USA_CARDS[0].value, observations);
+  steps.push("overview-heatmap-expander-usa4-bra3");
+
+  // Step 8: mobile 390x844 - the radio is usable, bar + heatmap render, no
+  // horizontal overflow. Chart-level captures reviewed.
+  await clickTab(page, TABS[1], `${name}-comparison-pre-mobile`, shots, observations, { checkSummary: true });
+  await selectIndicator(page, "Account ownership");
+  await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "mobile-all-covered");
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  await setComparisonView(page, "Common-period bar", observations, "mobile-bar");
+  barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
+  assertBarChart(barChart, accCommon.entries, "mobile/bar", observations, false);
+  await chartShot(page, VIEW_KEYS["Common-period bar"], `${name}-step8-mobile-bar`, shots);
+  await setComparisonView(page, "Country-by-time heatmap", observations, "mobile-heatmap");
+  heatChart = await extractComparisonChart(page, VIEW_KEYS["Country-by-time heatmap"]);
+  assertHeatmapIdentity(heatChart, accHeat, "% of adults", "mobile/heatmap", observations);
+  await chartShot(page, VIEW_KEYS["Country-by-time heatmap"], `${name}-step8-mobile-heatmap`, shots);
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
+  }));
+  if (overflow.scrollWidth > overflow.innerWidth)
+    throw new Error(`mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobileExc = await page.locator('[data-testid="stException"]').count();
+  if (mobileExc > 0) throw new Error("stException on mobile comparison");
+  const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
+  await page.screenshot({ path: mobileShot, fullPage: false });
+  shots.push(mobileShot);
+  observations.push({ mobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobileExc });
+  await setComparisonView(page, "Line", observations, "mobile-line-restore");
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-radio-bar-heatmap-no-overflow");
+
+  // Briefing inspected only (no paid generation).
+  await clickTab(page, TABS[3], `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  steps.push("briefing-inspected-only");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u05-comparison",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // One isolated session. mode: 'cold' | 'warm-switch' | 'asset-block'.
 async function runSession(browser, name, { mode, mobile = false }) {
   const context = await browser.newContext({ viewport: DESKTOP });
@@ -1279,6 +2086,8 @@ function sessionPassed(r) {
 
 (async () => {
   fs.mkdirSync(EVID_DIR, { recursive: true });
+  RUN_LOG_PATH = path.join(EVID_DIR, `run-${RUN_STAMP}.log`);
+  log(`run log: ${RUN_LOG_PATH}`);
   const envOk = (await probe(`${API_URL}/health`, "API")) && (await probe(DASH_URL, "Dashboard"));
   if (!envOk) {
     log("environment probe failed; start uvicorn + streamlit first (see docs/Dashboard.md)");
@@ -1307,6 +2116,8 @@ function sessionPassed(r) {
     results.push(await runU04Session(browser, "u04-overview"));
     // U04.1: the chart-display-modes changed flow on real data.
     results.push(await runU041Session(browser, "u041-display-modes"));
+    // U05: the comparison-controls-and-charts changed flow on real data.
+    results.push(await runU05Session(browser, "u05-comparison"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -1326,7 +2137,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 8) failed = true; // a session never completed
+  if (results.length < 9) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -1342,6 +2153,7 @@ function sessionPassed(r) {
     u03CoverageFlow: results.some((r) => r.mode === "u03-coverage"),
     u04OverviewFlow: results.some((r) => r.mode === "u04-overview"),
     u041DisplayModesFlow: results.some((r) => r.mode === "u041-display-modes"),
+    u05ComparisonFlow: results.some((r) => r.mode === "u05-comparison"),
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,

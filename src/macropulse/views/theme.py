@@ -112,6 +112,37 @@ BASELINE = "#DCE2EA"  # axis lines and the zero line
 # never obscures observations (bands are drawn below the traces).
 EPISODE_WASH = "rgba(154, 166, 181, 0.18)"
 
+# --- U05 sequential heatmap scale (magnitude, one cool hue family) --------------
+#
+# A sequential, muted ramp built ONLY from the existing validated chrome
+# tokens above - no new hue families, no new hexes. Light -> dark in the
+# cool blue/gray family the chrome already wears (OKLab lightness L):
+#
+#   stop 0.0   SELECTED      #EAF0FA  L=0.9535  (lightest cool wash)
+#   stop 1/3   BORDER        #DCE2EA  L=0.9105  (cool hairline gray-blue)
+#   stop 2/3   INK_SECONDARY #526174  L=0.4873  (mid slate)
+#   stop 1.0   ACCENT        #2457A7  L=0.4678  (brand ink blue)
+#
+# Lightness is strictly monotonic (the sequential-ramp check; a categorical
+# CVD validator does not apply to a sequential ramp). The token set has no
+# cool tone between L 0.91 and 0.49, so the pale->slate transition carries
+# the middle of the value range - documented, not hidden.
+#
+# Deliberate deviation from the contract's illustrative "SURFACE -> ... ->
+# ACCENT" example: the ramp starts at SELECTED, NOT SURFACE. The plot area
+# is SURFACE white, and a missing cell is a BLANK (None) cell - if the
+# lowest observed value also rendered white, a real 0.0 would be visually
+# indistinguishable from missing, violating the stronger missing != zero
+# rule. SELECTED is the lightest cool token that is visibly tinted against
+# the white surface, so every observed cell reads as colored and every
+# blank cell reads as missing.
+HEATMAP_COLORSCALE = [
+    [0.0, SELECTED],
+    [1 / 3, BORDER],
+    [2 / 3, INK_SECONDARY],
+    [1.0, ACCENT],
+]
+
 # --- typography -----------------------------------------------------------------
 #
 # Serif display is reserved for the MacroPulse page title (editorial
@@ -277,6 +308,7 @@ __all__ = [
     "FONT_DISPLAY",
     "FONT_SANS",
     "GRID",
+    "HEATMAP_COLORSCALE",
     "INK",
     "INK_SECONDARY",
     "LINE_WIDTH_CONTEXT",

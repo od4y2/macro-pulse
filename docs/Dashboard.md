@@ -1,4 +1,4 @@
-# Dashboard (S14–S18)
+# Dashboard (S14–S18, U04–U05)
 
 The Streamlit dashboard opens on an **Overview** entry point (U04) and
 serves three data views over the S13 query service: country, comparison,
@@ -114,22 +114,73 @@ gap). Observed periods are listed by name when there are ≤10 of them,
 counted otherwise.
 
 ### Comparison view
-One indicator across selected countries: a focus-and-context line chart
-(one **focus country** wears its entity hue; every other economy renders
-in context grey — at most one colored line at a time), a
-periods × countries matrix, and per-country coverage counts (observed /
-missing / total periods, first and last observed). The matrix names
-missing cells — never blank, zero, or interpolated; the analytical
-chart leaves gaps (`connectgaps=False`) rather than drawing lines
-through missing periods, with markers on isolated observed points and
-the missingness note exactly as in the country view. The optional
+One indicator across selected countries, in **three chart views** over
+one stable selection (U05): **Line**, **Common-period bar** and
+**Country-by-time heatmap** (radio key `comparison-view`). Every selected
+country wears its fixed entity hue and a legend entry on the line chart
+(the 2026-11-01 fix: uniform context grey made non-focus countries
+unreadable); the **focus country** adds a heavier line and a direct end
+label (Line view only). The periods × countries matrix and per-country
+coverage counts (observed / missing / total periods, first and last
+observed) render under EVERY view, byte-identical across views. The
+matrix names missing cells — never blank, zero, or interpolated; the
+analytical line leaves gaps (`connectgaps=False`) rather than drawing
+lines through missing periods, with markers on isolated observed points
+and the missingness note exactly as in the country view. The optional
 **Connect All Observations** display mode adds labeled visual-only
 dashed bridges between genuine observed endpoints (see *Chart display
-modes* below) — never a data change. The coverage counts split
+modes* below) — never a data change; bar and heatmap are excluded chart
+types (no display modes, no episode bands). The coverage counts split
 `missing` into `source_no_data` (a row exists with a NULL value — the
 provider was asked and reported nothing) and `no_record` (the grid has
 the period but the country has no row at all); the split always sums
 back to `missing`.
+
+#### Comparison controls and chart views (U05)
+- **Default selection**: at most three covered economies, first in
+  registration order (an economy is covered when it has ≥1 observed
+  value for the indicator). The selection is a stable-key multiselect
+  (`comparison-countries`) that persists across indicator AND view
+  changes; custom selection stays fully available.
+- **Presets** (documented buttons): `Default (3 covered)`, `US–China`
+  (available whenever both are registered — coverage not required),
+  `All covered`. Each press sets the selection and reruns; a caption
+  documents the default rule and every preset's membership.
+- **Line**: the U03/U04.1 behavior unchanged (observed-span default
+  window, stable-key full-history toggle, display modes, episode bands).
+- **Common-period bar**: one bar per country at the LATEST period
+  observed for EVERY selected country — no dates mixed; the caption
+  names that period. Countries not observed there are excluded and
+  named, never drawn as zero. When no period is common, an explicit
+  recovery message names each country's last observed period and the
+  ways out (Line/heatmap, deselect uncovered, another indicator, or the
+  latest-available mode). The optional **latest-available** checkbox
+  (bar view only, default off) instead draws each country's OWN latest
+  observed period with the date printed on every bar and the exact
+  disclosure note — explicitly not a common-period comparison.
+- **Country-by-time heatmap**: rows = countries, columns = every served
+  period; colored cells are observed values (hover carries value +
+  vintage/evidence/quality), blank cells are missing — never zero (a
+  real 0.0 is colored). The sequential scale is built from the validated
+  theme tokens and starts at the lightest TINTED token so a low observed
+  value never looks like a blank cell; the unit lives on the colorbar.
+  The matrix table below is the text equivalent; a grid-span caption
+  discloses first/last served period.
+- **Guards**: empty selection and row-less selections get explicit
+  recovery messages (presets / covered countries / another indicator);
+  mixed units name the served units and render tables only — no shared
+  axis or color scale, nothing converted.
+- **Accessible text equivalents**: a component-free plain-text summary
+  renders BEFORE the chart in every view (bar lines carry value + period
+  + unit; the heatmap summary carries counts), so the numbers survive a
+  chart-bundle failure (U02).
+- **Overview reuse**: a collapsed "Country-by-time heatmaps" expander on
+  Overview shows one heatmap per available headline card for the
+  selected economy (2×2 grid), built from the already-fetched rows —
+  zero extra API requests; unavailable series get no heatmap.
+- Switching views or the latest-available flag costs ZERO extra API
+  requests (neither is a fetch cache-key dimension; request-counter
+  tested).
 
 ### Provenance view
 Revision transparency (RQ4): every stored vintage for one country +

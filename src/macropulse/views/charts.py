@@ -25,6 +25,13 @@ Governance carried into the figure (unchanged from S14/S15/S18):
   first/last VALID observation (sparse-series legibility) while full-history
   access stays one toggle away. Episode bands follow the RENDERED range so a
   caption never claims a band outside the view.
+- U05: ``bar_chart`` (one common-period or latest-available bar per country)
+  and ``heatmap_chart`` (country-by-time matrix) join the line view. Both
+  are EXCLUDED chart types for the U04.1 display modes (they never take a
+  ``display_mode`` and draw no bridges) and for episode bands (a categorical
+  single-period axis / a full-grid matrix has no rendered time window to
+  band). Values stay raw; a missing heatmap cell is ``None`` (blank), never
+  zero; provenance travels on hover exactly as the tables carry it.
 """
 
 from __future__ import annotations
@@ -40,6 +47,7 @@ from macropulse.views.theme import (
     ACCENT,
     BRIDGE_DASH,
     BRIDGE_WIDTH,
+    HEATMAP_COLORSCALE,
     INK,
     MARKER_OUTLINE_WIDTH,
     MARKER_SIZE_ISOLATED,
@@ -330,10 +338,191 @@ def line_chart(
     return fig
 
 
+# --- U05 comparison-view vocabulary (view-only; never a data change) -----------
+#
+# Keys are the internal contract; labels are the exact radio option texts.
+# Insertion order of COMPARISON_VIEW_LABELS is the UI order. The line view
+# keeps the U04.1 display-mode vocabulary above (single source of truth);
+# bar and heatmap are EXCLUDED chart types - they never take display modes.
+COMPARISON_VIEWS = ("line", "common_period_bar", "heatmap")
+COMPARISON_VIEW_LABELS = {
+    "line": "Line",
+    "common_period_bar": "Common-period bar",
+    "heatmap": "Country-by-time heatmap",
+}
+
+
+def comparison_view_for_label(label: str) -> str:
+    """UI option label -> view key; an unknown label raises (never guessed)."""
+    for key, text in COMPARISON_VIEW_LABELS.items():
+        if text == label:
+            return key
+    raise ValueError(f"unknown comparison-view label {label!r}")
+
+
+def bar_chart(
+    entries: list[dict],
+    title: str,
+    yaxis_title: str,
+    show_periods: bool = False,
+) -> go.Figure:
+    """One bar per country: raw values on a zero baseline, entity colors.
+
+    ``entries`` are the caller's bar entries (``assembly.common_period_bars``
+    or ``assembly.latest_available_bars`` shape: country, period, value,
+    unit, vintage, evidence_label, quality_grade - value never None). Empty
+    input raises: an explicit empty/recovery state is the caller's job, never
+    a silently blank figure.
+
+    Governance:
+
+    - x = country ISO3 in ENTRY order (the caller's country order, never
+      re-sorted); y = RAW values - a negative value draws below the zero
+      baseline, never shifted, rounded or zero-filled;
+    - marker color = the entity palette (``series_style(country, False)``):
+      color follows the entity, never its rank; the relief dash is a line
+      texture and does not apply to bars (identity also rides the x ticks);
+    - ``show_periods`` (latest-available mode) prints each bar's OWN period
+      outside the bar - the dates differ across countries and are disclosed
+      on every bar; the common-period default carries no per-bar text
+      (one shared period, named by the caller's caption);
+    - provenance travels on hover exactly as the line contract: period,
+      vintage, evidence label, quality grade per bar (``customdata``);
+    - NO episode bands: a categorical single-period axis has no rendered
+      time window to band (documented exclusion, U05).
+    """
+    if not entries:
+        raise ValueError(
+            "bar_chart requires at least one entry; an empty comparison is "
+            "an explicit caller state (recovery message), never a blank figure"
+        )
+    countries = [e["country"] for e in entries]
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            x=countries,
+            y=[e["value"] for e in entries],  # raw values; negatives below zero
+            marker={
+                "color": [series_style(c, False)["color"] for c in countries],
+            },
+            text=[e["period"] for e in entries] if show_periods else None,
+            textposition="outside" if show_periods else None,
+            customdata=[
+                [e["period"], e["vintage"], e["evidence_label"], e["quality_grade"]]
+                for e in entries
+            ],
+            hovertemplate=(
+                "%{x}<br>period: %{customdata[0]}<br>"
+                "value: %{y}<br>"
+                "vintage: %{customdata[1]}<br>"
+                "evidence: %{customdata[2]}<br>"
+                "quality: %{customdata[3]}"
+                "<extra></extra>"
+            ),
+            # One trace, one series: identity rides the ISO3 x ticks and the
+            # entity colors, so no legend box (a legend always present for
+            # >=2 series; this is a single series over categories).
+            showlegend=False,
+        )
+    )
+    fig.update_layout(**layout_update(title, yaxis_title))
+    # The zero baseline must be visible, not guessed, when bars cross zero
+    # (theme mark spec); color/width come from layout_update's tokens.
+    fig.update_yaxes(zeroline=True)
+    return fig
+
+
+def heatmap_chart(matrix: dict, title: str, unit_title: str) -> go.Figure:
+    """Country-by-time heatmap: raw values, blank missing cells, provenance.
+
+    ``matrix`` is the caller's heatmap matrix (``assembly.heatmap_matrix``
+    shape: periods, countries, z, cells, unit). Raises when there are no
+    periods or no countries - an explicit empty state is the caller's job.
+
+    Governance:
+
+    - x = the exact served period strings (categorical axis: one uniform
+      cell per served period, column identity with the matrix table);
+      y = the country ISO3 codes (ticks are the codes; registration order
+      reads top-down);
+    - z = raw values with ``None`` PRESERVED: a missing cell renders BLANK,
+      a real 0.0 renders COLORED - missing is never zero. No zmin/zmax
+      override: the scale auto-ranges over the observed values only;
+    - colorscale = ``theme.HEATMAP_COLORSCALE`` (sequential, muted, built
+      from the validated tokens); the unit lives on the colorbar title and
+      the caller's captions, never on a second axis;
+    - xgap = ygap = 1 (a surface hairline between cells) and
+      ``hoverongaps=True`` so a blank cell is inspectable too;
+    - per-cell hover comes from ``matrix["cells"]``: observed ->
+      ``repr(value)`` + vintage/evidence/quality (the table's own value
+      formatting); source_no_data -> "missing (<reason>)"; no_record ->
+      "missing (no record)". A missing cell's hover NEVER carries a value;
+    - NO episode bands and NO display mode (excluded chart types, U05).
+    """
+    periods = matrix["periods"]
+    countries = matrix["countries"]
+    if not periods or not countries:
+        raise ValueError(
+            "heatmap_chart requires at least one period and one country; "
+            "an empty comparison is an explicit caller state, never a blank "
+            "figure"
+        )
+    hovertext: list[list[str]] = []
+    for country, cellrow in zip(countries, matrix["cells"], strict=True):
+        row: list[str] = []
+        for period, cell in zip(periods, cellrow, strict=True):
+            header = f"{country} · {period}<br>"
+            state = cell["state"]
+            if state == "observed":
+                row.append(
+                    header + f"value: {cell['value']!r}<br>"
+                    f"vintage: {cell['vintage']}<br>"
+                    f"evidence: {cell['evidence_label']}<br>"
+                    f"quality: {cell['quality_grade']}"
+                )
+            elif state == "source_no_data":
+                reason = cell["missing_reason"] or "no reason recorded"
+                row.append(header + f"missing ({reason})")
+            elif state == "no_record":
+                row.append(header + "missing (no record)")
+            else:
+                raise ValueError(
+                    f"unknown heatmap cell state {state!r}; expected "
+                    "'observed', 'source_no_data' or 'no_record'"
+                )
+        hovertext.append(row)
+    fig = go.Figure()
+    fig.add_trace(
+        go.Heatmap(
+            x=periods,
+            y=countries,
+            z=matrix["z"],  # None preserved -> blank cell; real 0.0 colored
+            colorscale=HEATMAP_COLORSCALE,
+            colorbar={"title": {"text": unit_title}},
+            xgap=1,
+            ygap=1,
+            hoverongaps=True,
+            hovertext=hovertext,
+            hovertemplate="%{hovertext}<extra></extra>",
+        )
+    )
+    fig.update_layout(**layout_update(title, ""))
+    # Categorical x: one uniform cell per exact served period string. The y
+    # ticks are the ISO3 codes; registration order reads top-down.
+    fig.update_xaxes(type="category")
+    fig.update_yaxes(autorange="reversed", tickvals=countries, ticktext=countries)
+    return fig
+
+
 __all__ = [
+    "COMPARISON_VIEWS",
+    "COMPARISON_VIEW_LABELS",
     "CONNECT_ALL_NOTE",
     "DISPLAY_MODES",
     "DISPLAY_MODE_LABELS",
+    "bar_chart",
+    "comparison_view_for_label",
     "display_mode_for_label",
+    "heatmap_chart",
     "line_chart",
 ]

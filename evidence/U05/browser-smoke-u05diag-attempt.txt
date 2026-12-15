@@ -1,0 +1,26 @@
+[2026-12-15T17:35:13.448Z] run log: /tmp/u05-isolation-evid/run-2026-12-15T17-35-13-445Z.log
+[2026-12-15T17:35:13.469Z] API reachable: http://127.0.0.1:8000/health -> 200
+[2026-12-15T17:35:13.474Z] Dashboard reachable: http://127.0.0.1:8130 -> 200
+[2026-12-15T17:35:15.296Z] session u05-comparison (u05-comparison): navigating to http://127.0.0.1:8130
+[2026-12-15T17:35:18.498Z] tab visited: Comparison view (exceptions=0 plotly=10 dataframes=5) -> /tmp/u05-isolation-evid/u05-comparison-comparison-default.png
+[2026-12-15T17:35:18.504Z] selection default: BRA,CHN,DEU
+[2026-12-15T17:35:19.856Z] coverage u05-comparison/account(default3): {"scope":"u05-comparison/account(default3)","observed":true,"grid":true,"srcGaps":true,"noRecord":true,"survey":true,"noDataAlert":false}
+[2026-12-15T17:35:20.437Z] selection preset-us-chn/US–China: USA,CHN
+[2026-12-15T17:35:22.196Z] selection preset-all-covered/All covered: BRA,CHN,DEU,GBR,IND,JPN,KOR,MEX,USA,ZAF
+[2026-12-15T17:35:23.978Z] selection preset-default/Default (3 covered): BRA,CHN,DEU
+[2026-12-15T17:35:25.805Z] selection views-all-covered/All covered: BRA,CHN,DEU,GBR,IND,JPN,KOR,MEX,USA,ZAF
+[2026-12-15T17:35:28.723Z] comparison view -> Common-period bar (account-bar)
+[2026-12-15T17:35:31.103Z] comparison view -> Country-by-time heatmap (account-heatmap)
+[2026-12-15T17:35:33.532Z] comparison view -> Line (account-line-return)
+[2026-12-15T17:35:36.211Z] display mode -> Connect All Observations (u05-line-connect-all)
+[2026-12-15T17:35:38.047Z] display mode -> Continuous Segments (u05-line-restore)
+[2026-12-15T17:35:48.189Z] DIAG selectIndicator failure: {"optionCount":0,"optionVisible":0,"firstOptionText":null,"firstOptionRects":null,"indicatorExpanded":"false","indicatorTag":"INPUT","statusText":null,"sidebarCollapse":true}
+[2026-12-15T17:35:48.191Z] SMOKE FAILURE: locator.waitFor: Timeout 10000ms exceeded.
+Call log:
+[2m  - waiting for locator('[role="option"]').first() to be visible[22m
+
+    at selectIndicator (/private/tmp/smoke-u05-diag.js:364:25)
+    at async runU05Session (/private/tmp/smoke-u05-diag.js:1769:5)
+    at async /private/tmp/smoke-u05-diag.js:2109:18
+[2026-12-15T17:35:48.505Z] report written: /tmp/u05-isolation-evid/smoke-report.json
+[2026-12-15T17:35:48.505Z] SMOKE RESULT: FAIL

@@ -1,0 +1,82 @@
+[2026-12-15T17:23:56.266Z] run log: /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/run-2026-12-15T17-23-56-264Z.log
+[2026-12-15T17:23:56.297Z] API reachable: http://127.0.0.1:8000/health -> 200
+[2026-12-15T17:23:56.305Z] Dashboard reachable: http://127.0.0.1:8130 -> 200
+[2026-12-15T17:24:03.742Z] session cold-1 (cold): navigating to http://127.0.0.1:8130
+[2026-12-15T17:24:08.701Z] tab visited: Country view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-1-tab-country.png
+[2026-12-15T17:24:11.434Z] tab visited: Comparison view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-1-tab-comparison.png
+[2026-12-15T17:24:14.104Z] tab visited: Provenance view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-1-tab-provenance.png
+[2026-12-15T17:24:16.752Z] tab visited: AI briefing (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-1-tab-ai.png
+[2026-12-15T17:24:21.138Z] tab visited: AI briefing (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-1-tab-briefing-final.png
+[2026-12-15T17:24:21.152Z] session cold-1: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T17:24:21.841Z] session cold-2 (cold): navigating to http://127.0.0.1:8130
+[2026-12-15T17:24:26.098Z] tab visited: Country view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-2-tab-country.png
+[2026-12-15T17:24:28.815Z] tab visited: Comparison view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-2-tab-comparison.png
+[2026-12-15T17:24:31.507Z] tab visited: Provenance view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-2-tab-provenance.png
+[2026-12-15T17:24:34.186Z] tab visited: AI briefing (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-2-tab-ai.png
+[2026-12-15T17:24:36.806Z] tab visited: AI briefing (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-2-tab-briefing-final.png
+[2026-12-15T17:24:36.815Z] session cold-2: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T17:24:37.284Z] session cold-3 (cold): navigating to http://127.0.0.1:8130
+[2026-12-15T17:24:41.283Z] tab visited: Country view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-3-tab-country.png
+[2026-12-15T17:24:44.020Z] tab visited: Comparison view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-3-tab-comparison.png
+[2026-12-15T17:24:46.699Z] tab visited: Provenance view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-3-tab-provenance.png
+[2026-12-15T17:24:49.358Z] tab visited: AI briefing (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-3-tab-ai.png
+[2026-12-15T17:24:51.991Z] tab visited: AI briefing (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/cold-3-tab-briefing-final.png
+[2026-12-15T17:24:51.999Z] session cold-3: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T17:24:52.512Z] session warm-switch (warm-switch): navigating to http://127.0.0.1:8130
+[2026-12-15T17:24:56.603Z] tab visited: Country view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/warm-switch-tab-country.png
+[2026-12-15T17:24:59.344Z] tab visited: Comparison view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/warm-switch-tab-comparison.png
+[2026-12-15T17:25:02.045Z] tab visited: Provenance view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/warm-switch-tab-provenance.png
+[2026-12-15T17:25:04.700Z] tab visited: AI briefing (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/warm-switch-tab-ai.png
+[2026-12-15T17:25:07.419Z] tab visited: Country view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/warm-switch-tab-country-pre-change.png
+[2026-12-15T17:25:07.546Z] country changed to: CHN — China
+[2026-12-15T17:25:13.292Z] tab visited: AI briefing (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/warm-switch-tab-briefing-final.png
+[2026-12-15T17:25:13.302Z] session warm-switch: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T17:25:13.527Z] session asset-block: route-blocking Plotly chart bundle (asset-fault isolation)
+[2026-12-15T17:25:14.007Z] session asset-block (asset-block): navigating to http://127.0.0.1:8130
+[2026-12-15T17:25:17.652Z] tab visited: Country view (exceptions=0 plotly=0 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/asset-block-tab-country.png
+[2026-12-15T17:25:20.319Z] tab visited: Comparison view (exceptions=0 plotly=0 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/asset-block-tab-comparison.png
+[2026-12-15T17:25:23.004Z] tab visited: Provenance view (exceptions=0 plotly=0 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/asset-block-tab-provenance.png
+[2026-12-15T17:25:25.657Z] tab visited: AI briefing (exceptions=0 plotly=0 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/asset-block-tab-briefing.png
+[2026-12-15T17:25:25.662Z] session asset-block: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T17:25:26.315Z] session u03-coverage (u03-coverage): navigating to http://127.0.0.1:8130
+[2026-12-15T17:25:29.603Z] tab visited: Country view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/u03-coverage-country-survey.png
+[2026-12-15T17:25:29.611Z] coverage country/account(sparse-survey): {"scope":"country/account(sparse-survey)","observed":true,"grid":true,"srcGaps":true,"noRecord":true,"survey":true,"noDataAlert":false}
+[2026-12-15T17:25:32.243Z] full-history toggle u03-coverage-country-fullhistory: checked false -> true, exceptions=0
+[2026-12-15T17:25:36.479Z] tab visited: Comparison view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/u03-coverage-comparison-default.png
+[2026-12-15T17:25:36.578Z] comparison indicator switched to: Real GDP growth
+[2026-12-15T17:25:40.211Z] selection u03-comparison-gdp/All covered: BRA,CHN,DEU,GBR,IND,JPN,KOR,MEX,USA,ZAF
+[2026-12-15T17:25:41.432Z] coverage comparison/gdp(dense): {"scope":"comparison/gdp(dense)","observed":true,"grid":true,"srcGaps":true,"noRecord":true,"survey":false,"noDataAlert":false}
+[2026-12-15T17:25:44.064Z] full-history toggle u03-coverage-comparison-fullhistory: checked false -> true, exceptions=0
+[2026-12-15T17:25:48.350Z] tab visited: Provenance view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/u03-coverage-provenance.png
+[2026-12-15T17:25:50.992Z] tab visited: AI briefing (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/u03-coverage-briefing.png
+[2026-12-15T17:25:50.999Z] session u03-coverage: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T17:25:53.374Z] session u04-overview (u04-overview): navigating to http://127.0.0.1:8130
+[2026-12-15T17:25:54.901Z] overview cards USA: all 4 verified
+[2026-12-15T17:25:57.418Z] trend charts USA: 4 visible, ranges [["2015-01-01","2025-01-01"],["2015-01-01","2025-01-01"],["2014-01-01","2024-01-01"],["2016-08-01","2026-08-01"]]
+[2026-12-15T17:25:57.569Z] overview economy switched to: BRA
+[2026-12-15T17:26:00.591Z] overview cards BRA: all 4 verified
+[2026-12-15T17:26:03.110Z] trend charts BRA: 3 visible, ranges [["2015-01-01","2025-01-01"],["2015-01-01","2025-01-01"],["2015-01-01","2025-01-01"]]
+[2026-12-15T17:26:03.254Z] overview economy switched to: USA
+[2026-12-15T17:26:06.274Z] overview cards USA-restored: all 4 verified
+[2026-12-15T17:26:08.978Z] tab visited: Country view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/u04-overview-visit-country.png
+[2026-12-15T17:26:13.264Z] tab visited: Comparison view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/u04-overview-visit-comparison.png
+[2026-12-15T17:26:14.056Z] selection u04-comparison/All covered: BRA,CHN,DEU,GBR,IND,JPN,KOR,MEX,USA,ZAF
+[2026-12-15T17:26:19.519Z] tab visited: Provenance view (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/u04-overview-visit-provenance.png
+[2026-12-15T17:26:23.736Z] tab visited: AI briefing (exceptions=0 plotly=10 dataframes=5) -> /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/u04-overview-visit-ai.png
+[2026-12-15T17:26:23.743Z] session u04-overview: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T17:26:28.718Z] session u041-display-modes (u041-display-modes): navigating to http://127.0.0.1:8130
+[2026-12-15T17:26:31.621Z] display mode -> Continuous Segments (selector-default)
+[2026-12-15T17:26:34.175Z] trend charts u041-overview-baseline: 4 visible, ranges [["2015-01-01","2025-01-01"],["2015-01-01","2025-01-01"],["2014-01-01","2024-01-01"],["2016-08-01","2026-08-01"]]
+[2026-12-15T17:27:04.512Z] SMOKE FAILURE: page.waitForFunction: Timeout 30000ms exceeded.
+    at setDisplayMode (/Users/henryliu/Developer/macro-pulse/scripts/smoke_browser.js:842:16)
+    at async runU041Session (/Users/henryliu/Developer/macro-pulse/scripts/smoke_browser.js:953:3)
+    at async /Users/henryliu/Developer/macro-pulse/scripts/smoke_browser.js:2099:18
+[2026-12-15T17:27:04.870Z] session cold-1 (cold): steps=7 elapsed=17411ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T17:27:04.870Z] session cold-2 (cold): steps=6 elapsed=14974ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T17:27:04.870Z] session cold-3 (cold): steps=6 elapsed=14715ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T17:27:04.871Z] session warm-switch (warm-switch): steps=7 elapsed=20791ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T17:27:04.871Z] session asset-block (asset-block): steps=5 elapsed=11656ms consoleErrors=21 pageErrors=0 failedRequests=1 plotlyMentioned=true dataframeCssMentioned=false passed=true
+[2026-12-15T17:27:04.871Z] session u03-coverage (u03-coverage): steps=6 elapsed=26327ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T17:27:04.871Z] session u04-overview (u04-overview): steps=12 elapsed=34585ms consoleErrors=2 pageErrors=0 failedRequests=1 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T17:27:04.871Z] report written: /Users/henryliu/Developer/macro-pulse/evidence/U05/browser/smoke-report.json
+[2026-12-15T17:27:04.871Z] SMOKE RESULT: FAIL
