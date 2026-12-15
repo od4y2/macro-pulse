@@ -19,6 +19,23 @@
  *     focused pytest suite via httpx.MockTransport, because the dashboard
  *     calls the API server-side and a browser route-block cannot reach it.)
  *
+ * U03 extension (Coverage and Date Defaults) - the changed flow, on REAL data:
+ *   - ONE u03-coverage session: the Country view opens on the default
+ *     indicator (account_ownership_pct), the REAL sparse Findex survey series
+ *     - 5 observed waves (2011/2014/2017/2021/2024) over a 66-period 1960-2025
+ *     grid, 61 source-confirmed gaps. It must show the coverage headline
+ *     (Observed 5 values / Grid 66 periods / Source-confirmed gaps 61 / No
+ *     record 0), the metadata-gated "Survey waves" note, and the "Show full
+ *     history" toggle (observed-span default -> full grid); toggling re-renders
+ *     with no stException. The Comparison view then switches its Indicator
+ *     selectbox to a DENSE series (Real GDP growth): the headline still
+ *     separates the two missingness kinds, the survey note is gated OFF, and
+ *     the same toggle works. All four tabs are revisited (briefing inspected
+ *     only), plus a 390x844 mobile viewport. The all-missing / single-point /
+ *     date-filter-excludes-all states are exercised in the focused pytest suite
+ *     on an isolated synthetic fixture (no real single-country+indicator
+ *     selection is fully all-NULL in latest vintage).
+ *
  * The AI briefing tab is inspected only - "Generate briefing" is NEVER
  * clicked (no paid LLM generation during smoke).
  *
@@ -27,7 +44,7 @@
  * Environment overrides:
  *   DASH_URL   (default http://127.0.0.1:8501)
  *   API_URL    (default http://127.0.0.1:8000) - health-probed before start
- *   EVID_DIR   (default evidence/U02/browser)
+ *   EVID_DIR   (default evidence/U03/browser)
  *   CHROME     (default "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
  * Exit code: 0 = smoke passed, 1 = smoke failed, 2 = environment/app unreachable.
  */
@@ -39,7 +56,7 @@ const path = require("path");
 
 const DASH_URL = process.env.DASH_URL || "http://127.0.0.1:8501";
 const API_URL = process.env.API_URL || "http://127.0.0.1:8000";
-const EVID_DIR = process.env.EVID_DIR || path.join("evidence", "U02", "browser");
+const EVID_DIR = process.env.EVID_DIR || path.join("evidence", "U03", "browser");
 const CHROME =
   process.env.CHROME ||
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -184,6 +201,160 @@ async function briefingUntouched(page, name, steps) {
   log(`session ${name}: Generate briefing button visible=${genVisible} (NOT clicked)`);
 }
 
+// --- U03: coverage headline, explicit states, full-history toggle -------------
+
+// The coverage headline (labels.coverage_caption) and the metadata-gated
+// survey note render via st.caption; an explicit no-data state would render
+// via st.info. Scope to VISIBLE elements so the counts reflect the ACTIVE tab
+// (Streamlit keeps every tab's widgets in the DOM, hidden). On real latest-
+// vintage data every single-country+indicator selection has values, so the
+// all-missing/single states are exercised in the synthetic pytest suite, not
+// here; this asserts the real sparse-survey legibility + the survey gate.
+async function assertCoverageCaption(page, scope, observations, expect) {
+  const caps = (await page.locator('[data-testid="stCaptionContainer"]:visible').allInnerTexts()).join("\n");
+  const alerts = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  const has = (t) => caps.includes(t);
+  const rec = {
+    scope,
+    observed: has("Observed"),
+    grid: has("Grid"),
+    srcGaps: has("Source-confirmed gaps"),
+    noRecord: has("No record"),
+    survey: has("Survey waves"),
+    noDataAlert: alerts.includes("No observed values"),
+  };
+  observations.push(rec);
+  if (!rec.srcGaps || !rec.noRecord)
+    throw new Error(`coverage headline (source gaps / no record) missing in ${scope}`);
+  if (expect.observedValues != null && !has(`Observed ${expect.observedValues} values`))
+    throw new Error(`${scope}: expected "Observed ${expect.observedValues} values"`);
+  if (expect.gridPeriods != null && !has(`Grid ${expect.gridPeriods} periods`))
+    throw new Error(`${scope}: expected "Grid ${expect.gridPeriods} periods"`);
+  if (expect.sourceGaps != null && !has(`Source-confirmed gaps ${expect.sourceGaps}`))
+    throw new Error(`${scope}: expected "Source-confirmed gaps ${expect.sourceGaps}"`);
+  if (expect.survey === true && !rec.survey)
+    throw new Error(`${scope}: metadata-gated survey-wave note missing`);
+  if (expect.survey === false && rec.survey)
+    throw new Error(`${scope}: unexpected survey note on a non-survey series`);
+  if (expect.noData === false && rec.noDataAlert)
+    throw new Error(`${scope}: unexpected no-data alert (selection has values)`);
+  if (expect.noData === true && !rec.noDataAlert)
+    throw new Error(`${scope}: explicit no-data alert missing`);
+  log(`coverage ${scope}: ${JSON.stringify(rec)}`);
+}
+
+// The "Show full history" checkbox must exist, start unchecked, and toggle the
+// chart window without an stException. Scope to the VISIBLE checkbox (Streamlit
+// renders every tab's widgets in the DOM; inactive tabs are hidden).
+async function assertFullHistoryToggle(page, evidName, shots, observations) {
+  const cb = page
+    .locator('[data-testid="stCheckbox"]:visible')
+    .filter({ hasText: "Show full history" })
+    .first();
+  await cb.waitFor({ timeout: STEP_TIMEOUT });
+  const input = cb.locator('input[type="checkbox"]').first();
+  const before = await input.isChecked().catch(() => null);
+  await cb.click();
+  await page.waitForTimeout(2500);
+  const exceptions = await page.locator('[data-testid="stException"]').count();
+  const after = await input.isChecked().catch(() => null);
+  observations.push({ fullHistoryToggle: evidName, checkedBefore: before, checkedAfter: after, stExceptionWidgets: exceptions });
+  if (exceptions > 0) throw new Error(`stException after full-history toggle (${evidName})`);
+  const file = path.join(EVID_DIR, `${evidName}.png`);
+  await page.screenshot({ path: file, fullPage: true });
+  shots.push(file);
+  log(`full-history toggle ${evidName}: checked ${before} -> ${after}, exceptions=${exceptions}`);
+  // Return to the default window so the view is left in its initial state.
+  await cb.click();
+  await page.waitForTimeout(1500);
+}
+
+// Drive the Comparison view's single-indicator selectbox (label exactly
+// "Indicator"; the provenance one is "Indicator (provenance)", so no clash).
+async function selectIndicator(page, matchText) {
+  const box = page.getByLabel(/^Indicator$/, { exact: true }).first();
+  await box.click({ timeout: 10_000 });
+  const options = page.locator('[role="option"]');
+  await options.first().waitFor({ timeout: 10_000 });
+  const target = options.filter({ hasText: matchText }).first();
+  await target.click();
+  log(`comparison indicator switched to: ${matchText}`);
+  await page.waitForTimeout(3000);
+}
+
+// U03 changed-flow session on real data: all-NULL no-data state + coverage
+// headline + full-history toggle (Country default), then a dense series via
+// the Comparison selectbox; all four tabs revisited; mobile viewport.
+async function runU03Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+
+  log(`session ${name} (u03-coverage): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Country view: the default indicator account_ownership_pct is the REAL
+  // sparse Findex survey series - 5 observed waves (2011/2014/2017/2021/2024)
+  // over a 66-period 1960-2025 grid, 61 source-confirmed gaps. The chart opens
+  // on the observed span (2011-2024); the survey note is metadata-gated ON.
+  await clickTab(page, TABS[0], `${name}-country-survey`, shots, observations, { checkSummary: true });
+  await assertCoverageCaption(page, "country/account(sparse-survey)", observations, {
+    observedValues: 5, gridPeriods: 66, sourceGaps: 61, survey: true, noData: false,
+  });
+  await assertFullHistoryToggle(page, `${name}-country-fullhistory`, shots, observations);
+  steps.push("country-sparse-survey+fullhistory");
+
+  // Comparison view: switch to a DENSE series (Real GDP growth). The coverage
+  // headline still separates the two missingness kinds, the survey note is
+  // gated OFF (GDP metadata never says "survey"), and the same toggle works.
+  await clickTab(page, TABS[1], `${name}-comparison-default`, shots, observations, { checkSummary: true });
+  await selectIndicator(page, "Real GDP growth");
+  await assertCoverageCaption(page, "comparison/gdp(dense)", observations, { survey: false, noData: false });
+  await assertFullHistoryToggle(page, `${name}-comparison-fullhistory`, shots, observations);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error("stException in comparison after indicator switch");
+  const gdpShot = path.join(EVID_DIR, `${name}-comparison-gdp.png`);
+  await page.screenshot({ path: gdpShot, fullPage: true });
+  shots.push(gdpShot);
+  steps.push("comparison-gdp+fullhistory");
+
+  // Remaining tabs; briefing inspected only (no paid generation).
+  await clickTab(page, TABS[2], `${name}-provenance`, shots, observations, { checkSummary: true });
+  await clickTab(page, TABS[3], `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  steps.push("tabs:provenance,briefing");
+
+  // Mobile viewport (390x844).
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
+  await page.screenshot({ path: mobileShot, fullPage: false });
+  shots.push(mobileShot);
+  steps.push("mobile-viewport");
+  await page.setViewportSize(DESKTOP);
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u03-coverage",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // One isolated session. mode: 'cold' | 'warm-switch' | 'asset-block'.
 async function runSession(browser, name, { mode, mobile = false }) {
   const context = await browser.newContext({ viewport: DESKTOP });
@@ -304,6 +475,8 @@ function sessionPassed(r) {
     results.push(await runSession(browser, "cold-3", { mode: "cold" }));
     results.push(await runSession(browser, "warm-switch", { mode: "warm-switch" }));
     results.push(await runSession(browser, "asset-block", { mode: "asset-block" }));
+    // U03: the coverage/date-defaults changed flow on real data.
+    results.push(await runU03Session(browser, "u03-coverage"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -323,7 +496,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 5) failed = true; // a session never completed
+  if (results.length < 6) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -336,6 +509,7 @@ function sessionPassed(r) {
     coldLoads: results.filter((r) => r.mode === "cold").length,
     warmCountrySwitch: results.some((r) => r.mode === "warm-switch"),
     chartAssetIsolation: results.some((r) => r.mode === "asset-block"),
+    u03CoverageFlow: results.some((r) => r.mode === "u03-coverage"),
     passed: !failed,
     sessions: results,
   };

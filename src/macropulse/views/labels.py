@@ -27,6 +27,11 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from macropulse.metrics.transforms import FREQUENCY_STEP_MONTHS
+from macropulse.views.assembly import (
+    coverage_counts,
+    coverage_state,
+    observed_span,
+)
 
 FRESHNESS_STATES = ("current", "lagging", "no_data")
 
@@ -272,3 +277,115 @@ def chart_caption(observations: list[dict]) -> str:
             "drawn as gaps, named in the tables"
         )
     return "  \n".join(lines)
+
+
+# --- U03: coverage caption, explicit states, metadata-gated survey label -------
+
+
+def coverage_caption(observations: list[dict]) -> str:
+    """Observed count/span vs the served grid, missingness kinds kept apart.
+
+    U03: a sparse series must show how many values exist and over what span,
+    SEPARATELY from the full grid the source served, and source-confirmed
+    gaps (the source itself reports no value) SEPARATELY from retrieval
+    failures (a grid period with no row at all). The split reuses the tested
+    ``assembly.coverage_counts``; the observed span reuses
+    ``assembly.observed_span``. Every number derives from the observations
+    passed in - nothing is invented. For the synthetic 1960-2025 survey
+    fixture this reads: Observed 5 values (2011-01-01 to 2024-01-01), Grid 66
+    periods (1960-01-01 to 2025-01-01), Source-confirmed gaps 61, No record 0.
+    """
+    if not observations:
+        return "No observations."
+    countries = sorted({o["country_iso3"] for o in observations})
+    counts = coverage_counts(observations, countries)
+    observed_values = sum(c["observed"] for c in counts)
+    source_gaps = sum(c["source_no_data"] for c in counts)
+    no_record = sum(c["no_record"] for c in counts)
+    grid_periods = sorted({o["period"] for o in observations})
+    span = observed_span(observations)
+    lines = []
+    if span is not None:
+        first, last = span
+        window = first if first == last else f"{first} to {last}"
+        lines.append(
+            f"**Observed** {observed_values} value"
+            f"{'' if observed_values == 1 else 's'} ({window})"
+        )
+    else:
+        lines.append("**Observed** 0 values - no period has a value")
+    lines.append(
+        f"**Grid** {len(grid_periods)} period"
+        f"{'' if len(grid_periods) == 1 else 's'} "
+        f"({grid_periods[0]} to {grid_periods[-1]})"
+    )
+    lines.append(
+        f"**Source-confirmed gaps** {source_gaps} - the source itself reports "
+        "no value (not retrieval failures)"
+    )
+    lines.append(
+        f"**No record** {no_record} - grid cells with no row at all "
+        "(a retrieval/recording gap)"
+    )
+    return "  \n".join(lines)
+
+
+def coverage_state_note(observations: list[dict]) -> str | None:
+    """Explicit single-observation / no-data / empty message (U03), or None.
+
+    None for the normal ``ok`` state (two or more observed values) - no note
+    is better than an empty one. ``single`` names the one observed period;
+    ``no_data`` states that every served period is missing (with the count);
+    ``empty`` states nothing was served. Pure: every claim derives from the
+    observations passed in; nothing is interpolated, zero-filled or invented.
+    """
+    state = coverage_state(observations)
+    if state == "ok":
+        return None
+    if state == "empty":
+        return "No observations served for this selection."
+    if state == "single":
+        period = next(o["period"] for o in observations if o["value"] is not None)
+        return (
+            f"**Single observation** ({period}) - one value only; no trend or "
+            "comparison can be drawn from it."
+        )
+    # no_data: rows exist but none is observed.
+    n = len({o["period"] for o in observations})
+    return (
+        f"**No observed values** - all {n} served period"
+        f"{'' if n == 1 else 's'} are missing (named with their reason in the "
+        "table). The chart is empty by design; nothing is interpolated or "
+        "zero-filled."
+    )
+
+
+# Catalog metadata fields that can support a survey label. The API wire
+# IndicatorOut carries no survey flag, so the gate reads the catalog text.
+SURVEY_METADATA_FIELDS = ("coverage", "comparability_notes", "limitations")
+
+
+def survey_supported(metadata: dict[str, str]) -> bool:
+    """True only when the indicator metadata explicitly describes a survey.
+
+    U03: survey labels are used ONLY when supported by metadata. The gate
+    reads the catalog's coverage / comparability_notes / limitations text
+    (case-insensitive substring "survey"); absent or empty metadata never
+    qualifies, so a dense annual series is never mislabeled as survey waves.
+    """
+    return any(
+        "survey" in (metadata.get(field) or "").lower()
+        for field in SURVEY_METADATA_FIELDS
+    )
+
+
+def survey_wave_note(metadata: dict[str, str]) -> str | None:
+    """A metadata-gated survey-wave label, or None when unsupported (U03)."""
+    if not survey_supported(metadata):
+        return None
+    return (
+        "**Survey waves** this indicator is survey-based: values exist only "
+        "for survey years. The periods between are source-confirmed gaps (the "
+        "source reports no value), not retrieval failures; nothing is "
+        "interpolated between waves."
+    )

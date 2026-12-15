@@ -314,3 +314,91 @@ def coverage_counts(observations: list[dict], country_order: list[str]) -> list[
             }
         )
     return rows
+
+
+# --- U03: sparse-series legibility (range defaults + explicit states) ----------
+
+
+def observed_span(observations: list[dict]) -> tuple[str, str] | None:
+    """(first, last) period among OBSERVED (value not None) rows, or None.
+
+    The first/last VALID observation - the U03 default chart window. Missing
+    rows never extend it. Pure period arithmetic on the served records; no
+    value or period is invented. None when nothing is observed (an
+    all-missing series).
+    """
+    periods = sorted(o["period"] for o in observations if o["value"] is not None)
+    if not periods:
+        return None
+    return periods[0], periods[-1]
+
+
+def grid_span(observations: list[dict]) -> tuple[str, str] | None:
+    """(min, max) period across ALL served rows - the full-history window.
+
+    Includes missing rows: the grid the source served, not just the observed
+    span. None on empty input. Pure; no period is manufactured.
+    """
+    periods = sorted({o["period"] for o in observations})
+    if not periods:
+        return None
+    return periods[0], periods[-1]
+
+
+def default_chart_range(observations: list[dict]) -> tuple[str, str] | None:
+    """The initial chart window: the observed span when any value exists.
+
+    U03: a sparse series is legible on first visit when the window is the
+    first/last VALID observation, not the full served grid. With no observed
+    value the window falls back to the served grid so an all-missing series
+    still shows its (empty) extent alongside an explicit no-data state -
+    never an invented observation. None on empty input.
+    """
+    return observed_span(observations) or grid_span(observations)
+
+
+def filter_by_period(
+    observations: list[dict], start: str | None, end: str | None
+) -> list[dict]:
+    """Rows whose period lies in [start, end] (inclusive), all fields kept.
+
+    A pure date-filter primitive: ``start``/``end`` are ISO period strings
+    (None = unbounded on that side). ISO date strings compare
+    lexicographically in calendar order, so the bound test is exact for the
+    served ISO periods. Every provenance field travels with each kept row;
+    nothing is filled, rounded or invented. A range that excludes every
+    observed value yields only missing rows (or none) - the caller shows an
+    explicit no-data state, never a fabricated observation.
+    """
+    kept = []
+    for o in observations:
+        p = o["period"]
+        if start is not None and p < start:
+            continue
+        if end is not None and p > end:
+            continue
+        kept.append(o)
+    return kept
+
+
+def coverage_state(observations: list[dict]) -> str:
+    """Explicit legibility state for a selection: empty/no_data/single/ok.
+
+    - ``empty``: no served rows at all.
+    - ``no_data``: rows exist but NONE is observed (all missing) - the chart
+      would be blank, so the caller must say so explicitly.
+    - ``single``: exactly one observed value - no trend can be drawn.
+    - ``ok``: two or more observed values.
+
+    Pure count of observed rows (value not None); never a coverage judgment
+    or an S09 gate threshold. For a single-country latest-vintage selection
+    one row == one period, so the count is the observed-period count.
+    """
+    if not observations:
+        return "empty"
+    observed = sum(1 for o in observations if o["value"] is not None)
+    if observed == 0:
+        return "no_data"
+    if observed == 1:
+        return "single"
+    return "ok"

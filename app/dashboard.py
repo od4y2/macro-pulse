@@ -34,7 +34,6 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-import plotly.graph_objects as go
 import streamlit as st
 
 try:
@@ -48,9 +47,7 @@ from macropulse.briefing.prose import display_value
 from macropulse.case_study.macro_episodes import MACRO_EPISODES
 from macropulse.catalog import CATALOG
 from macropulse.views.annotations import (
-    apply_overlays,
     episode_captions,
-    episode_overlays,
     episodes_in_range,
 )
 from macropulse.views.assembly import (
@@ -59,9 +56,12 @@ from macropulse.views.assembly import (
     comparison_matrix,
     country_view_rows,
     coverage_counts,
-    isolated_point_indices,
+    coverage_state,
+    default_chart_range,
+    grid_span,
     provenance_rows,
 )
+from macropulse.views.charts import line_chart
 from macropulse.views.chrome_css import dashboard_css
 from macropulse.views.client import QueryServiceClient, QueryServiceError
 from macropulse.views.fetch import (
@@ -75,10 +75,13 @@ from macropulse.views.labels import (
     GRADE_MEANINGS,
     QUALITY_BADGES,
     chart_caption,
+    coverage_caption,
+    coverage_state_note,
     freshness_summary,
     merge_freshness,
     missingness_note,
     quality_badge,
+    survey_wave_note,
 )
 from macropulse.views.naming import (
     display_name,
@@ -93,17 +96,6 @@ from macropulse.views.summary import (
     country_text_summary,
     failure_recovery_message,
     provenance_text_summary,
-)
-from macropulse.views.theme import (
-    ACCENT,
-    INK,
-    MARKER_OUTLINE_WIDTH,
-    MARKER_SIZE_ISOLATED,
-    SURFACE,
-    focus_label_point,
-    layout_update,
-    marker_symbol,
-    series_style,
 )
 
 st.set_page_config(page_title="MacroPulse", page_icon="🌍", layout="wide")
@@ -206,168 +198,6 @@ EVIDENCE_LABEL_MEANINGS = {
     "external": "document-verified registry entry (case study; a document, "
     "never an API observation)",
 }
-
-
-def line_chart(
-    traces: list[dict],
-    title: str,
-    yaxis_title: str,
-    focus: str | None = None,
-) -> go.Figure:
-    """One line per country in the editorial visual language.
-
-    Every series wears its entity color and a legend entry, so a
-    comparison reads country-by-country on the chart itself (comparison
-    fix, 2026-11-01: the earlier one-hue-plus-uniform-grey display left
-    non-focus countries indistinguishable on the chart). ``focus`` is
-    emphasis, not exclusive color: a heavier line plus a direct label on
-    its last observed point. Countries the palette validation flagged
-    also carry a hue-independent texture (``RELIEF_DASH`` on the line,
-    ``RELIEF_SYMBOL`` on isolated markers - see views.theme). A chart
-    with exactly ONE series (Country view, briefing small multiples)
-    draws the observation in the brand accent ink blue with no texture
-    instead - entity hue and relief carry no information when nothing is
-    being compared. Gaps stay gaps (missing periods are never interpolated);
-    provenance travels on hover exactly as before (S15). Documented
-    episodes overlapping the rendered range draw as neutral bands with
-    a citation in the caller's caption (S18).
-
-    Line segments join CONSECUTIVE observed periods only (``connectgaps``
-    is False, unconditionally - there is no toggle): an observed period
-    separated from the next observed period by even one missing period
-    is never bridged, so "observed - missing - observed" renders
-    disconnected and sparse survey waves stay discrete points. The
-    join rule is pinned as tested data in
-    ``assembly.connected_observed_pairs``; a former opt-in connector
-    (2026-11-01) was withdrawn on 2026-11-02 because its only permissible
-    effect under that rule - joining consecutive observed periods - is
-    exactly what the baseline already draws, while its implemented
-    effect (bridging gaps) contradicted "missing intervals stay
-    disconnected".
-
-    Survey-wave series (e.g. Findex account ownership: five observed
-    years, every neighbour a source-recorded gap) would draw NO line at
-    all under ``mode="lines"`` + ``connectgaps=False`` - the real
-    observations would be invisible. An observed point both of whose
-    grid neighbours are missing therefore also gets an explicit marker
-    in the series color (``isolated_point_indices``); the gaps around it
-    stay gaps, and nothing is interpolated or zero-filled.
-    """
-    hovertemplate = (
-        "%{x}<br>value: %{y}<br>"
-        "vintage: %{customdata[0]}<br>"
-        "evidence: %{customdata[1]}<br>"
-        "quality: %{customdata[2]}"
-        "<extra>%{fullData.name}</extra>"
-    )
-    fig = go.Figure()
-    first_period: str | None = None
-    last_period: str | None = None
-    single_series = len(traces) == 1
-    for t in traces:
-        is_focus = focus is None or t["country"] == focus
-        style = series_style(t["country"], is_focus)
-        if single_series and is_focus:
-            # One country on screen (Country view, briefing small
-            # multiples): the observation wears the brand ink blue with
-            # no relief texture - the entity hue and its dash/symbol are
-            # identity carriers for comparisons and carry no information
-            # when nothing is being compared.
-            style = {**style, "color": ACCENT, "dash": "solid"}
-            symbol = "circle"
-        else:
-            symbol = marker_symbol(t["country"])
-        fig.add_trace(
-            go.Scatter(
-                x=t["xs"],
-                y=t["ys"],
-                mode="lines",  # no markers on 60+ point series; hover
-                # carries point inspection without visual clutter
-                name=t["country"],
-                # Never bridge a missing period: segments join consecutive
-                # observed periods only (assembly.connected_observed_pairs
-                # pins the rule); observed-missing-observed stays
-                # disconnected, nothing interpolated or zero-filled
-                connectgaps=False,
-                line={
-                    "color": style["color"],
-                    "width": style["width"],
-                    "dash": style["dash"],  # relief texture, solid for most
-                },
-                showlegend=style["showlegend"] and len(traces) > 1,
-                customdata=[
-                    [h["vintage"], h["evidence_label"], h["quality_grade"]]
-                    for h in t["hover"]
-                ],
-                hovertemplate=hovertemplate,
-            )
-        )
-        isolated = isolated_point_indices(t["xs"], t["ys"])
-        if isolated:
-            # Markers only where a line cannot reach: the actual survey
-            # years, highlighted; hover provenance identical to the line.
-            fig.add_trace(
-                go.Scatter(
-                    x=[t["xs"][i] for i in isolated],
-                    y=[t["ys"][i] for i in isolated],
-                    mode="markers",
-                    name=t["country"],
-                    showlegend=False,  # identity already carried by the line trace
-                    marker={
-                        "size": MARKER_SIZE_ISOLATED,
-                        "color": style["color"],
-                        "symbol": symbol,  # relief shape where no line renders
-                        "line": {"color": SURFACE, "width": MARKER_OUTLINE_WIDTH},
-                    },
-                    customdata=[
-                        [
-                            t["hover"][i]["vintage"],
-                            t["hover"][i]["evidence_label"],
-                            t["hover"][i]["quality_grade"],
-                        ]
-                        for i in isolated
-                    ],
-                    hovertemplate=hovertemplate,
-                )
-            )
-        if t["xs"]:
-            first_period = (
-                t["xs"][0] if first_period is None else min(first_period, t["xs"][0])
-            )
-            last_period = (
-                t["xs"][-1] if last_period is None else max(last_period, t["xs"][-1])
-            )
-
-    fig.update_layout(**layout_update(title, yaxis_title))
-
-    # Direct label on the focus line's last observed point: identity for
-    # the colored series without reading a legend (text wears ink, the
-    # colored line carries the hue).
-    if focus is not None and len(traces) > 1:
-        focus_trace = next((t for t in traces if t["country"] == focus), None)
-        if focus_trace is not None:
-            label_point = focus_label_point(focus_trace["xs"], focus_trace["ys"])
-            if label_point is not None:
-                fig.add_annotation(
-                    x=label_point[0],
-                    y=label_point[1],
-                    xanchor="left",
-                    yanchor="middle",
-                    text=focus_trace["country"],
-                    showarrow=False,
-                    font={"size": 11, "color": INK},
-                )
-
-    if first_period is not None and last_period is not None:
-        apply_overlays(
-            fig,
-            episode_overlays(
-                MACRO_EPISODES,
-                date.fromisoformat(first_period),
-                date.fromisoformat(last_period),
-            ),
-        )
-    return fig
 
 
 def with_badges(rows: list[dict]) -> list[dict]:
@@ -518,13 +348,43 @@ with tab_country:
             st.markdown(country_text_summary(obs, indicator_by_id))
             units = {o["unit"] for o in obs}
             if len(selected_indicators) == 1 and len(units) == 1:
-                periods = [o["period"] for o in obs]
                 meta = indicator_by_id[selected_indicators[0]]
+                # U03: the chart opens on the first-to-last VALID observation
+                # so a sparse series is legible on first visit; "Show full
+                # history" expands the window to the full served grid. The
+                # range is a VIEW default only - the table and export below
+                # always carry every served period with its named gaps.
+                grid = grid_span(obs)
+                default_range = default_chart_range(obs)
+                full_history = st.checkbox(
+                    "Show full history",
+                    value=False,
+                    # Stable identity keyed to the selection: changing country
+                    # or indicator resets the window to the new observed span
+                    # (no stale range carried across selections).
+                    key=(
+                        f"country-full-history-{selected_iso3}-{selected_indicators[0]}"
+                    ),
+                    help=(
+                        "The chart opens on the first-to-last observed period "
+                        "so a sparse series is legible; tick to span the full "
+                        "served grid. The table and export always carry every "
+                        "served period."
+                    ),
+                )
+                x_range = grid if full_history else default_range
+                state = coverage_state(obs)
+                state_note = coverage_state_note(obs)
+                # An all-missing (or empty) selection renders a blank chart by
+                # design - say so explicitly BEFORE it, never a silent blank.
+                if state_note and state in ("no_data", "empty"):
+                    st.info(state_note)
                 st.plotly_chart(
                     line_chart(
                         chart_traces(obs, [selected_iso3]),
                         wrap_title(display_name(meta["indicator_id"], meta["name"])),
                         unit_display(next(iter(units))),
+                        x_range=x_range,
                     ),
                     width="stretch",
                     # Stable identity (U02): an explicit key prevents a
@@ -533,15 +393,35 @@ with tab_country:
                     # narrowed to the same single country + indicator).
                     key="country-view-chart",
                 )
-                band_caption = episode_captions(
-                    episodes_in_range(
-                        MACRO_EPISODES,
-                        date.fromisoformat(min(periods)),
-                        date.fromisoformat(max(periods)),
+                # Episode bands follow the RENDERED range, so a band never
+                # claims an episode outside the window actually shown.
+                if x_range is not None:
+                    band_caption = episode_captions(
+                        episodes_in_range(
+                            MACRO_EPISODES,
+                            date.fromisoformat(x_range[0]),
+                            date.fromisoformat(x_range[1]),
+                        )
                     )
-                )
-                if band_caption:
-                    st.caption(band_caption)
+                    if band_caption:
+                        st.caption(band_caption)
+                # U03 coverage headline: observed count/span vs the served
+                # grid, source-confirmed gaps kept apart from retrieval gaps.
+                st.caption(coverage_caption(obs))
+                if state_note and state == "single":
+                    st.caption(state_note)
+                # Survey label ONLY when the catalog metadata supports it.
+                entry = catalog_by_id.get(selected_indicators[0])
+                if entry is not None:
+                    survey_note = survey_wave_note(
+                        {
+                            "coverage": entry.primary_source.coverage,
+                            "comparability_notes": entry.comparability_notes,
+                            "limitations": entry.limitations,
+                        }
+                    )
+                    if survey_note:
+                        st.caption(survey_note)
                 st.caption(chart_caption(obs))
                 note = missingness_note(obs)
                 if note:
@@ -649,8 +529,28 @@ with tab_comparison:
             )
             traces = chart_traces(obs, comparison_countries)
             if traces:
-                periods = sorted({o["period"] for o in obs})
                 meta = indicator_by_id.get(comparison_indicator, {})
+                # U03: same observed-span default + full-history access as the
+                # country view, so a sparse survey indicator is legible across
+                # countries too. The matrix/coverage tables below always carry
+                # every served period.
+                grid = grid_span(obs)
+                default_range = default_chart_range(obs)
+                full_history = st.checkbox(
+                    "Show full history",
+                    value=False,
+                    key=f"comparison-full-history-{comparison_indicator}",
+                    help=(
+                        "The chart opens on the first-to-last observed period "
+                        "across the selected countries; tick to span the full "
+                        "served grid. The tables always carry every period."
+                    ),
+                )
+                x_range = grid if full_history else default_range
+                state = coverage_state(obs)
+                state_note = coverage_state_note(obs)
+                if state_note and state in ("no_data", "empty"):
+                    st.info(state_note)
                 st.plotly_chart(
                     line_chart(
                         traces,
@@ -662,6 +562,7 @@ with tab_comparison:
                         ),
                         unit_display(traces[0]["unit"]),
                         focus=comparison_focus,
+                        x_range=x_range,
                     ),
                     width="stretch",
                     # Stable identity (U02): distinct from the country chart
@@ -669,15 +570,30 @@ with tab_comparison:
                     # comparison) - no StreamlitDuplicateElementId crash.
                     key="comparison-view-chart",
                 )
-                band_caption = episode_captions(
-                    episodes_in_range(
-                        MACRO_EPISODES,
-                        date.fromisoformat(periods[0]),
-                        date.fromisoformat(periods[-1]),
+                if x_range is not None:
+                    band_caption = episode_captions(
+                        episodes_in_range(
+                            MACRO_EPISODES,
+                            date.fromisoformat(x_range[0]),
+                            date.fromisoformat(x_range[1]),
+                        )
                     )
-                )
-                if band_caption:
-                    st.caption(band_caption)
+                    if band_caption:
+                        st.caption(band_caption)
+                st.caption(coverage_caption(obs))
+                if state_note and state == "single":
+                    st.caption(state_note)
+                entry = catalog_by_id.get(comparison_indicator)
+                if entry is not None:
+                    survey_note = survey_wave_note(
+                        {
+                            "coverage": entry.primary_source.coverage,
+                            "comparability_notes": entry.comparability_notes,
+                            "limitations": entry.limitations,
+                        }
+                    )
+                    if survey_note:
+                        st.caption(survey_note)
                 st.caption(chart_caption(obs))
                 note = missingness_note(obs)
                 if note:
