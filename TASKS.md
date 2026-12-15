@@ -31,5 +31,10 @@
 - [ ] C01 - Integration Failure Reserve
 - [ ] C02 - Deployment and Release Reserve
 
+## Upgrade units (innovationlab-upgrade track, RUN r20261215a)
+- [x] U01 - Baseline and Recovery (2026-12-15): baseline locked at c463e4d (round-3 tip); route/startup/test/CI/deploy inventory + indicator/country/vintage data map recorded under `evidence/U01/`; S-series state unchanged (S01-S19 accepted, S20 not started); repeatable browser smoke harness added (`scripts/smoke_browser.js`, playwright-core devDep) - fresh+warm isolated contexts, reload, all four tabs, one country change, no paid briefing. Focused 77 passed; full suite 774 passed; smoke module OK; browser smoke PASS (exit 0). Rollback checkpoint `c463e4d2bfa97d2bbb8031ff17cdea5ada395f0b`; tag `macropulse/r20261215a/U01`.
+- [ ] U02 - Chart and Table Reliability (next; identified, not started)
+
 ## Evidence and issues
 Append only. Record actual results, blockers, decisions, and rollback checkpoints.
+- U01 (2026-12-15): rollback checkpoint `c463e4d2bfa97d2bbb8031ff17cdea5ada395f0b` (branch `innovationlab-upgrade`, annotated tag `macropulse/r20261215a/U01`). Intermittent iCloud dataless eviction of `src/` (168 files) stalled the dashboard import; remediated by parallel-read materialization, recorded in `evidence/U01/test-results.md` §4. U01 changed no application code and no data.
