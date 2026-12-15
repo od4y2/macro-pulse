@@ -55,14 +55,16 @@ import plotly.graph_objects as go
 
 from macropulse.case_study.macro_episodes import MACRO_EPISODES
 from macropulse.views.annotations import apply_overlays, episode_overlays
-from macropulse.views.assembly import bridge_pairs, isolated_point_indices
+from macropulse.views.assembly import _fmt_value, bridge_pairs, isolated_point_indices
 from macropulse.views.naming import unit_display
+from macropulse.views.regression import fitted_line
 from macropulse.views.theme import (
     ACCENT,
     BRIDGE_DASH,
     BRIDGE_WIDTH,
     HEATMAP_COLORSCALE,
     INK,
+    INK_SECONDARY,
     MARKER_OUTLINE_WIDTH,
     MARKER_SIZE_ISOLATED,
     SURFACE,
@@ -671,12 +673,79 @@ def scatter_chart(
     return fig
 
 
+# --- U08: regression fit-line annotation trace ---------------------------------
+
+
+def add_fit_line(
+    fig: go.Figure,
+    fit,
+    x_values: list[float],
+    *,
+    name: str = "OLS fit",
+) -> go.Figure:
+    """Append ONE regression fit-line TRACE to a paired-sample scatter (U08).
+
+    The fit line is an ANNOTATION trace - a separate ``go.Scatter(mode="lines")``
+    spanning ``regression.fitted_line(fit, x_values)`` (the OLS prediction at the
+    min/max of ``x_values``). It is NOT a display mode and NOT a ``layout.shape``:
+    ``scatter_chart`` stays markers-only with zero shapes (the U07 pins are
+    preserved), and the U07 markers-filter assertions ignore this additive line.
+
+    Governance:
+
+    - drawn ONLY when ``fit.slope`` AND ``fit.intercept`` are not None and the
+      fitted line is defined (``x_values`` non-empty); otherwise ``fig`` is
+      returned UNCHANGED (no trace, no shape, no layout edit). An undefined fit
+      (constant_x / insufficient_n / empty) never fabricates a line;
+    - ``fit`` is B's ``RegressionFit`` (duck-typed: ``.slope`` / ``.intercept`` /
+      ``.r_squared`` / ``.n`` / ``.status``). A constant-Y fit (slope 0) draws a
+      horizontal line at the intercept; an insufficient-df fit (n=2) draws its
+      defined line even though SE/CI are suppressed upstream;
+    - theme-neutral annotation ink (``INK_SECONDARY`` - a validated chrome token,
+      not an entity hue or the accent), dashed, width 2, with a legend entry
+      (``showlegend=True``); the dash is a hue-independent channel so the line
+      never relies on color alone;
+    - hover names slope / intercept / R² / n at FULL precision (``repr``); an
+      undefined R² (constant_y) is named by status, never fabricated. hoverinfo
+      is NOT "skip" - this is an analytical line, not a visual-only bridge;
+    - plotly only, NO streamlit; no causal claim (the line is descriptive
+      association, U08). The caller labels it with REGRESSION_NOTE / NO_CAUSAL_NOTE.
+    """
+    if fit.slope is None or fit.intercept is None:
+        return fig
+    endpoints = fitted_line(fit, x_values)
+    if endpoints is None:
+        return fig
+    (x0, y0), (x1, y1) = endpoints
+    r2_text = _fmt_value(fit.r_squared, f"undefined: {fit.status}")
+    fig.add_trace(
+        go.Scatter(
+            x=[x0, x1],
+            y=[y0, y1],
+            mode="lines",
+            name=name,
+            line={"dash": "dash", "width": 2, "color": INK_SECONDARY},
+            showlegend=True,
+            hovertemplate=(
+                f"{name}<br>"
+                f"slope: {fit.slope!r}<br>"
+                f"intercept: {fit.intercept!r}<br>"
+                f"R²: {r2_text}<br>"
+                f"n: {fit.n}"
+                "<extra></extra>"
+            ),
+        )
+    )
+    return fig
+
+
 __all__ = [
     "COMPARISON_VIEWS",
     "COMPARISON_VIEW_LABELS",
     "CONNECT_ALL_NOTE",
     "DISPLAY_MODES",
     "DISPLAY_MODE_LABELS",
+    "add_fit_line",
     "bar_chart",
     "comparison_view_for_label",
     "display_mode_for_label",

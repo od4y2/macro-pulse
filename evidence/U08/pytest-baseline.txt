@@ -1,0 +1,6 @@
+U08 baseline (gate 4) — full suite BEFORE any U08 edit, at HEAD fc751504 (U07).
+Command: env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=src \
+  ~/venvs/mp-dev/bin/python -m pytest --ignore-glob='tests/* 2.py' -q -p no:cacheprovider
+Result: 1381 passed, 1 warning in 45.22s  (exit 0)
+The 1 warning is the pre-existing StarletteDeprecationWarning (httpx/testclient),
+unchanged since U05. Baseline preserved.

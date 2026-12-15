@@ -29,11 +29,18 @@ from datetime import date, datetime
 from macropulse.catalog import CATALOG
 from macropulse.metrics.transforms import FREQUENCY_STEP_MONTHS
 from macropulse.views.assembly import (
+    _fmt_value,
     coverage_counts,
     coverage_state,
     observed_span,
 )
 from macropulse.views.naming import display_name, unit_display
+from macropulse.views.regression import (
+    COVARIANCE_ESTIMATOR,
+    FIT_STATUSES,
+    OLS_ASSUMPTIONS,
+    SAMPLE_POLICY,
+)
 
 FRESHNESS_STATES = ("current", "lagging", "no_data")
 
@@ -727,3 +734,203 @@ def empty_pair_message(sample) -> str:
         "indicators, or switch a transform to Level (raw)."
     )
     return "  \n".join(lines)
+
+
+# --- U08: regression / window-comparison notes, captions and recovery ------------
+
+# Exact strings pinned by the U08 contract (evidence/U08/contract.md, section A):
+# the dashboard and the tests assert them verbatim. The ASCII hyphens and the
+# "Do NOT" emphasis are part of the contract - do not "fix" them to en dashes.
+
+REGRESSION_NOTE = (
+    "Descriptive ordinary-least-squares fit of Y on X with an intercept, on the "
+    "U07 paired sample. Pearson r, R², n and a 95% Student-t slope interval are "
+    "reported where valid; undefined estimates are labeled, never fabricated. "
+    "Association is not causation."
+)
+NO_CAUSAL_NOTE = (
+    "No causal claim is made. A fitted slope or a correlation describes "
+    "association in this sample only; it does not identify a causal effect. "
+    "Time-series pairs are serially correlated and trending, so treat the fit and "
+    "interval as descriptive, not inference."
+)
+WINDOW_NOTE = (
+    "Editable historical windows (default 1990-2007, 2008-2019, 2020-latest) for "
+    "compatible annual within-country data. Membership is by the Y observation "
+    "year; actual coverage is reported and may be narrower than the nominal "
+    "window. Trends, autocorrelation and structural changes differ across "
+    "windows. Do NOT infer statistical significance from slope differences alone "
+    "- no formal test of slope equality is performed; the comparison is "
+    "descriptive."
+)
+
+# B's pinned estimator / assumptions / sample-policy constants, rendered VERBATIM
+# (imported from views.regression - the single source of truth, never re-typed).
+COVARIANCE_NOTE = COVARIANCE_ESTIMATOR
+ASSUMPTIONS_NOTE = OLS_ASSUMPTIONS
+SAMPLE_POLICY_NOTE = SAMPLE_POLICY
+
+# Presentation convention: a window with at most this many pairs reads "sparse"
+# (few pairs -> a wide, descriptive interval). The real 2020-latest Phillips
+# window (n=5) is the pinned example; n=0 is named empty, never sparse.
+SPARSE_WINDOW_MAX_N = 5
+
+# Closed status reasons for an undefined fit (mirrors regression.FIT_STATUSES).
+# "ok" is intentionally absent: a defined fit has no unavailable state.
+_FIT_UNAVAILABLE_REASONS = {
+    "constant_x": (
+        "X is constant across the paired sample (zero X variance), so no slope "
+        "or intercept can be estimated"
+    ),
+    "constant_y": (
+        "Y is constant across the paired sample (zero Y variance): the slope is "
+        "0, but correlation, R², SE and the interval are undefined"
+    ),
+    "insufficient_df": (
+        "only 2 pairs (df=0): slope, intercept, r and R² are defined, but the "
+        "standard error and the 95% interval are undefined"
+    ),
+    "insufficient_n": "only 1 pair: no relationship can be estimated from it",
+    "empty": "the sample has no pairs: there is nothing to fit",
+}
+
+
+def _fit_estimate_text(fit, value) -> str:
+    """Full-precision estimate text (assembly._fmt_value); an undefined estimate
+    is named by the fit's status, never fabricated as a number or zero."""
+    return _fmt_value(value, f"undefined: {fit.status}")
+
+
+def _fit_ci_text(fit) -> str:
+    """The slope interval at FULL precision, or missing named by status. Never
+    an interval when either bound is undefined (df<1) - no fabricated bounds."""
+    if fit.slope_ci_low is not None and fit.slope_ci_high is not None:
+        return f"[{fit.slope_ci_low!r}, {fit.slope_ci_high!r}]"
+    return _fmt_value(None, f"undefined: {fit.status}")
+
+
+def _window_nominal_text(wf) -> str:
+    """Nominal window range; a 'latest' end is named and, when resolved, the
+    resolved end year is disclosed (an empty sample leaves it unresolved)."""
+    end = "latest" if wf.nominal_end_year is None else str(wf.nominal_end_year)
+    text = f"{wf.nominal_start_year}-{end}"
+    if wf.nominal_end_year is None:
+        if wf.resolved_end_year is not None:
+            text += f" (resolved end {wf.resolved_end_year})"
+        else:
+            text += " (latest unresolved: empty sample)"
+    return text
+
+
+def _window_coverage_text(wf) -> str:
+    """Actual Y-year coverage of the pairs inside the window; an empty window
+    is named honestly (no pairs), never rendered as a span."""
+    if wf.actual_start_year is None or wf.actual_end_year is None:
+        return "no pairs in this window"
+    return f"{wf.actual_start_year}-{wf.actual_end_year}"
+
+
+def _window_size_flag(fit) -> str:
+    """Presentation flag: an empty window is named (nothing fitted); a sparse
+    window (<= SPARSE_WINDOW_MAX_N pairs) is flagged wide-interval/descriptive."""
+    if fit.n == 0:
+        return " · empty window (no pairs; nothing fitted, no value fabricated)"
+    if fit.n <= SPARSE_WINDOW_MAX_N:
+        return f" · sparse (n={fit.n}: wide interval, descriptive only)"
+    return ""
+
+
+def regression_caption(fit) -> str:
+    """Labelled regression caption (U08): n, slope, intercept, Pearson r, R²,
+    SE, the 95% slope CI, df and status - one short-labelled line per fact in
+    the pair_caption style, full precision via assembly._fmt_value. Undefined
+    estimates are named by status, never fabricated; the status line carries
+    the engine's own note. Pure: no I/O, no streamlit/plotly.
+    """
+    pair_word = "pair" if fit.n == 1 else "pairs"
+    lines = [
+        (f"**Regression** OLS fit of Y on X with an intercept · status {fit.status}"),
+        f"**n** {fit.n} {pair_word} · **df** {fit.df}",
+        (
+            f"**Slope** {_fit_estimate_text(fit, fit.slope)} · "
+            f"**Intercept** {_fit_estimate_text(fit, fit.intercept)}"
+        ),
+        (
+            f"**Pearson r** {_fit_estimate_text(fit, fit.pearson_r)} · "
+            f"**R²** {_fit_estimate_text(fit, fit.r_squared)}"
+        ),
+        (
+            f"**Slope SE** {_fit_estimate_text(fit, fit.slope_std_err)} · "
+            f"**{fit.ci_level:.0%} slope CI** {_fit_ci_text(fit)}"
+        ),
+        f"**Status** {fit.status} — {fit.note}",
+    ]
+    return "  \n".join(lines)
+
+
+def window_caption(wf) -> str:
+    """Labelled window caption (U08): label, nominal range, actual coverage, n,
+    slope, the 95% slope CI, R² and status. Full precision; an empty/sparse
+    window is named honestly; undefined estimates named by status. Pure."""
+    fit = wf.fit
+    pair_word = "pair" if fit.n == 1 else "pairs"
+    lines = [
+        f"**Window** {wf.window.label} · nominal {_window_nominal_text(wf)}",
+        f"**Actual coverage** {_window_coverage_text(wf)}",
+        (
+            f"**n** {fit.n} {pair_word}{_window_size_flag(fit)} · "
+            f"**Slope** {_fit_estimate_text(fit, fit.slope)}"
+        ),
+        (
+            f"**{fit.ci_level:.0%} slope CI** {_fit_ci_text(fit)} · "
+            f"**R²** {_fit_estimate_text(fit, fit.r_squared)}"
+        ),
+        f"**Status** {fit.status} — {fit.note}",
+    ]
+    return "  \n".join(lines)
+
+
+def fit_unavailable_message(fit) -> str:
+    """Recovery when a fit is UNDEFINED (U08): name the closed status reason
+    (constant_x / constant_y / insufficient_df / insufficient_n / empty), state
+    that undefined estimates are labeled never fabricated, and give concrete
+    recovery. A defined fit (status 'ok') has no unavailable state and raises;
+    an unknown status raises (closed vocabulary). Pure."""
+    if fit.status == "ok":
+        raise ValueError(
+            "fit_unavailable_message called for a defined fit (status 'ok'); "
+            "every estimate is available - there is no unavailable state"
+        )
+    reason = _FIT_UNAVAILABLE_REASONS.get(fit.status)
+    if reason is None:
+        raise ValueError(
+            f"unknown fit status {fit.status!r}; expected one of {FIT_STATUSES}"
+        )
+    return (
+        f"**Fit unavailable** ({fit.status}) — {reason}. "
+        f"n={fit.n}; undefined estimates are labeled, never fabricated. "
+        "**Recover:** widen the Y date window, reduce the lag, or choose "
+        "indicators/economies with variation in both legs."
+    )
+
+
+def window_unavailable_message(sample) -> str:
+    """Recovery when window comparison is INCOMPATIBLE (U08): name the sample's
+    frequency + mode and state that historical windows need compatible ANNUAL
+    within-country time-series data. A compatible sample (annual time_series)
+    has windows available and raises - the caller renders this BEFORE calling
+    compare_windows (mirrors U07's incompatible-frequency guard). Pure."""
+    if sample.frequency == "annual" and sample.mode == "time_series":
+        raise ValueError(
+            "window_unavailable_message called for a compatible sample "
+            "(annual time_series); window comparison IS available"
+        )
+    return (
+        f"**Window comparison unavailable** — this sample is {sample.frequency} "
+        f"(mode {sample.mode}: {_pair_mode_label(sample.mode)}). Historical-window "
+        "comparison needs compatible ANNUAL within-country time-series data "
+        "(frequency 'annual', mode 'time_series'); membership is by the Y "
+        "observation year. **Recover:** choose annual indicators and the "
+        "within-country time-series mode, or read the full-sample fit "
+        "descriptively."
+    )

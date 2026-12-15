@@ -1,0 +1,195 @@
+[2026-12-15T22:04:10.680Z] run log: evidence/U08/browser/run-2026-12-15T22-04-10-677Z.log
+[2026-12-15T22:04:10.705Z] API reachable: http://127.0.0.1:8000/health -> 200
+[2026-12-15T22:04:10.713Z] Dashboard reachable: http://127.0.0.1:8130 -> 200
+[2026-12-15T22:04:12.096Z] session cold-1 (cold): navigating to http://127.0.0.1:8130
+[2026-12-15T22:04:15.989Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-1-tab-country.png
+[2026-12-15T22:04:18.741Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-1-tab-comparison.png
+[2026-12-15T22:04:21.491Z] tab visited: Research lab (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-1-tab-research.png
+[2026-12-15T22:04:24.255Z] tab visited: Provenance view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-1-tab-provenance.png
+[2026-12-15T22:04:26.922Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-1-tab-ai.png
+[2026-12-15T22:04:31.314Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-1-tab-briefing-final.png
+[2026-12-15T22:04:31.328Z] session cold-1: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:04:31.997Z] session cold-2 (cold): navigating to http://127.0.0.1:8130
+[2026-12-15T22:04:36.534Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-2-tab-country.png
+[2026-12-15T22:04:39.277Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-2-tab-comparison.png
+[2026-12-15T22:04:42.091Z] tab visited: Research lab (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-2-tab-research.png
+[2026-12-15T22:04:44.809Z] tab visited: Provenance view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-2-tab-provenance.png
+[2026-12-15T22:04:47.491Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-2-tab-ai.png
+[2026-12-15T22:04:50.111Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-2-tab-briefing-final.png
+[2026-12-15T22:04:50.123Z] session cold-2: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:04:50.834Z] session cold-3 (cold): navigating to http://127.0.0.1:8130
+[2026-12-15T22:04:54.096Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-3-tab-country.png
+[2026-12-15T22:04:56.787Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-3-tab-comparison.png
+[2026-12-15T22:04:59.512Z] tab visited: Research lab (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-3-tab-research.png
+[2026-12-15T22:05:02.245Z] tab visited: Provenance view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-3-tab-provenance.png
+[2026-12-15T22:05:04.920Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-3-tab-ai.png
+[2026-12-15T22:05:07.531Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/cold-3-tab-briefing-final.png
+[2026-12-15T22:05:07.547Z] session cold-3: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:05:08.330Z] session warm-switch (warm-switch): navigating to http://127.0.0.1:8130
+[2026-12-15T22:05:12.915Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/warm-switch-tab-country.png
+[2026-12-15T22:05:15.665Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/warm-switch-tab-comparison.png
+[2026-12-15T22:05:18.354Z] tab visited: Research lab (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/warm-switch-tab-research.png
+[2026-12-15T22:05:21.076Z] tab visited: Provenance view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/warm-switch-tab-provenance.png
+[2026-12-15T22:05:23.734Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/warm-switch-tab-ai.png
+[2026-12-15T22:05:26.434Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/warm-switch-tab-country-pre-change.png
+[2026-12-15T22:05:26.560Z] country changed to: CHN — China
+[2026-12-15T22:05:32.304Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/warm-switch-tab-briefing-final.png
+[2026-12-15T22:05:32.314Z] session warm-switch: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:05:32.529Z] session asset-block: route-blocking Plotly chart bundle (asset-fault isolation)
+[2026-12-15T22:05:33.085Z] session asset-block (asset-block): navigating to http://127.0.0.1:8130
+[2026-12-15T22:05:36.310Z] tab visited: Country view (exceptions=0 plotly=0 dataframes=9) -> evidence/U08/browser/asset-block-tab-country.png
+[2026-12-15T22:05:38.960Z] tab visited: Comparison view (exceptions=0 plotly=0 dataframes=9) -> evidence/U08/browser/asset-block-tab-comparison.png
+[2026-12-15T22:05:41.627Z] tab visited: Research lab (exceptions=0 plotly=0 dataframes=9) -> evidence/U08/browser/asset-block-tab-research.png
+[2026-12-15T22:05:44.344Z] tab visited: Provenance view (exceptions=0 plotly=0 dataframes=9) -> evidence/U08/browser/asset-block-tab-provenance.png
+[2026-12-15T22:05:47.019Z] tab visited: AI briefing (exceptions=0 plotly=0 dataframes=9) -> evidence/U08/browser/asset-block-tab-briefing.png
+[2026-12-15T22:05:47.025Z] session asset-block: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:05:47.674Z] session u03-coverage (u03-coverage): navigating to http://127.0.0.1:8130
+[2026-12-15T22:05:50.877Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u03-coverage-country-survey.png
+[2026-12-15T22:05:50.886Z] coverage country/account(sparse-survey): {"scope":"country/account(sparse-survey)","observed":true,"grid":true,"srcGaps":true,"noRecord":true,"survey":true,"noDataAlert":false}
+[2026-12-15T22:05:53.500Z] full-history toggle u03-coverage-country-fullhistory: checked false -> true, exceptions=0
+[2026-12-15T22:05:57.729Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u03-coverage-comparison-default.png
+[2026-12-15T22:05:57.853Z] comparison indicator switched to: Real GDP growth
+[2026-12-15T22:06:01.581Z] selection u03-comparison-gdp/All covered: BRA,CHN,DEU,GBR,IND,JPN,KOR,MEX,USA,ZAF
+[2026-12-15T22:06:02.813Z] coverage comparison/gdp(dense): {"scope":"comparison/gdp(dense)","observed":true,"grid":true,"srcGaps":true,"noRecord":true,"survey":false,"noDataAlert":false}
+[2026-12-15T22:06:05.426Z] full-history toggle u03-coverage-comparison-fullhistory: checked false -> true, exceptions=0
+[2026-12-15T22:06:09.750Z] tab visited: Provenance view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u03-coverage-provenance.png
+[2026-12-15T22:06:12.397Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u03-coverage-briefing.png
+[2026-12-15T22:06:12.404Z] session u03-coverage: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:06:14.841Z] session u04-overview (u04-overview): navigating to http://127.0.0.1:8130
+[2026-12-15T22:06:16.670Z] overview cards USA: all 4 verified
+[2026-12-15T22:06:19.197Z] trend charts USA: 4 visible, ranges [["2015-01-01","2025-01-01"],["2015-01-01","2025-01-01"],["2014-01-01","2024-01-01"],["2016-08-01","2026-08-01"]]
+[2026-12-15T22:06:19.360Z] overview economy switched to: BRA
+[2026-12-15T22:06:22.390Z] overview cards BRA: all 4 verified
+[2026-12-15T22:06:24.909Z] trend charts BRA: 3 visible, ranges [["2015-01-01","2025-01-01"],["2015-01-01","2025-01-01"],["2015-01-01","2025-01-01"]]
+[2026-12-15T22:06:25.073Z] overview economy switched to: USA
+[2026-12-15T22:06:28.115Z] overview cards USA-restored: all 4 verified
+[2026-12-15T22:06:30.848Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u04-overview-visit-country.png
+[2026-12-15T22:06:35.143Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u04-overview-visit-comparison.png
+[2026-12-15T22:06:35.846Z] selection u04-comparison/All covered: BRA,CHN,DEU,GBR,IND,JPN,KOR,MEX,USA,ZAF
+[2026-12-15T22:06:41.382Z] tab visited: Research lab (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u04-overview-visit-research.png
+[2026-12-15T22:06:45.672Z] tab visited: Provenance view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u04-overview-visit-provenance.png
+[2026-12-15T22:06:49.899Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u04-overview-visit-ai.png
+[2026-12-15T22:06:49.906Z] session u04-overview: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:06:54.851Z] session u041-display-modes (u041-display-modes): navigating to http://127.0.0.1:8130
+[2026-12-15T22:06:56.668Z] display mode -> Continuous Segments (selector-default)
+[2026-12-15T22:06:59.186Z] trend charts u041-overview-baseline: 4 visible, ranges [["2015-01-01","2025-01-01"],["2015-01-01","2025-01-01"],["2014-01-01","2024-01-01"],["2016-08-01","2026-08-01"]]
+[2026-12-15T22:07:01.123Z] display mode -> Observed Points (overview)
+[2026-12-15T22:07:02.592Z] display mode -> Connect All Observations (overview)
+[2026-12-15T22:07:05.393Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u041-display-modes-country-connect-all.png
+[2026-12-15T22:07:05.426Z] coverage u041-country/BRA(sparse-survey): {"scope":"u041-country/BRA(sparse-survey)","observed":true,"grid":true,"srcGaps":true,"noRecord":true,"survey":true,"noDataAlert":false}
+[2026-12-15T22:07:11.413Z] display mode -> Observed Points (country)
+[2026-12-15T22:07:12.719Z] display mode -> Continuous Segments (country)
+[2026-12-15T22:07:14.167Z] display mode -> Connect All Observations (country-pre-change)
+[2026-12-15T22:07:16.065Z] country changed to: CHN
+[2026-12-15T22:07:18.870Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u041-display-modes-comparison-nav.png
+[2026-12-15T22:07:21.560Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u041-display-modes-country-return.png
+[2026-12-15T22:07:24.337Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u041-display-modes-comparison-connect-all.png
+[2026-12-15T22:07:25.092Z] selection u041-comparison-survey/All covered: BRA,CHN,DEU,GBR,IND,JPN,KOR,MEX,USA,ZAF
+[2026-12-15T22:07:26.608Z] comparison indicator switched to: Real GDP growth
+[2026-12-15T22:07:29.663Z] coverage u041-comparison/gdp(dense): {"scope":"u041-comparison/gdp(dense)","observed":true,"grid":true,"srcGaps":true,"noRecord":true,"survey":false,"noDataAlert":false}
+[2026-12-15T22:07:31.592Z] display mode -> Continuous Segments (comparison-dense)
+[2026-12-15T22:07:33.037Z] display mode -> Connect All Observations (comparison-dense-return)
+[2026-12-15T22:07:35.797Z] tab visited: Provenance view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u041-display-modes-provenance.png
+[2026-12-15T22:07:38.473Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u041-display-modes-briefing.png
+[2026-12-15T22:07:38.480Z] session u041-display-modes: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:07:41.137Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u041-display-modes-country-pre-mobile.png
+[2026-12-15T22:07:45.766Z] display mode -> Continuous Segments (mobile)
+[2026-12-15T22:07:49.713Z] display mode -> Connect All Observations (mobile-connect-all)
+[2026-12-15T22:07:55.347Z] display mode -> Continuous Segments (restore-default)
+[2026-12-15T22:07:56.141Z] session u05-comparison (u05-comparison): navigating to http://127.0.0.1:8130
+[2026-12-15T22:07:59.344Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u05-comparison-comparison-default.png
+[2026-12-15T22:07:59.350Z] selection default: BRA,CHN,DEU
+[2026-12-15T22:08:00.679Z] coverage u05-comparison/account(default3): {"scope":"u05-comparison/account(default3)","observed":true,"grid":true,"srcGaps":true,"noRecord":true,"survey":true,"noDataAlert":false}
+[2026-12-15T22:08:01.407Z] selection preset-us-chn/US–China: USA,CHN
+[2026-12-15T22:08:03.222Z] selection preset-all-covered/All covered: BRA,CHN,DEU,GBR,IND,JPN,KOR,MEX,USA,ZAF
+[2026-12-15T22:08:04.998Z] selection preset-default/Default (3 covered): BRA,CHN,DEU
+[2026-12-15T22:08:06.918Z] selection views-all-covered/All covered: BRA,CHN,DEU,GBR,IND,JPN,KOR,MEX,USA,ZAF
+[2026-12-15T22:08:09.914Z] comparison view -> Common-period bar (account-bar)
+[2026-12-15T22:08:12.330Z] comparison view -> Country-by-time heatmap (account-heatmap)
+[2026-12-15T22:08:14.869Z] comparison view -> Line (account-line-return)
+[2026-12-15T22:08:17.590Z] display mode -> Connect All Observations (u05-line-connect-all)
+[2026-12-15T22:08:19.443Z] display mode -> Continuous Segments (u05-line-restore)
+[2026-12-15T22:08:23.686Z] comparison indicator switched to: Consumer price inflation
+[2026-12-15T22:08:29.594Z] comparison view -> Common-period bar (cpi-bar-common)
+[2026-12-15T22:08:38.169Z] comparison indicator switched to: Short-term policy rate
+[2026-12-15T22:08:41.861Z] selection policy-default/Default (3 covered): USA
+[2026-12-15T22:08:44.613Z] comparison view -> Common-period bar (policy-bar-usa)
+[2026-12-15T22:08:46.324Z] comparison country added: BRA
+[2026-12-15T22:08:49.379Z] comparison view -> Country-by-time heatmap (policy-heatmap)
+[2026-12-15T22:08:51.792Z] comparison selection cleared
+[2026-12-15T22:08:52.514Z] selection policy-recover/Default (3 covered): USA
+[2026-12-15T22:08:55.292Z] comparison view -> Line (policy-line-recover)
+[2026-12-15T22:08:59.206Z] tab visited: Overview (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u05-comparison-overview.png
+[2026-12-15T22:09:05.832Z] overview economy switched to: BRA
+[2026-12-15T22:09:08.866Z] overview cards u05-BRA: all 4 verified
+[2026-12-15T22:09:10.531Z] overview economy switched to: USA
+[2026-12-15T22:09:16.255Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u05-comparison-comparison-pre-mobile.png
+[2026-12-15T22:09:16.351Z] comparison indicator switched to: Account ownership
+[2026-12-15T22:09:20.112Z] selection mobile-all-covered/All covered: BRA,CHN,DEU,GBR,IND,JPN,KOR,MEX,USA,ZAF
+[2026-12-15T22:09:24.575Z] comparison view -> Common-period bar (mobile-bar)
+[2026-12-15T22:09:27.068Z] comparison view -> Country-by-time heatmap (mobile-heatmap)
+[2026-12-15T22:09:29.560Z] comparison view -> Line (mobile-line-restore)
+[2026-12-15T22:09:33.460Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u05-comparison-briefing.png
+[2026-12-15T22:09:33.468Z] session u05-comparison: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:09:34.164Z] session u06-indexed (u06-indexed): navigating to http://127.0.0.1:8130
+[2026-12-15T22:09:37.348Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u06-indexed-comparison-default.png
+[2026-12-15T22:09:37.354Z] selection u06-default: BRA,CHN,DEU
+[2026-12-15T22:09:40.489Z] value mode -> Indexed (base = 100) (account-indexed)
+[2026-12-15T22:09:47.223Z] indexed base -> 2014-01-01 (account-base-2014)
+[2026-12-15T22:09:49.749Z] indexed base -> 2011-01-01 (account-base-restore)
+[2026-12-15T22:09:51.319Z] value mode -> Raw values (account-raw-return)
+[2026-12-15T22:09:55.523Z] comparison indicator switched to: Internet users
+[2026-12-15T22:10:00.088Z] comparison selection cleared
+[2026-12-15T22:10:01.723Z] comparison country added: BRA
+[2026-12-15T22:10:03.330Z] comparison country added: CHN
+[2026-12-15T22:10:03.355Z] selection internet-pair: BRA,CHN
+[2026-12-15T22:10:05.116Z] value mode -> Indexed (base = 100) (internet-indexed)
+[2026-12-15T22:10:10.089Z] comparison indicator switched to: Real GDP growth
+[2026-12-15T22:10:14.434Z] value mode -> Indexed (base = 100) (gdp-ineligible)
+[2026-12-15T22:10:15.290Z] selection gdp-default/Default (3 covered): BRA,CHN,DEU
+[2026-12-15T22:10:18.544Z] value mode -> Raw values (gdp-raw-return)
+[2026-12-15T22:10:19.934Z] comparison indicator switched to: Account ownership
+[2026-12-15T22:10:23.048Z] selection u06-mobile-default/Default (3 covered): BRA,CHN,DEU
+[2026-12-15T22:10:25.893Z] value mode -> Indexed (base = 100) (u06-mobile-indexed)
+[2026-12-15T22:10:30.148Z] value mode -> Raw values (u06-mobile-raw)
+[2026-12-15T22:10:34.109Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u06-indexed-country.png
+[2026-12-15T22:10:36.834Z] tab visited: Provenance view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u06-indexed-provenance.png
+[2026-12-15T22:10:39.582Z] tab visited: Overview (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u06-indexed-overview.png
+[2026-12-15T22:10:42.264Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u06-indexed-briefing.png
+[2026-12-15T22:10:42.273Z] session u06-indexed: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:10:42.986Z] session u07-research-lab (u07-research-lab): navigating to http://127.0.0.1:8130
+[2026-12-15T22:10:46.250Z] tab visited: Research lab (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u07-research-lab-research-default.png
+[2026-12-15T22:10:58.025Z] pair preset -> Okun (okun)
+[2026-12-15T22:11:02.523Z] pair preset -> Policy rate (policy)
+[2026-12-15T22:11:12.233Z] pair preset -> Financial inclusion (fi)
+[2026-12-15T22:11:16.779Z] pair preset -> Phillips curve (phillips-restore)
+[2026-12-15T22:11:38.446Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=8) -> evidence/U08/browser/u07-research-lab-country.png
+[2026-12-15T22:11:41.162Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=8) -> evidence/U08/browser/u07-research-lab-comparison.png
+[2026-12-15T22:11:43.871Z] tab visited: Provenance view (exceptions=0 plotly=11 dataframes=8) -> evidence/U08/browser/u07-research-lab-provenance.png
+[2026-12-15T22:11:46.604Z] tab visited: Overview (exceptions=0 plotly=11 dataframes=8) -> evidence/U08/browser/u07-research-lab-overview.png
+[2026-12-15T22:11:49.275Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=8) -> evidence/U08/browser/u07-research-lab-briefing.png
+[2026-12-15T22:11:49.285Z] session u07-research-lab: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:11:50.034Z] session u08-regression (u08-regression): navigating to http://127.0.0.1:8130
+[2026-12-15T22:11:53.292Z] tab visited: Research lab (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u08-regression-research-default.png
+[2026-12-15T22:12:06.283Z] pair preset -> Financial inclusion (u08-fi)
+[2026-12-15T22:12:12.137Z] pair preset -> Phillips curve (u08-phillips-restore)
+[2026-12-15T22:12:28.734Z] tab visited: Country view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u08-regression-country.png
+[2026-12-15T22:12:31.422Z] tab visited: Comparison view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u08-regression-comparison.png
+[2026-12-15T22:12:34.116Z] tab visited: Provenance view (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u08-regression-provenance.png
+[2026-12-15T22:12:36.848Z] tab visited: Overview (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u08-regression-overview.png
+[2026-12-15T22:12:39.500Z] tab visited: AI briefing (exceptions=0 plotly=11 dataframes=9) -> evidence/U08/browser/u08-regression-briefing.png
+[2026-12-15T22:12:39.510Z] session u08-regression: Generate briefing button visible=true (NOT clicked)
+[2026-12-15T22:12:39.866Z] session cold-1 (cold): steps=8 elapsed=19232ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.866Z] session cold-2 (cold): steps=7 elapsed=18126ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.866Z] session cold-3 (cold): steps=7 elapsed=16713ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.866Z] session warm-switch (warm-switch): steps=8 elapsed=23984ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.866Z] session asset-block (asset-block): steps=6 elapsed=13940ms consoleErrors=23 pageErrors=0 failedRequests=1 plotlyMentioned=true dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.866Z] session u03-coverage (u03-coverage): steps=6 elapsed=26348ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.866Z] session u04-overview (u04-overview): steps=13 elapsed=39232ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.867Z] session u041-display-modes (u041-display-modes): steps=17 elapsed=60534ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.867Z] session u05-comparison (u05-comparison): steps=11 elapsed=97327ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.867Z] session u06-indexed (u06-indexed): steps=10 elapsed=68109ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.867Z] session u07-research-lab (u07-research-lab): steps=10 elapsed=66299ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.867Z] session u08-regression (u08-regression): steps=9 elapsed=49477ms consoleErrors=0 pageErrors=0 failedRequests=0 plotlyMentioned=false dataframeCssMentioned=false passed=true
+[2026-12-15T22:12:39.868Z] report written: evidence/U08/browser/smoke-report.json
+[2026-12-15T22:12:39.868Z] SMOKE RESULT: PASS

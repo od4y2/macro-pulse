@@ -51,6 +51,7 @@ from macropulse.views.annotations import (
     episodes_in_range,
 )
 from macropulse.views.assembly import (
+    _fmt_value,
     briefing_highlights,
     chart_traces,
     common_period_bars,
@@ -72,6 +73,7 @@ from macropulse.views.charts import (
     CONNECT_ALL_NOTE,
     DISPLAY_MODE_LABELS,
     DISPLAY_MODES,
+    add_fit_line,
     bar_chart,
     comparison_view_for_label,
     display_mode_for_label,
@@ -98,6 +100,8 @@ from macropulse.views.indexing import (
     indexed_series,
 )
 from macropulse.views.labels import (
+    ASSUMPTIONS_NOTE,
+    COVARIANCE_NOTE,
     CROSS_SECTION_NOTE,
     FRESHNESS_LAG_STEPS,
     GRADE_MEANINGS,
@@ -105,9 +109,13 @@ from macropulse.views.labels import (
     INDEX_FORMULA_NOTE,
     LAG_NOTE,
     LATEST_AVAILABLE_NOTE,
+    NO_CAUSAL_NOTE,
     PAIRING_NOTE,
     QUALITY_BADGES,
+    REGRESSION_NOTE,
+    SAMPLE_POLICY_NOTE,
     VALUE_MODE_LABELS,
+    WINDOW_NOTE,
     aggregation_note,
     chart_caption,
     common_period_caption,
@@ -115,6 +123,7 @@ from macropulse.views.labels import (
     coverage_state_note,
     empty_pair_message,
     empty_selection_message,
+    fit_unavailable_message,
     frequency_incompatibility_message,
     freshness_summary,
     index_exclusion_message,
@@ -125,8 +134,11 @@ from macropulse.views.labels import (
     no_eligible_base_message,
     pair_caption,
     quality_badge,
+    regression_caption,
     survey_wave_note,
     value_mode_for_label,
+    window_caption,
+    window_unavailable_message,
 )
 from macropulse.views.naming import (
     display_name,
@@ -154,6 +166,13 @@ from macropulse.views.pairing import (
     pair_transform_for_label,
     sample_mode_for_label,
 )
+from macropulse.views.regression import (
+    Window,
+    compare_windows,
+    default_windows,
+    fit_sample,
+    regression_export_csv,
+)
 from macropulse.views.summary import (
     SUMMARY_PREAMBLE,
     bar_text_summary,
@@ -166,6 +185,8 @@ from macropulse.views.summary import (
     no_common_period_message,
     pair_text_summary,
     provenance_text_summary,
+    regression_text_summary,
+    window_comparison_summary,
 )
 
 st.set_page_config(page_title="MacroPulse", page_icon="🌍", layout="wide")
@@ -1566,14 +1587,22 @@ with tab_research:
             chart_title = wrap_title(f"{x_name} vs {y_name}")
             if mode == "cross_section" and sample.matched_y_periods:
                 chart_title += f" · cross-section {sample.matched_y_periods[0]}"
+            # U08: descriptive OLS fit on the U07 paired sample (pure client-side;
+            # no extra API request). Undefined estimates are labeled, never filled.
+            fit = fit_sample(sample)
             if sample.points:
+                fig = scatter_chart(
+                    sample.points,
+                    chart_title,
+                    f"{x_name} ({unit_display(sample.x_unit)})",
+                    f"{y_name} ({unit_display(sample.y_unit)})",
+                )
+                # The fitted line is a regression ANNOTATION trace - NOT a display
+                # mode and NOT a layout.shape. The markers traces stay untouched,
+                # so the U07 markers-only count / zero-shapes pins hold unchanged.
+                fig = add_fit_line(fig, fit, [p.x_value for p in sample.points])
                 st.plotly_chart(
-                    scatter_chart(
-                        sample.points,
-                        chart_title,
-                        f"{x_name} ({unit_display(sample.x_unit)})",
-                        f"{y_name} ({unit_display(sample.y_unit)})",
-                    ),
+                    fig,
                     width="stretch",
                     # Stable identity (U02): distinct from every other chart.
                     key="research-lab-chart",
@@ -1617,6 +1646,153 @@ with tab_research:
                 file_name=f"macropulse-pairs-{x_indicator}-{y_indicator}.csv",
                 mime="text/csv",
                 key="research-lab-export",
+            )
+
+            # --- U08: Regression and period comparison (descriptive) ----------
+            # Pure client-side on the U07 sample: fit/window edits cost ZERO extra
+            # API requests. No causal claim; undefined estimates labeled, never
+            # fabricated; significance is never inferred from slope differences.
+            st.subheader("Regression and period comparison")
+            # U02 component-free fallback FIRST (embeds SUMMARY_PREAMBLE).
+            st.markdown(regression_text_summary(sample, fit))
+            st.caption(REGRESSION_NOTE)
+            st.caption(COVARIANCE_NOTE)
+            st.caption(ASSUMPTIONS_NOTE)
+            st.caption(SAMPLE_POLICY_NOTE)
+            st.caption(NO_CAUSAL_NOTE)
+            st.caption(regression_caption(fit))
+            fit_rows = [
+                {
+                    "n": fit.n,
+                    "slope": _fmt_value(fit.slope, fit.status),
+                    "intercept": _fmt_value(fit.intercept, fit.status),
+                    "Pearson r": _fmt_value(fit.pearson_r, fit.status),
+                    "R²": _fmt_value(fit.r_squared, fit.status),
+                    "slope SE": _fmt_value(fit.slope_std_err, fit.status),
+                    "95% CI low": _fmt_value(fit.slope_ci_low, fit.status),
+                    "95% CI high": _fmt_value(fit.slope_ci_high, fit.status),
+                    "df": fit.df,
+                    "status": fit.status,
+                }
+            ]
+            st.dataframe(
+                fit_rows,
+                width="stretch",
+                hide_index=True,
+                key="research-lab-fit-table",
+            )
+            if fit.status != "ok":
+                st.info(fit_unavailable_message(fit))
+            # Editable historical windows: compatible annual within-country data
+            # only. Membership by Y observation year; actual coverage is reported
+            # and may be narrower than the nominal window.
+            if (
+                sample.frequency == "annual"
+                and sample.mode == "time_series"
+                and sample.points
+            ):
+                latest_year = int(sample.matched_y_periods[-1][:4])
+                wins = []
+                for i, w in enumerate(default_windows()):
+                    end_default = latest_year if w.end_year is None else w.end_year
+                    wc1, wc2 = st.columns(2)
+                    with wc1:
+                        s_year = st.number_input(
+                            f"Window {i + 1} start year",
+                            min_value=1800,
+                            max_value=2200,
+                            value=w.start_year,
+                            step=1,
+                            key=f"research-lab-window-{i}-start",
+                        )
+                    with wc2:
+                        e_year = st.number_input(
+                            f"Window {i + 1} end year",
+                            min_value=1800,
+                            max_value=2200,
+                            value=end_default,
+                            step=1,
+                            key=f"research-lab-window-{i}-end",
+                        )
+                    wins.append(
+                        Window(f"{int(s_year)}-{int(e_year)}", int(s_year), int(e_year))
+                    )
+                # An editable window can be reversed (start year after end year):
+                # a user may type it, or sticky number-input state can leave the
+                # "latest" end year below the start after a transient Y window
+                # (the panel is skipped while the Y window is reversed, so the
+                # widgets are cleaned up and re-default to a smaller latest_year).
+                # compare_windows guards this with ValueError; the caller renders
+                # an honest recovery state FIRST (mirrors U07's reversed Y-window
+                # warning) - never crashing, never fabricating a window fit.
+                reversed_wins = [
+                    w
+                    for w in wins
+                    if w.end_year is not None and w.start_year > w.end_year
+                ]
+                if reversed_wins:
+                    window_fits = ()
+                    names = ", ".join(w.label for w in reversed_wins)
+                    st.warning(
+                        f"Historical window {names} is reversed (start year after "
+                        "end year) - no window comparison is drawn. Recover: set "
+                        "each window's start year on or before its end year, or "
+                        "reset the Y date window to the full range."
+                    )
+                else:
+                    window_fits = compare_windows(sample, wins)
+                    st.markdown(window_comparison_summary(sample, window_fits))
+                    st.caption(WINDOW_NOTE)
+                    win_rows = [
+                        {
+                            "window": wf.window.label,
+                            "nominal": f"{wf.nominal_start_year}-{wf.nominal_end_year}",
+                            "actual coverage": (
+                                f"{wf.actual_start_year}-{wf.actual_end_year}"
+                                if wf.actual_start_year is not None
+                                else "none"
+                            ),
+                            "n": wf.fit.n,
+                            "slope": _fmt_value(wf.fit.slope, wf.fit.status),
+                            "95% CI low": _fmt_value(
+                                wf.fit.slope_ci_low, wf.fit.status
+                            ),
+                            "95% CI high": _fmt_value(
+                                wf.fit.slope_ci_high, wf.fit.status
+                            ),
+                            "R²": _fmt_value(wf.fit.r_squared, wf.fit.status),
+                            "status": wf.fit.status,
+                        }
+                        for wf in window_fits
+                    ]
+                    st.dataframe(
+                        win_rows,
+                        width="stretch",
+                        hide_index=True,
+                        key="research-lab-window-table",
+                    )
+                    for wf in window_fits:
+                        st.caption(window_caption(wf))
+            else:
+                window_fits = ()
+                if sample.frequency == "annual" and sample.mode == "time_series":
+                    # Compatible annual time series but ZERO pairs (e.g. a
+                    # reversed Y window): nothing to compare. window_unavailable_
+                    # message is for INCOMPATIBLE frequency/mode only (it raises
+                    # for a compatible sample), so name the empty state honestly.
+                    st.info(
+                        "No pairs in the current Y window - nothing to compare "
+                        "across historical windows. Recover: widen the Y date "
+                        "window or reset it to the full range."
+                    )
+                else:
+                    st.info(window_unavailable_message(sample))
+            st.download_button(
+                "Download regression CSV",
+                data=regression_export_csv(sample, fit, window_fits),
+                file_name=f"macropulse-regression-{x_indicator}-{y_indicator}.csv",
+                mime="text/csv",
+                key="research-lab-regression-export",
             )
 
 # --- Provenance view: the vintage chain behind one series --------------------

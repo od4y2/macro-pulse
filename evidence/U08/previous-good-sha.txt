@@ -1,0 +1,5 @@
+U08 previous good SHA / rollback target = U07 accepted commit
+fc751504f103faa9650eaf21abd3d822b2d60c75  (U07: Research Lab and Alignment)
+tag macropulse/r20261215a/U07 peeled (local+remote) == fc751504f103faa9650eaf21abd3d822b2d60c75
+U08 starting HEAD == fc751504f103faa9650eaf21abd3d822b2d60c75
+branch innovationlab-upgrade · REMOTE origin · RUN r20261215a

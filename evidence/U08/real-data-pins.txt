@@ -1,0 +1,102 @@
+2026-12-16 04:47:12.589 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-12-16 04:47:12.589 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-12-16 04:47:12.590 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-12-16 04:47:12.603 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+--- SYNTHETIC hand fixture X=[1,2,3,4] Y=[2,3,5,6] ---
+  n: 4
+  slope: 1.4
+  intercept: 0.5000000000000003
+  r: 0.9899494936611666
+  r_squared: 0.98
+  slope_std_err: 0.14142135623730956
+  df: 2
+  sse: 0.20000000000000043
+  sst: 10.0
+  t_975: 4.302652731058332
+  t_published: 4.302652729911275
+  ci_low: 0.7915130153555666
+  ci_high: 2.008486984644433
+  status: 'ok'
+
+=== REAL Phillips USA: n=34 span 1991-2024 ===
+--- FULL sample ---
+  n: 34
+  slope: -0.3103672548567011
+  intercept: 4.39468610116999
+  r: -0.35923892743972885
+  r_squared: 0.1290526069880472
+  slope_std_err: 0.14253236013932521
+  df: 32
+  sse: 59.277766904749974
+  sst: 68.0612484523924
+  t_975: 2.0369333470760913
+  t_published: 2.036933343460101
+  ci_low: -0.6006961722619517
+  ci_high: -0.020038337451450505
+  status: 'ok'
+
+=== WINDOW 1990-2007 (actual coverage 1991-2007, n=17) ===
+--- window 1990-2007 ---
+  n: 17
+  slope: 0.15556213555913678
+  intercept: 1.9091348945947195
+  r: 0.23449580060800096
+  r_squared: 0.05498828050278726
+  slope_std_err: 0.16651056501735778
+  df: 15
+  sse: 6.557373437233306
+  sst: 6.9389334565312195
+  t_975: 2.131449549195125
+  t_published: 2.131449545559323
+  ci_low: -0.199346733183336
+  ci_high: 0.5104710043016096
+  status: 'ok'
+
+=== WINDOW 2008-2019 (actual coverage 2008-2019, n=12) ===
+--- window 2008-2019 ---
+  n: 12
+  slope: -0.07676421705812175
+  intercept: 2.2613246999645695
+  r: -0.14355096283644492
+  r_squared: 0.020606878931270334
+  slope_std_err: 0.16735212822615653
+  df: 10
+  sse: 14.21406718820563
+  sst: 14.513137658854506
+  t_975: 2.2281388552966086
+  t_published: 2.2281388519649385
+  ci_low: -0.44964799647540143
+  ci_high: 0.29611956235915793
+  status: 'ok'
+
+=== WINDOW 2020-2024 (actual coverage 2020-2024, n=5) ===
+--- window 2020-2024 ---
+  n: 5
+  slope: -0.9014399572642919
+  intercept: 8.655658754578313
+  r: -0.675247959398433
+  r_squared: 0.45595980667174774
+  slope_std_err: 0.5684972786156429
+  df: 3
+  sse: 13.644233142956663
+  sst: 25.079457933955027
+  t_975: 3.1824463072971665
+  t_published: 3.182446305284263
+  ci_low: -2.710652022303133
+  ci_high: 0.9077721077745493
+  status: 'ok'
+
+=== t_0.975 numeric vs published ===
+  df=1: numeric=12.7062047363 published=12.7062047364 absdiff=9.29e-11
+  df=2: numeric=4.3026527311 published=4.3026527299 absdiff=1.15e-09
+  df=3: numeric=3.1824463073 published=3.1824463053 absdiff=2.01e-09
+  df=4: numeric=2.7764451077 published=2.7764451052 absdiff=2.46e-09
+  df=5: numeric=2.5705818377 published=2.5705818366 absdiff=1.12e-09
+  df=10: numeric=2.2281388553 published=2.2281388520 absdiff=3.33e-09
+  df=15: numeric=2.1314495492 published=2.1314495456 absdiff=3.64e-09
+  df=16: numeric=2.1199053011 published=2.1199052992 absdiff=1.91e-09
+  df=17: numeric=2.1098155805 published=2.1098155778 absdiff=2.64e-09
+  df=30: numeric=2.0422724597 published=2.0422724563 absdiff=3.39e-09
+  df=32: numeric=2.0369333471 published=2.0369333435 absdiff=3.62e-09
+  df=60: numeric=2.0002978238 published=2.0002978220 absdiff=1.79e-09
+  df=120: numeric=1.9799304087 published=1.9799304051 absdiff=3.64e-09

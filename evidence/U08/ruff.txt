@@ -1,0 +1,5 @@
+U08 scoped ruff (gate 10) — 8 changed/new source+test files.
+---- ruff check ----
+All checks passed!
+---- ruff format --check ----
+8 files already formatted

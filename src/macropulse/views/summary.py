@@ -34,10 +34,20 @@ from macropulse.views.assembly import (
     provenance_rows,
 )
 from macropulse.views.labels import (
+    ASSUMPTIONS_NOTE,
+    COVARIANCE_NOTE,
+    NO_CAUSAL_NOTE,
+    SAMPLE_POLICY_NOTE,
+    WINDOW_NOTE,
+    _fit_ci_text,
+    _fit_estimate_text,
     _matched_span_text,
     _pair_indicator_name,
     _pair_mode_label,
     _pair_transform_label,
+    _window_coverage_text,
+    _window_nominal_text,
+    _window_size_flag,
     quality_badge,
 )
 from macropulse.views.naming import display_name, unit_display
@@ -497,4 +507,90 @@ def pair_text_summary(sample) -> str:
         "Association is not causation; time-series pairs are serially "
         "correlated, so treat any pattern as descriptive, not inference."
     )
+    return "\n".join(lines)
+
+
+# --- U08: regression / window-comparison fallbacks (component-free, FIRST) -------
+
+
+def regression_text_summary(sample, fit) -> str:
+    """Component-free fallback for the U08 regression panel, rendered FIRST (U02).
+
+    Starts with ``SUMMARY_PREAMBLE``, then names the X/Y indicator names + units,
+    n, slope, intercept, Pearson r, R², SE, the 95% slope CI, df and status at
+    FULL precision (``assembly._fmt_value`` via the labels helpers; undefined
+    estimates named by status, never fabricated), discloses the covariance
+    estimator, OLS assumptions and sample policy (B's pinned constants, verbatim)
+    and ends with the no-causal-claim + serial-correlation caveat. ``sample`` is
+    a PairSample-shaped object; ``fit`` is B's RegressionFit (attribute access).
+    Pure: no component bundle, no I/O, no clock; deterministic.
+    """
+    pair_word = "pair" if fit.n == 1 else "pairs"
+    lines = [
+        SUMMARY_PREAMBLE,
+        (
+            f"**Regression** — descriptive OLS fit of Y on X with an intercept: "
+            f"X = {_pair_indicator_name(sample.x_indicator)} "
+            f"({unit_display(sample.x_unit)}), "
+            f"Y = {_pair_indicator_name(sample.y_indicator)} "
+            f"({unit_display(sample.y_unit)})."
+        ),
+        f"- **n** {fit.n} {pair_word} · **df** {fit.df} · **status** {fit.status}",
+        (
+            f"- **Slope** {_fit_estimate_text(fit, fit.slope)} · "
+            f"**Intercept** {_fit_estimate_text(fit, fit.intercept)}"
+        ),
+        (
+            f"- **Pearson r** {_fit_estimate_text(fit, fit.pearson_r)} · "
+            f"**R²** {_fit_estimate_text(fit, fit.r_squared)}"
+        ),
+        (
+            f"- **Slope SE** {_fit_estimate_text(fit, fit.slope_std_err)} · "
+            f"**{fit.ci_level:.0%} slope CI** {_fit_ci_text(fit)}"
+        ),
+        f"- **Status note** {fit.note}",
+        f"- **Covariance estimator** {COVARIANCE_NOTE}",
+        f"- **Assumptions** {ASSUMPTIONS_NOTE}",
+        f"- **Sample policy** {SAMPLE_POLICY_NOTE}",
+        NO_CAUSAL_NOTE,
+    ]
+    return "\n".join(lines)
+
+
+def window_comparison_summary(sample, window_fits) -> str:
+    """Component-free fallback for the U08 window comparison, rendered FIRST.
+
+    Starts with ``SUMMARY_PREAMBLE``, names the X/Y indicators + units and the
+    Y-year membership rule, then one bullet per window (in order): label, nominal
+    range, actual coverage, n, slope, the 95% slope CI, R² and status at FULL
+    precision. Empty windows are named (nothing fitted, no value fabricated) and
+    sparse windows flagged (wide interval, descriptive only). Ends with the
+    WINDOW_NOTE caution verbatim (trends/autocorrelation/structural change; no
+    significance from slope differences alone). Pure; deterministic.
+    """
+    lines = [
+        SUMMARY_PREAMBLE,
+        (
+            f"**Window comparison** — X = "
+            f"{_pair_indicator_name(sample.x_indicator)} "
+            f"({unit_display(sample.x_unit)}), "
+            f"Y = {_pair_indicator_name(sample.y_indicator)} "
+            f"({unit_display(sample.y_unit)}); membership by the Y observation "
+            "year (inclusive)."
+        ),
+    ]
+    if not window_fits:
+        lines.append("- **No windows** — no window fits to compare.")
+    for wf in window_fits:
+        fit = wf.fit
+        pair_word = "pair" if fit.n == 1 else "pairs"
+        lines.append(
+            f"- **{wf.window.label}** (nominal {_window_nominal_text(wf)}): "
+            f"actual coverage {_window_coverage_text(wf)} · "
+            f"n {fit.n} {pair_word}{_window_size_flag(fit)} · "
+            f"slope {_fit_estimate_text(fit, fit.slope)} · "
+            f"{fit.ci_level:.0%} CI {_fit_ci_text(fit)} · "
+            f"R² {_fit_estimate_text(fit, fit.r_squared)} · status {fit.status}"
+        )
+    lines.append(WINDOW_NOTE)
     return "\n".join(lines)

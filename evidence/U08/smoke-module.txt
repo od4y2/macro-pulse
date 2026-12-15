@@ -1,0 +1,5 @@
+U08 smoke module (gate 9).
+Command: env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=src ~/venvs/mp-dev/bin/python -m macropulse.smoke
+----
+MacroPulse query service smoke test passed: {'status': 'ok', 'data_mode': 'database'}
+exit=0

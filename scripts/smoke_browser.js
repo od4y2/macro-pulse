@@ -618,6 +618,17 @@ async function runU04Session(browser, name) {
   steps.push("initial-load");
 
   // Overview is the FIRST tab and is selected by default - the entry point.
+  // Wait for the FULL tab bar to paint before asserting its order: Streamlit
+  // renders the st.tabs buttons progressively, and waitApp only guarantees the
+  // Country tab plus an idle status widget. Reading immediately after load can
+  // catch a partial bar (Overview/Country/Comparison) - a render race, not a
+  // missing tab. The exact 6-tab order assertion below is UNCHANGED; we only
+  // wait until every tab is in the DOM so the order is testable.
+  await page.waitForFunction(
+    (n) => document.querySelectorAll('[role="tab"]').length >= n,
+    TABS.length + 1,
+    { timeout: STEP_TIMEOUT }
+  );
   const tabLabels = (await page.getByRole("tab").allInnerTexts()).map((t) => t.trim());
   observations.push({ tabOrder: tabLabels });
   if (tabLabels[0] !== OVERVIEW_TAB || JSON.stringify(tabLabels.slice(1)) !== JSON.stringify(TABS))
@@ -2406,6 +2417,240 @@ const CROSS_SECTION_NOTE =
   "Cross-sectional sample: one pair per economy at a single common observed " +
   "period (lag forced to 0). This is not a within-country time series.";
 
+// --- U08: Regression and period comparison (descriptive; NO causal claim) -----
+// The three pinned notes are rendered VERBATIM by st.caption (no markdown * / _
+// in them, so normText equality holds). The covariance/assumptions/sample-policy
+// constants DO contain * / _ that markdown consumes, so those are asserted by
+// distinctive substring, never re-typed (single source of truth: views.regression).
+const REGRESSION_NOTE =
+  "Descriptive ordinary-least-squares fit of Y on X with an intercept, on the " +
+  "U07 paired sample. Pearson r, R², n and a 95% Student-t slope interval are " +
+  "reported where valid; undefined estimates are labeled, never fabricated. " +
+  "Association is not causation.";
+const NO_CAUSAL_NOTE =
+  "No causal claim is made. A fitted slope or a correlation describes " +
+  "association in this sample only; it does not identify a causal effect. " +
+  "Time-series pairs are serially correlated and trending, so treat the fit and " +
+  "interval as descriptive, not inference.";
+const WINDOW_NOTE =
+  "Editable historical windows (default 1990-2007, 2008-2019, 2020-latest) for " +
+  "compatible annual within-country data. Membership is by the Y observation " +
+  "year; actual coverage is reported and may be narrower than the nominal " +
+  "window. Trends, autocorrelation and structural changes differ across " +
+  "windows. Do NOT infer statistical significance from slope differences alone " +
+  "- no formal test of slope equality is performed; the comparison is " +
+  "descriptive.";
+const REGRESSION_CSV_HEADER =
+  "scope,label,n,status,slope,intercept,pearson_r,r_squared,slope_std_err," +
+  "slope_ci_low,slope_ci_high,df,ci_level,actual_start_year,actual_end_year";
+const FIT_TABLE_HEADERS = [
+  "n", "slope", "intercept", "Pearson r", "R²", "slope SE",
+  "95% CI low", "95% CI high", "df", "status",
+];
+const WINDOW_TABLE_HEADERS = [
+  "window", "nominal", "actual coverage", "n", "slope",
+  "95% CI low", "95% CI high", "R²", "status",
+];
+// Published two-sided 95% Student-t critical values — INDEPENDENT of B's
+// incomplete-beta inverse (cross-checked vs numerical integration to ~1e-9 in
+// evidence/U08/real-data-pins.txt). df 8 covers the 10-economy cross-section.
+const T_PUBLISHED_975 = {
+  1: 12.706204736432095, 2: 4.302652729911275, 3: 3.182446305284263,
+  4: 2.7764451051977987, 5: 2.5705818366147395, 8: 2.306004135204166,
+  10: 2.2281388519649385, 15: 2.131449545559323, 16: 2.119905299221011,
+  17: 2.1098155778331806, 30: 2.0422724563012373, 32: 2.036933343460101,
+};
+const U08_TOL = 1e-9; // slope/intercept/r/R²/SE (contract tolerance)
+const U08_TOL_CI = 1e-6; // interval bounds + fit-line geometry (t differs ~1e-9)
+// Documented independent numpy.polyfit(cov=True) + numeric-t pins for the REAL
+// Phillips USA sample (evidence/U08/real-data-pins.txt). The browser ALSO
+// re-derives a raw-sums OLS from the live API and cross-checks BOTH references.
+const U08_REAL_FULL = {
+  n: 34, df: 32, status: "ok", slope: -0.3103672548567011,
+  intercept: 4.39468610116999, r: -0.35923892743972885, r2: 0.1290526069880472,
+  se: 0.14253236013932521, ciLow: -0.6006961722619517, ciHigh: -0.020038337451450505,
+};
+const U08_REAL_WINDOWS = [
+  { label: "1990-2007", coverage: "1991-2007", n: 17, df: 15, status: "ok", slope: 0.15556213555913678, ciLow: -0.199346733183336, ciHigh: 0.5104710043016096, r2: 0.05498828050278726 },
+  { label: "2008-2019", coverage: "2008-2019", n: 12, df: 10, status: "ok", slope: -0.07676421705812175, ciLow: -0.44964799647540143, ciHigh: 0.29611956235915793, r2: 0.020606878931270334 },
+  { label: "2020-2024", coverage: "2020-2024", n: 5, df: 3, status: "ok", slope: -0.9014399572642919, ciLow: -2.710652022303133, ciHigh: 0.9077721077745493, r2: 0.45595980667174774 },
+];
+
+// Independent OLS via the RAW-SUMS computational formula — a DIFFERENT numerical
+// route from B's centered math.fsum Sxy/Sxx — plus published Student-t constants
+// (vs B's incomplete-beta). Genuine independence; no scipy/statsmodels needed.
+function jsOls(xs, ys) {
+  const n = xs.length;
+  if (n === 0) return { n, status: "empty" };
+  if (n === 1) return { n, status: "insufficient_n" };
+  let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < n; i++) {
+    const x = xs[i], y = ys[i];
+    sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+  }
+  const den = n * sxx - sx * sx;
+  if (den === 0) return { n, status: "constant_x" };
+  const slope = (n * sxy - sx * sy) / den;
+  const intercept = (sy - slope * sx) / n;
+  const ybar = sy / n;
+  let sse = 0, sst = 0;
+  for (let i = 0; i < n; i++) {
+    const yh = intercept + slope * xs[i];
+    sse += (ys[i] - yh) ** 2; sst += (ys[i] - ybar) ** 2;
+  }
+  if (sst === 0) return { n, status: "constant_y", slope, intercept };
+  const r = (n * sxy - sx * sy) / Math.sqrt(den * (n * syy - sy * sy));
+  const r2 = 1 - sse / sst;
+  const df = n - 2;
+  if (df < 1) return { n, status: "insufficient_df", slope, intercept, r, r2, df };
+  const se = Math.sqrt(sse / df) / Math.sqrt(sxx - (sx * sx) / n);
+  const t = T_PUBLISHED_975[df];
+  return { n, status: "ok", slope, intercept, r, r2, se, df, ciLow: slope - t * se, ciHigh: slope + t * se };
+}
+const closeEnough = (a, b, tol) => Math.abs(a - b) <= tol;
+// Window membership by the Y observation year (inclusive), mirroring the engine.
+function windowSubset(pairs, start, end) {
+  return pairs.filter((p) => {
+    const yr = Number(String(p.y_period).slice(0, 4));
+    return yr >= start && yr <= end;
+  });
+}
+
+// Read a dataframe's glide-data-grid ACCESSIBILITY DOM by its exact ordered
+// header signature (dataframes carry no st-key class in this Streamlit build).
+// glide-data-grid VIRTUALIZES columns: the accessibility tree only renders the
+// horizontally-visible column window, so a wide table (the 10-column U08 fit
+// table) hides its last column ("status") at rest and its first ("n") when
+// scrolled right - no single scroll position shows every column. We therefore
+// scroll the .dvn-scroller through its horizontal range and ACCUMULATE headers
+// and cells by aria-colindex (cells also by their row's aria-rowindex), then
+// reconstruct the full ordered header row + data rows. The exact ordered-header
+// match and the caller's value assertions are UNCHANGED; returns null if absent.
+async function findGridByHeaders(page, signature) {
+  const grids = page.locator('[data-testid="stDataFrame"] [role="grid"]');
+  const n = await grids.count();
+  for (let i = 0; i < n; i++) {
+    // The accessibility tree is readable via evaluate without vertical scrolling
+    // (it is a screen-reader-only table); horizontal column virtualization is
+    // defeated inside evaluate by scrolling the .dvn-scroller, not the page.
+    const data = await grids.nth(i).evaluate(async (el, sig) => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const frame = el.closest('[data-testid="stDataFrame"]');
+      const scroller = frame ? frame.querySelector(".dvn-scroller") : null;
+      const headersByCi = new Map();
+      const cellsByRow = new Map(); // aria-rowindex -> Map(aria-colindex -> text)
+      const collect = () => {
+        for (const h of el.querySelectorAll('[role="columnheader"]')) {
+          const ci = Number(h.getAttribute("aria-colindex"));
+          if (ci) headersByCi.set(ci, (h.textContent || "").trim());
+        }
+        const body = el.querySelector('tbody[role="rowgroup"]') || el;
+        for (const tr of body.querySelectorAll('tr[role="row"]')) {
+          const ri = Number(tr.getAttribute("aria-rowindex"));
+          if (!ri) continue;
+          let row = cellsByRow.get(ri);
+          if (!row) { row = new Map(); cellsByRow.set(ri, row); }
+          for (const td of tr.querySelectorAll('td[role="gridcell"]')) {
+            const ci = Number(td.getAttribute("aria-colindex"));
+            if (ci) row.set(ci, (td.textContent || "").trim());
+          }
+        }
+      };
+      const goto = async (x) => {
+        scroller.scrollLeft = x;
+        scroller.dispatchEvent(new Event("scroll"));
+        await sleep(250); // let glide re-render the accessibility column window
+        collect();
+      };
+      if (scroller && scroller.scrollWidth > scroller.clientWidth + 1) {
+        const max = scroller.scrollWidth - scroller.clientWidth;
+        const step = Math.max(1, Math.floor(scroller.clientWidth / 2));
+        await goto(0);
+        for (let x = step; x < max; x += step) await goto(x);
+        await goto(max);
+        scroller.scrollLeft = 0; // restore for later reads/screenshots
+        scroller.dispatchEvent(new Event("scroll"));
+      } else {
+        collect();
+      }
+      const total = sig.length;
+      const headers = [];
+      for (let ci = 1; ci <= total; ci++) headers.push(headersByCi.get(ci));
+      if (headers.some((h) => h === undefined) || !sig.every((s, j) => headers[j] === s)) return null;
+      const rows = [...cellsByRow.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([, row]) => { const arr = []; for (let ci = 1; ci <= total; ci++) arr.push(row.get(ci)); return arr; })
+        .filter((r) => r.every((c) => c !== undefined));
+      return { headers, rows, ariaRowCount: Number(el.getAttribute("aria-rowcount")) };
+    }, signature);
+    if (data) return data;
+  }
+  return null;
+}
+async function readGridByHeaders(page, signature, scope) {
+  // The accessibility DOM is painted asynchronously after the dataframe element
+  // appears; a single immediate read can catch it empty (a render race, not a
+  // missing/wrong table). Poll until the grid with the EXACT ordered header
+  // signature is readable, up to STEP_TIMEOUT. The header/value assertions are
+  // UNCHANGED - we only wait for the grid to be testable; a genuinely absent or
+  // mismatched grid still throws after the timeout.
+  const deadline = Date.now() + STEP_TIMEOUT;
+  let g = await findGridByHeaders(page, signature);
+  while (!g && Date.now() < deadline) {
+    await page.waitForTimeout(250);
+    g = await findGridByHeaders(page, signature);
+  }
+  if (!g) throw new Error(`${scope}: grid with headers ${JSON.stringify(signature)} not found`);
+  return g;
+}
+
+// The fitted line is ONE extra go.Scatter(mode="lines") TRACE named "OLS fit",
+// spanning the X range at yhat=intercept+slope*x. The U07 markers identity and
+// zero shapes are asserted SEPARATELY by assertScatterIdentity (UNCHANGED): the
+// fit line is additive-safe, never a layout.shape and never a display mode.
+function assertFitLine(chart, fit, xs, scope, observations) {
+  if (chart.shapes.length !== 0) throw new Error(`${scope}: fit line must be a trace, not a shape (shapes=${chart.shapes.length})`);
+  const lines = chart.traces.filter((t) => t.mode === "lines");
+  if (lines.length !== 1) throw new Error(`${scope}: expected exactly 1 fit-line trace, got ${lines.length}`);
+  const ln = lines[0];
+  if (ln.name !== "OLS fit") throw new Error(`${scope}: fit-line name "${ln.name}" != "OLS fit"`);
+  const xmin = Math.min(...xs), xmax = Math.max(...xs);
+  if (!sameJson(ln.x, [xmin, xmax])) throw new Error(`${scope}: fit-line x ${JSON.stringify(ln.x)} != [${xmin},${xmax}]`);
+  const y0 = fit.intercept + fit.slope * xmin, y1 = fit.intercept + fit.slope * xmax;
+  if (!closeEnough(ln.y[0], y0, U08_TOL_CI) || !closeEnough(ln.y[1], y1, U08_TOL_CI))
+    throw new Error(`${scope}: fit-line y ${JSON.stringify(ln.y)} != intercept+slope*x [${y0},${y1}]`);
+  observations.push({ u08FitLine: { scope, name: ln.name, x: ln.x, y: ln.y, shapes: chart.shapes.length } });
+}
+
+// Capture the regression CSV: exact 15-column header, one full + one row/window.
+async function captureRegressionCsv(page, scope) {
+  const btn = page.locator(".st-key-research-lab-regression-export button").first();
+  await btn.waitFor({ timeout: STEP_TIMEOUT });
+  const label = (await btn.innerText()).trim();
+  if (label !== "Download regression CSV") throw new Error(`${scope}: regression export label "${label}" != "Download regression CSV"`);
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: STEP_TIMEOUT }),
+    btn.click(),
+  ]);
+  const suggested = download.suggestedFilename();
+  const content = fs.readFileSync(await download.path(), "utf8");
+  const lines = content.split(/\r\n/).filter((l) => l.length > 0);
+  if (lines[0] !== REGRESSION_CSV_HEADER) throw new Error(`${scope}: regression CSV header != the pinned 15-column header`);
+  return { suggested, dataRows: lines.length - 1, content, lines };
+}
+
+// Drive an editable window year (number_input carries a stable st-key).
+async function setWindowYear(page, key, value, observations, scope) {
+  const input = page.locator(`.st-key-${key} input`).first();
+  await input.waitFor({ timeout: STEP_TIMEOUT });
+  await input.fill(String(value));
+  await input.press("Enter");
+  await page.waitForTimeout(2000);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after window year ${key}=${value} (${scope})`);
+  observations.push({ u08WindowYear: { scope, key, value, stExceptionWidgets: exc } });
+}
+
 // Full-pagination observations; country omitted when null (all countries).
 async function pairObs(indicatorId, countryIso3) {
   const rows = []; let offset = 0;
@@ -2579,8 +2824,10 @@ async function pairExpectation({ xIndicator, yIndicator, mode, lagSteps, xTransf
 }
 
 // The scatter is an EXCLUDED chart type: markers only, NO display modes, NO
-// episode bands, NO fit line. hovertext is a 1-D array of per-point strings
-// (unlike the heatmap's 2-D grid), so extract it as strings, not char arrays.
+// episode bands. The U08 OLS fit line is a SEPARATE additive go.Scatter
+// (mode="lines") TRACE — never a layout.shape, never a display mode — so the
+// markers-only scatter identity below is unchanged. hovertext is a 1-D array of
+// per-point strings (unlike the heatmap's 2-D grid): extract strings, not chars.
 async function extractResearchChart(page) {
   const loc = page.locator(".st-key-research-lab-chart .js-plotly-plot").first();
   await loc.waitFor({ timeout: STEP_TIMEOUT });
@@ -2617,10 +2864,11 @@ async function waitResearchScatter(page, n, scope) {
 
 // Assert the rendered scatter EQUALS the independent expectation: one marker
 // trace per country, raw x/y, the 9-column customdata audit, full-repr hover,
-// legend iff multi-country, NO shapes (no bands / no fit line). Returns the
-// visible point count (the acceptance's "visible count").
+// legend iff multi-country, NO shapes (no bands; the U08 fit line is a TRACE,
+// not a shape, and is filtered out here). Returns the visible point count (the
+// acceptance's "visible count"). The U07 assertion is UNCHANGED by U08.
 function assertScatterIdentity(chart, exp, scope, observations) {
-  if (chart.shapes.length !== 0) throw new Error(`${scope}: scatter carries shapes (bands/fit line are excluded)`);
+  if (chart.shapes.length !== 0) throw new Error(`${scope}: scatter carries shapes (bands excluded; the U08 fit line is a trace, not a shape)`);
   const traces = chart.traces.filter(isScatterTrace);
   if (traces.length !== exp.countries.length)
     throw new Error(`${scope}: scatter trace count ${traces.length} != expected countries ${exp.countries.length}`);
@@ -2981,6 +3229,206 @@ async function runU07Session(browser, name) {
   };
 }
 
+// U08 changed-flow session on real data: the descriptive regression panel +
+// editable historical windows on the U07 Phillips sample. The full fit + 95%
+// slope interval agree with an INDEPENDENT reference (raw-sums OLS + published
+// t, AND the documented numpy pins) within the contract tolerance; the fitted
+// line is ONE additive line trace (the U07 markers + zero shapes are UNCHANGED);
+// windows report ACTUAL coverage; a window-year edit recomputes with ZERO extra
+// API requests; a cross-section gives an honest window-unavailable state while
+// the fit still renders; mobile; all tabs revisited; briefing inspected only (NO
+// paid generation). NO causal claim; undefined estimates labeled, never
+// fabricated; significance is never inferred from slope differences alone.
+async function runU08Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  let apiRequests = 0;
+  page.on("request", (r) => { if (r.url().includes("/observations")) apiRequests += 1; });
+
+  log(`session ${name} (u08-regression): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Step 1: Research lab default Phillips -> the regression panel. Summary FIRST
+  // (component-free, embeds the preamble + the estimator/assumptions/policy
+  // disclosure + the no-causal caveat). The fit table equals BOTH independent
+  // references; the scatter markers are unchanged and the fit line is additive.
+  await clickTab(page, RESEARCH_TAB, `${name}-research-default`, shots, observations, { checkSummary: true });
+  const expPhillips = await pairExpectation({ xIndicator: "unemployment_rate", yIndicator: "cpi_inflation", mode: "time_series", lagSteps: 0, xTransform: "level", yTransform: "level", aggregation: null, countries: ["USA"] });
+  if (expPhillips.count !== 34) throw new Error(`independent Phillips expectation ${expPhillips.count} != pinned 34`);
+  await waitResearchScatter(page, 34, "u08-phillips-default");
+  const regMd = await page.locator('[data-testid="stMarkdownContainer"]:visible')
+    .filter({ hasText: SUMMARY_PREAMBLE }).filter({ hasText: "descriptive OLS fit" }).first().innerText();
+  if (!regMd.includes(SUMMARY_PREAMBLE)) throw new Error("regression summary does not embed the preamble");
+  for (const needle of ["34 pairs", "status ok", "Covariance estimator", "Assumptions", "Sample policy", "No causal claim"]) {
+    if (!regMd.includes(needle)) throw new Error(`regression summary missing "${needle}": ${normText(regMd).slice(0, 200)}`);
+  }
+  const caps = await visibleCaptions(page);
+  for (const note of [REGRESSION_NOTE, NO_CAUSAL_NOTE]) {
+    if (!caps.some((t) => normText(t) === note)) throw new Error(`regression caption missing: ${note.slice(0, 60)}`);
+  }
+  if (!caps.some((t) => normText(t).includes("Sample covariance") && normText(t).includes("(n-1)"))) throw new Error("covariance-estimator caption missing");
+  if (!caps.some((t) => normText(t).includes("Classical linear model"))) throw new Error("OLS-assumptions caption missing");
+  if (!caps.some((t) => normText(t).includes("missing legs are excluded"))) throw new Error("sample-policy caption missing");
+  const regLower = normText(regMd).toLowerCase();
+  for (const bad of ["causes", "causal effect identified", "proves that", "drives"]) {
+    if (regLower.includes(bad)) throw new Error(`regression summary makes a causal claim: "${bad}"`);
+  }
+  const xs = expPhillips.pairs.map((p) => p.x_value), ys = expPhillips.pairs.map((p) => p.y_value);
+  const refFull = jsOls(xs, ys);
+  const fitGrid = await readGridByHeaders(page, FIT_TABLE_HEADERS, "u08-fit-table");
+  if (fitGrid.rows.length !== 1) throw new Error(`fit table rows ${fitGrid.rows.length} != 1`);
+  const fr = fitGrid.rows[0];
+  const fitCell = { n: Number(fr[0]), slope: parseFloat(fr[1]), intercept: parseFloat(fr[2]), r: parseFloat(fr[3]), r2: parseFloat(fr[4]), se: parseFloat(fr[5]), ciLow: parseFloat(fr[6]), ciHigh: parseFloat(fr[7]), df: Number(fr[8]), status: fr[9] };
+  if (fitCell.n !== 34 || fitCell.df !== 32 || fitCell.status !== "ok") throw new Error(`fit table n/df/status ${JSON.stringify(fitCell)} != 34/32/ok`);
+  for (const [k, tol] of [["slope", U08_TOL], ["intercept", U08_TOL], ["r", U08_TOL], ["r2", U08_TOL], ["se", U08_TOL], ["ciLow", U08_TOL_CI], ["ciHigh", U08_TOL_CI]]) {
+    if (!closeEnough(fitCell[k], refFull[k], tol)) throw new Error(`fit ${k} ${fitCell[k]} != independent JS OLS ${refFull[k]} (tol ${tol})`);
+    if (!closeEnough(fitCell[k], U08_REAL_FULL[k], tol)) throw new Error(`fit ${k} ${fitCell[k]} != documented numpy pin ${U08_REAL_FULL[k]} (tol ${tol})`);
+  }
+  observations.push({ u08FullFit: { ...fitCell, jsOls: refFull, pin: U08_REAL_FULL } });
+  const chart1 = await extractResearchChart(page);
+  const visible1 = assertScatterIdentity(chart1, expPhillips, "u08-phillips-default", observations);
+  assertFitLine(chart1, refFull, xs, "u08-phillips-default", observations);
+  if (visible1 !== 34) throw new Error(`u08 Phillips visible markers ${visible1} != 34`);
+  await chartShot(page, "research-lab-chart", `${name}-step1-phillips-fitline`, shots);
+  await fullShot(page, `${name}-step1-regression`, shots);
+  steps.push("phillips-regression-fit+interval+additive-fitline");
+
+  // Step 2: three editable windows; ACTUAL coverage (may be narrower than
+  // nominal); each fit equals the independent JS OLS on its Y-year subset AND
+  // the documented numpy pin. The real Phillips slope SIGN FLIPS across windows
+  // (+0.156 / -0.077 / -0.901) — the structural change WINDOW_NOTE cautions about.
+  const winGrid = await readGridByHeaders(page, WINDOW_TABLE_HEADERS, "u08-window-table");
+  if (winGrid.rows.length !== 3) throw new Error(`window table rows ${winGrid.rows.length} != 3`);
+  if (!caps.some((t) => normText(t) === WINDOW_NOTE) && !(await visibleCaptions(page)).some((t) => normText(t) === WINDOW_NOTE)) throw new Error("WINDOW_NOTE caption missing");
+  const winSummaryMd = await page.locator('[data-testid="stMarkdownContainer"]:visible')
+    .filter({ hasText: SUMMARY_PREAMBLE }).filter({ hasText: "Window comparison" }).first().innerText();
+  if (!winSummaryMd.includes("membership by the Y observation")) throw new Error("window summary does not name the Y-year membership rule");
+  for (let i = 0; i < 3; i++) {
+    const row = winGrid.rows[i], pin = U08_REAL_WINDOWS[i];
+    const cell = { label: row[0], nominal: row[1], coverage: row[2], n: Number(row[3]), slope: parseFloat(row[4]), ciLow: parseFloat(row[5]), ciHigh: parseFloat(row[6]), r2: parseFloat(row[7]), status: row[8] };
+    if (cell.label !== pin.label) throw new Error(`window ${i} label "${cell.label}" != "${pin.label}"`);
+    if (cell.coverage !== pin.coverage) throw new Error(`window ${i} actual coverage "${cell.coverage}" != "${pin.coverage}"`);
+    if (cell.n !== pin.n || cell.status !== pin.status) throw new Error(`window ${i} n/status ${cell.n}/${cell.status} != ${pin.n}/${pin.status}`);
+    const sub = windowSubset(expPhillips.pairs, Number(pin.label.slice(0, 4)), Number(pin.label.slice(5)));
+    const wref = jsOls(sub.map((p) => p.x_value), sub.map((p) => p.y_value));
+    if (wref.n !== pin.n) throw new Error(`window ${i} independent membership ${wref.n} != ${pin.n}`);
+    for (const [k, tol] of [["slope", U08_TOL], ["ciLow", U08_TOL_CI], ["ciHigh", U08_TOL_CI], ["r2", U08_TOL]]) {
+      if (!closeEnough(cell[k], wref[k], tol)) throw new Error(`window ${i} ${k} ${cell[k]} != independent JS OLS ${wref[k]}`);
+      if (!closeEnough(cell[k], pin[k], tol)) throw new Error(`window ${i} ${k} ${cell[k]} != documented numpy pin ${pin[k]}`);
+    }
+    observations.push({ u08Window: { ...cell, jsOls: wref, pin } });
+  }
+  if (!(U08_REAL_WINDOWS[0].slope > 0 && U08_REAL_WINDOWS[2].slope < 0)) throw new Error("expected the documented Phillips slope sign flip across windows");
+  await fullShot(page, `${name}-step2-windows`, shots);
+  steps.push("three-windows-actual-coverage-independent-fits+sign-flip-caution");
+
+  // Step 3: edit window 3 start 2020 -> 2021: PURE client-side recompute, ZERO
+  // extra /observations requests (cache neutrality, the U06/U07 pattern).
+  const reqBeforeEdit = apiRequests;
+  await setWindowYear(page, "research-lab-window-2-start", 2021, observations, "u08-window-edit");
+  const winGrid2 = await readGridByHeaders(page, WINDOW_TABLE_HEADERS, "u08-window-edit");
+  const editRow = winGrid2.rows.find((r) => r[0] === "2021-2024");
+  if (!editRow) throw new Error("edited window 2021-2024 not found in the window table");
+  const sub21 = windowSubset(expPhillips.pairs, 2021, 2024);
+  const ref21 = jsOls(sub21.map((p) => p.x_value), sub21.map((p) => p.y_value));
+  if (Number(editRow[3]) !== 4 || ref21.n !== 4) throw new Error(`edited window n ${editRow[3]}/${ref21.n} != 4`);
+  if (editRow[8] !== "ok") throw new Error(`edited window status "${editRow[8]}" != ok`);
+  if (editRow[2] !== "2021-2024") throw new Error(`edited window actual coverage "${editRow[2]}" != 2021-2024`);
+  if (!closeEnough(parseFloat(editRow[4]), ref21.slope, U08_TOL)) throw new Error("edited window slope != independent JS OLS");
+  if (apiRequests !== reqBeforeEdit) throw new Error(`window-year edit cost ${apiRequests - reqBeforeEdit} extra API requests (must be cache-neutral)`);
+  observations.push({ u08WindowEdit: { label: "2021-2024", n: Number(editRow[3]), coverage: editRow[2], slope: parseFloat(editRow[4]), jsOls: ref21, extraApiRequests: apiRequests - reqBeforeEdit } });
+  steps.push("window-year-edit-recomputes-cache-neutral");
+  await setWindowYear(page, "research-lab-window-2-start", 2020, observations, "u08-window-restore");
+  await readGridByHeaders(page, WINDOW_TABLE_HEADERS, "u08-window-restore");
+
+  // Step 4: regression CSV export — pinned 15-column header, 1 full + 3 window
+  // rows, full precision; the full-row slope agrees with the independent fit.
+  const csv = await captureRegressionCsv(page, "u08-regression-export");
+  if (csv.suggested !== "macropulse-regression-unemployment_rate-cpi_inflation.csv") throw new Error(`regression CSV filename ${csv.suggested} incorrect`);
+  if (csv.dataRows !== 4) throw new Error(`regression CSV data rows ${csv.dataRows} != 4 (full + 3 windows)`);
+  if (!csv.lines[1].startsWith("full,")) throw new Error("regression CSV first data row is not the full-sample row");
+  const fullCells = csv.lines[1].split(",");
+  if (fullCells[3] !== "ok") throw new Error("regression CSV full-row status != ok");
+  if (!closeEnough(parseFloat(fullCells[4]), refFull.slope, U08_TOL)) throw new Error("regression CSV full-row slope != independent fit");
+  observations.push({ u08RegressionCsv: { suggested: csv.suggested, dataRows: csv.dataRows, header: REGRESSION_CSV_HEADER, fullSlope: parseFloat(fullCells[4]) } });
+  steps.push("regression-csv-export-4-rows-full-precision");
+
+  // Step 5: cross-section preset -> honest window-unavailable state (NO window
+  // table); the descriptive fit table STILL renders (n=10) and the fit line is
+  // still ONE additive trace. Restore Phillips afterwards.
+  await pressPairPreset(page, "financial_inclusion", observations, "u08-fi");
+  await waitResearchScatter(page, 10, "u08-fi");
+  const fiFitGrid = await readGridByHeaders(page, FIT_TABLE_HEADERS, "u08-fi-fit");
+  if (Number(fiFitGrid.rows[0][0]) !== 10 || fiFitGrid.rows[0][9] !== "ok") throw new Error("cross-section fit table n/status != 10/ok");
+  if ((await findGridByHeaders(page, WINDOW_TABLE_HEADERS)) !== null) throw new Error("window table persists in the cross-section unavailable state");
+  const fiAlert = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!/Window comparison unavailable/i.test(fiAlert) || !/ANNUAL/i.test(fiAlert)) throw new Error("cross-section window-unavailable alert missing/incomplete");
+  const fiCountries = ["BRA", "CHN", "DEU", "GBR", "IND", "JPN", "KOR", "MEX", "USA", "ZAF"];
+  const expFi = await pairExpectation({ xIndicator: "internet_users_pct", yIndicator: "account_ownership_pct", mode: "cross_section", lagSteps: 0, xTransform: "level", yTransform: "level", aggregation: null, countries: fiCountries });
+  const chartFi = await extractResearchChart(page);
+  assertScatterIdentity(chartFi, expFi, "u08-fi", observations);
+  const fiXs = expFi.pairs.map((p) => p.x_value);
+  assertFitLine(chartFi, jsOls(fiXs, expFi.pairs.map((p) => p.y_value)), fiXs, "u08-fi", observations);
+  observations.push({ u08CrossSectionWindowUnavailable: { fitN: 10, windowTablePresent: false, alert: normText(fiAlert).slice(0, 160) } });
+  await fullShot(page, `${name}-step5-cross-section-window-unavailable`, shots);
+  steps.push("cross-section-window-unavailable-fit-still-renders");
+  await pressPairPreset(page, "phillips", observations, "u08-phillips-restore");
+  await waitResearchScatter(page, 34, "u08-phillips-restore");
+
+  // Step 6: mobile 390x844 — regression fit + window tables render, the fit line
+  // survives, no horizontal overflow, no stException.
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  await readGridByHeaders(page, FIT_TABLE_HEADERS, "u08-mobile-fit");
+  await readGridByHeaders(page, WINDOW_TABLE_HEADERS, "u08-mobile-window");
+  const mobChart = await extractResearchChart(page);
+  if (mobChart.traces.filter(isScatterTrace).reduce((s, t) => s + t.x.length, 0) !== 34) throw new Error("mobile Phillips markers != 34");
+  if (mobChart.traces.filter((t) => t.mode === "lines").length !== 1) throw new Error("mobile fit-line trace missing");
+  const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u08 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("stException on mobile regression panel");
+  const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
+  await page.screenshot({ path: mobileShot, fullPage: false });
+  shots.push(mobileShot);
+  observations.push({ u08MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-regression-no-overflow");
+
+  // Step 7: revisit all tabs; briefing inspected only (NO paid generation).
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison`, shots, observations, { checkSummary: true });
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance`, shots, observations);
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview`, shots, observations);
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  observations.push({ u08TotalApiRequests: apiRequests });
+  steps.push("all-tabs-revisited-briefing-inspected-only");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u08-regression",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // One isolated session. mode: 'cold' | 'warm-switch' | 'asset-block'.
 async function runSession(browser, name, { mode, mobile = false }) {
   const context = await browser.newContext({ viewport: DESKTOP });
@@ -3115,6 +3563,8 @@ function sessionPassed(r) {
     results.push(await runU06Session(browser, "u06-indexed"));
     // U07: the paired-sample-and-scatter Research lab changed flow on real data.
     results.push(await runU07Session(browser, "u07-research-lab"));
+    // U08: the regression-and-period-comparison changed flow on real data.
+    results.push(await runU08Session(browser, "u08-regression"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -3134,7 +3584,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 11) failed = true; // a session never completed
+  if (results.length < 12) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -3153,6 +3603,7 @@ function sessionPassed(r) {
     u05ComparisonFlow: results.some((r) => r.mode === "u05-comparison"),
     u06IndexedFlow: results.some((r) => r.mode === "u06-indexed"),
     u07ResearchLabFlow: results.some((r) => r.mode === "u07-research-lab"),
+    u08RegressionFlow: results.some((r) => r.mode === "u08-regression"),
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,

@@ -1,0 +1,19 @@
+U08 synthetic-panel AppTest pins (main; isolated synthetic, evidence_label="synthetic").
+Panel mirrors tests/test_research_lab.py: USA Phillips k=0 pairs 2019-2024
+(2018 unemployment NULL -> excluded). x=[4.0,8.0,5.0,3.5,3.6,4.0],
+y=[1.8,1.2,4.7,8.0,4.1,2.9]. Computed independently via numpy.polyfit(cov=True)
++ numerically-integrated Student-t (evidence/U08/make_regression_pins.py).
+
+FULL sample (n=6, status ok):
+  slope=-0.7976041072447234 intercept=7.518779235596122
+  pearson_r=-0.555577128721943 r_squared=0.3086659459589183
+  slope_std_err=0.5968387362387553 df=4
+  CI=[-2.4546940965330437, 0.8594858820435968]
+WINDOW 2020-2024 (n=5, status ok):
+  slope=-0.9451879271070616 intercept=8.735805808656036
+  pearson_r=-0.7030904033871473 r_squared=0.4943361153351017
+  slope_std_err=0.5519215308636165 df=3
+  CI=[-2.701648564921777, 0.8112727107076538]
+WINDOW 2008-2019 (n=1, 2019 only): status insufficient_n (no slope/interval)
+WINDOW 1990-2007 (n=0): status empty (B's vocabulary; the quick reference script
+  lumps n<2 as insufficient_n, but the contract distinguishes empty for n==0)
