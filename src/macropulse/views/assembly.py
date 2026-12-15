@@ -183,6 +183,29 @@ def isolated_point_indices(xs: list, ys: list) -> list[int]:
     return indices
 
 
+def connected_observed_pairs(ys: list) -> list[tuple[int, int]]:
+    """Index pairs a line trace may join: adjacent observed positions.
+
+    The rendering contract for every line chart (pinned 2026-11-02 after
+    the opt-in connector was withdrawn): a segment exists only between
+    two CONSECUTIVE grid positions that are both observed. An observed
+    period separated from the next observed period by even one missing
+    period yields NO pair - the "observed - missing - observed" shape
+    renders disconnected, never bridged - and sparse survey waves yield
+    none at all, staying discrete points (``isolated_point_indices``
+    gives them markers). This is exactly the segment set Plotly draws
+    for ``connectgaps=False``, which the dashboard sets unconditionally;
+    the function exists so the rule is testable data, not a renderer
+    flag nobody reads. Pure: indices in, index pairs out, no values
+    invented or interpolated.
+    """
+    return [
+        (i, i + 1)
+        for i in range(len(ys) - 1)
+        if ys[i] is not None and ys[i + 1] is not None
+    ]
+
+
 def briefing_highlights(observations: list[dict]) -> list[dict]:
     """Headline tile data for the briefing tab: latest value per indicator.
 

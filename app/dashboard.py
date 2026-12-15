@@ -167,20 +167,6 @@ with st.sidebar:
     # today in UTC (a render-layer clock read); every label derives from the
     # value, never from a hidden clock.
     as_of = st.date_input("As-of date (freshness)", value=datetime.now(UTC).date())
-    # Opt-in reading aid (user request, 2026-11-01): straight segments
-    # joining each series' OBSERVED points across periods with no value
-    # (survey-wave shapes such as Findex). Off by default - gaps-as-gaps
-    # is the honest baseline. Display-only either way: connectgaps draws
-    # across missing periods without adding a single value, and the
-    # charts' captions/notes describe whichever mode is active.
-    connect_observed = st.checkbox(
-        "Connect observed points (visual aid)",
-        value=False,
-        help="Draws straight lines between a series' observed points across "
-        "periods with no recorded value. A reading aid only: nothing is "
-        "interpolated or zero-filled, and the tables are unchanged. Off by "
-        "default, so gaps render as gaps.",
-    )
 
 try:
     countries = fetch_countries(API_URL)
@@ -226,7 +212,6 @@ def line_chart(
     title: str,
     yaxis_title: str,
     focus: str | None = None,
-    connect_observed: bool = False,
 ) -> go.Figure:
     """One line per country in the editorial visual language.
 
@@ -246,12 +231,18 @@ def line_chart(
     episodes overlapping the rendered range draw as neutral bands with
     a citation in the caller's caption (S18).
 
-    ``connect_observed`` (opt-in sidebar toggle, default off) sets
-    ``connectgaps`` on the line traces: straight segments join each
-    series' observed points across periods with no value - a reading
-    aid for survey-wave shapes. It is display-only: connectgaps adds
-    no value, interpolates nothing, and the data, tables, hover
-    provenance and isolated-point markers are identical either way.
+    Line segments join CONSECUTIVE observed periods only (``connectgaps``
+    is False, unconditionally - there is no toggle): an observed period
+    separated from the next observed period by even one missing period
+    is never bridged, so "observed - missing - observed" renders
+    disconnected and sparse survey waves stay discrete points. The
+    join rule is pinned as tested data in
+    ``assembly.connected_observed_pairs``; a former opt-in connector
+    (2026-11-01) was withdrawn on 2026-11-02 because its only permissible
+    effect under that rule - joining consecutive observed periods - is
+    exactly what the baseline already draws, while its implemented
+    effect (bridging gaps) contradicted "missing intervals stay
+    disconnected".
 
     Survey-wave series (e.g. Findex account ownership: five observed
     years, every neighbour a source-recorded gap) would draw NO line at
@@ -292,10 +283,11 @@ def line_chart(
                 mode="lines",  # no markers on 60+ point series; hover
                 # carries point inspection without visual clutter
                 name=t["country"],
-                # off (default): missing periods are gaps, never drawn
-                # through; on (opt-in toggle): segments join observed
-                # points across gaps - a reading aid, not interpolation
-                connectgaps=connect_observed,
+                # Never bridge a missing period: segments join consecutive
+                # observed periods only (assembly.connected_observed_pairs
+                # pins the rule); observed-missing-observed stays
+                # disconnected, nothing interpolated or zero-filled
+                connectgaps=False,
                 line={
                     "color": style["color"],
                     "width": style["width"],
@@ -524,7 +516,6 @@ with tab_country:
                         chart_traces(obs, [selected_iso3]),
                         wrap_title(display_name(meta["indicator_id"], meta["name"])),
                         unit_display(next(iter(units))),
-                        connect_observed=connect_observed,
                     ),
                     width="stretch",
                 )
@@ -537,7 +528,7 @@ with tab_country:
                 )
                 if band_caption:
                     st.caption(band_caption)
-                st.caption(chart_caption(obs, connect_observed=connect_observed))
+                st.caption(chart_caption(obs))
                 note = missingness_note(obs)
                 if note:
                     st.caption(note)
@@ -650,7 +641,6 @@ with tab_comparison:
                         ),
                         unit_display(traces[0]["unit"]),
                         focus=comparison_focus,
-                        connect_observed=connect_observed,
                     ),
                     width="stretch",
                 )
@@ -663,7 +653,7 @@ with tab_comparison:
                 )
                 if band_caption:
                     st.caption(band_caption)
-                st.caption(chart_caption(obs, connect_observed=connect_observed))
+                st.caption(chart_caption(obs))
                 note = missingness_note(obs)
                 if note:
                     st.caption(note)
@@ -694,17 +684,8 @@ with tab_comparison:
                 "provenance; the matrix carries every value.  \n"
                 "**Tables** latest vintage per period. Cells without an "
                 "observation are named missing (with reason when recorded) "
-                "- never blank, zero, or interpolated; "
-                + (
-                    # describe what the chart actually draws, per the toggle
-                    "connector lines (sidebar option, on) join observed "
-                    "points across unobserved periods as a reading aid - "
-                    "still nothing interpolated or zero-filled."
-                    if connect_observed
-                    else "the chart leaves gaps rather than drawing "
-                    "through missing periods."
-                )
-                + "  \n"
+                "- never blank, zero, or interpolated; the chart leaves "
+                "gaps rather than drawing through missing periods.  \n"
                 f"**Freshness** computed against {as_of.isoformat()}."
             )
 
@@ -859,7 +840,6 @@ with tab_briefing:
                                 ),
                                 unit_display(traces[0]["unit"]),
                                 focus=result_iso3,
-                                connect_observed=connect_observed,
                             ),
                             width="stretch",
                             # Unique per indicator: a loop of plotly_chart
@@ -869,16 +849,9 @@ with tab_briefing:
                         )
             st.caption(
                 "One chart per indicator: the full latest-vintage series for "
-                "this country. "
-                + (
-                    "Connector lines (sidebar option, on) join observed "
-                    "points across unobserved periods - a reading aid; "
-                    "still never interpolated, never zero-filled."
-                    if connect_observed
-                    else "Gaps stay gaps (never interpolated, never zero-filled)."
-                )
-                + " Provenance on hover; documented episodes as "
-                "neutral bands."
+                "this country. Gaps stay gaps (never interpolated, never "
+                "zero-filled); sparse survey series stay discrete points. "
+                "Provenance on hover; documented episodes as neutral bands."
             )
 
         with st.expander("Adjudicated claims"):

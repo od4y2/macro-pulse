@@ -158,9 +158,8 @@ def missingness_note(observations: list[dict]) -> str | None:
     """Caption text distinguishing the two kinds of chart gaps.
 
     The chart leaves gaps for missing periods (never interpolated, never
-    zero-filled; with the opt-in connector toggle on, lines join the
-    observed points across the gaps - still adding no value), but
-    "missing" is two different facts and this note keeps them apart:
+    zero-filled, never bridged by a line), but "missing" is two different
+    facts and this note keeps them apart:
 
     - **source-confirmed gaps** - a row exists with a NULL value and a
       recorded ``missing_reason``: the provider was asked and itself
@@ -233,7 +232,7 @@ def missingness_note(observations: list[dict]) -> str | None:
     return "  \n".join(parts)
 
 
-def chart_caption(observations: list[dict], connect_observed: bool = False) -> str:
+def chart_caption(observations: list[dict]) -> str:
     """Labelled provenance summary for a chart, built from the data shown.
 
     Second-round refinement (2026-11-01): the single " · "-chained line
@@ -242,13 +241,10 @@ def chart_caption(observations: list[dict], connect_observed: bool = False) -> s
     so the eye can find one fact without re-reading the whole chain.
     Counts (economies, periods, missing points), evidence labels, and
     the vintage range all come from the observations rendered - the
-    caption cannot claim anything the chart does not show.
-
-    ``connect_observed`` mirrors the sidebar connector toggle (opt-in
-    reading aid, default off): the Missing line must describe what the
-    chart actually draws - gaps when off, connector lines across the
-    gaps when on - while the no-interpolation promise holds either way
-    (connectgaps joins observed points; it adds no value).
+    caption cannot claim anything the chart does not show. The Missing
+    line states the standing rendering rule: gaps are drawn as gaps
+    (lines join consecutive observed periods only - never bridged,
+    never interpolated, never zero-filled).
     """
     if not observations:
         return "No observations."
@@ -271,13 +267,8 @@ def chart_caption(observations: list[dict], connect_observed: bool = False) -> s
         else f"**Vintage** {vintages[0]} to {vintages[-1]}",
     ]
     if missing:
-        gap_wording = (
-            "named in the tables; connector lines (visual aid) join "
-            "observed points across them - nothing interpolated"
-            if connect_observed
-            else "drawn as gaps, named in the tables"
-        )
         lines.append(
-            f"**Missing** {missing} point{'' if missing == 1 else 's'} - {gap_wording}"
+            f"**Missing** {missing} point{'' if missing == 1 else 's'} - "
+            "drawn as gaps, named in the tables"
         )
     return "  \n".join(lines)

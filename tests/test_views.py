@@ -17,6 +17,7 @@ from macropulse.views.assembly import (
     briefing_highlights,
     chart_traces,
     comparison_matrix,
+    connected_observed_pairs,
     country_view_rows,
     coverage_counts,
     isolated_point_indices,
@@ -581,6 +582,43 @@ def test_isolated_points_interior_of_observed_run_is_not_isolated() -> None:
 def test_isolated_points_all_missing_or_empty() -> None:
     assert isolated_point_indices(["a", "b"], [None, None]) == []
     assert isolated_point_indices([], []) == []
+
+
+# --- assembly: the line-join rule (never bridge a missing period) --------------
+
+
+def test_join_pairs_observed_missing_observed_are_never_bridged() -> None:
+    # The regression the 2026-11-02 rework pins: a valid value, a missing
+    # period, a valid value yields NO join - the chart renders the two
+    # observations disconnected (isolated_point_indices gives them
+    # markers), and nothing is drawn across the gap.
+    ys = [1.0, None, 3.0]
+    assert connected_observed_pairs(ys) == []
+    assert isolated_point_indices(["a", "b", "c"], ys) == [0, 2]
+
+
+def test_join_pairs_dense_run_joins_adjacent_observed_only() -> None:
+    assert connected_observed_pairs([1.0, 2.0, 3.0]) == [(0, 1), (1, 2)]
+
+
+def test_join_pairs_run_then_gap_then_run_does_not_cross_the_gap() -> None:
+    # Two observed runs separated by one missing period: the join inside
+    # each run survives; the pair spanning the gap (1, 3) does not
+    # exist - pairs are adjacent indices only.
+    ys = [1.0, 2.0, None, 4.0, 5.0]
+    assert connected_observed_pairs(ys) == [(0, 1), (3, 4)]
+
+
+def test_join_pairs_survey_wave_stays_discrete() -> None:
+    # Findex shape: observed waves with recorded gaps between them -
+    # no joins at all, so the series renders as discrete points.
+    ys = [None, 60.0, None, None, 70.0, None, 74.0]
+    assert connected_observed_pairs(ys) == []
+
+
+def test_join_pairs_all_missing_or_empty() -> None:
+    assert connected_observed_pairs([None, None]) == []
+    assert connected_observed_pairs([]) == []
 
 
 def test_isolated_points_single_observation() -> None:
