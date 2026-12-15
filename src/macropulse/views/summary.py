@@ -335,3 +335,58 @@ def no_common_period_message(observations: list[dict], country_order: list[str])
         "bar mode (each bar's own date is disclosed)."
     )
     return "\n".join(lines)
+
+
+# --- U06: indexed comparison fallback (component-free, rendered FIRST) ----------
+
+
+def indexed_text_summary(
+    indicator_name: str,
+    country_order: list[str],
+    base_period: str,
+    base_values: dict[str, float],
+    series: dict[str, list[dict]],
+) -> str:
+    """Component-free fallback for the Indexed line mode (U06), rendered FIRST.
+
+    Names the indicator, the ONE common base period (= 100 for every
+    selected country), each country's base value (``repr`` - full
+    precision), the formula I(t) = 100 × X(t) / X(base), and each country's
+    latest OBSERVED indexed value + its period (max observed period, with
+    provenance in the same bullet style as ``comparison_text_summary``).
+    A country whose served rows are all missing is named as having no
+    observed value (the latest missing period and its reason); a country
+    with no rows at all is named as having no record - never a fabricated
+    index. Deterministic; no rounding, no interpolation, no zero-fill.
+    """
+    lines = [
+        (
+            f"**{indicator_name}** — indexed to the common base {base_period} "
+            "(= 100 for every selected country); I(t) = 100 × X(t) / X(base)."
+        ),
+        "Base values: " + " · ".join(f"{c} {v!r}" for c, v in base_values.items()),
+    ]
+    for country in country_order:
+        rows = series.get(country, [])
+        if not rows:
+            lines.append(f"- **{country}**: no record for this indicator")
+            continue
+        observed = [r for r in rows if r["indexed"] is not None]
+        if not observed:
+            last = max(rows, key=lambda r: r["period"])
+            reason = last["missing_reason"] or "no reason recorded"
+            lines.append(
+                f"- **{country}**: no observed value — latest period "
+                f"{last['period']} is missing ({reason}); vintage "
+                f"{last['vintage']}, evidence {last['evidence_label']}, "
+                f"quality {quality_badge(last['quality_grade'])}"
+            )
+            continue
+        latest = max(observed, key=lambda r: r["period"])
+        lines.append(
+            f"- **{country}**: indexed {latest['indexed']!r} — period "
+            f"{latest['period']}, vintage {latest['vintage']}, evidence "
+            f"{latest['evidence_label']}, "
+            f"quality {quality_badge(latest['quality_grade'])}"
+        )
+    return "\n".join(lines)

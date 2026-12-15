@@ -1,0 +1,13 @@
+NOTE: The U06 smoke gate is the query-service smoke MODULE, not a pytest
+marker. `pytest -m macropulse.smoke` deselects everything (no such marker
+is registered); the correct invocation is:
+
+  env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=src \
+    ~/venvs/mp-dev/bin/python -m macropulse.smoke
+
+Result (see evidence/U06/smoke.txt):
+  MacroPulse query service smoke test passed: {'status': 'ok', 'data_mode': 'database'}
+  exit 0
+
+This file is retained only to record that the marker form was tried and is
+not the smoke gate; smoke.txt is the authoritative smoke receipt.

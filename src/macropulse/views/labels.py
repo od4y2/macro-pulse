@@ -443,3 +443,59 @@ def empty_selection_message() -> str:
         "(Default (3 covered) / US–China / All covered) or pick countries "
         "manually in the Countries selector."
     )
+
+
+# --- U06: indexed value mode (labels, formula note, recovery messages) -----------
+
+# Exact strings pinned by the U06 contract (evidence/U06/contract.md): the
+# dashboard and the tests assert them verbatim. The multiplication sign in
+# INDEX_FORMULA_NOTE and the middle dots in indexed_base_caption are part of
+# the contract - do not "fix" them to ASCII.
+
+VALUE_MODES = ("raw", "indexed")
+VALUE_MODE_LABELS = {"raw": "Raw values", "indexed": "Indexed (base = 100)"}
+
+
+def value_mode_for_label(label: str) -> str:
+    """UI option label -> value-mode key; unknown label raises (never guessed)."""
+    for key, text in VALUE_MODE_LABELS.items():
+        if text == label:
+            return key
+    raise ValueError(f"unknown value-mode label {label!r}")
+
+
+INDEX_FORMULA_NOTE = (
+    "Indexed mode: I(t) = 100 × X(t) / X(base). One common base period for "
+    "every selected country; the base is 100 by definition. Values are full "
+    "precision (rounding only at display time); raw observations are "
+    "unchanged - the tables below stay raw."
+)
+
+
+def indexed_base_caption(base_period: str, base_values: dict[str, float]) -> str:
+    """The common base + every country's base value at FULL precision.
+
+    Dict insertion order is country_order; a near-zero positive base is
+    disclosed here, never suppressed (U06 design decision 5).
+    """
+    return f"Base {base_period} (= 100): " + " · ".join(
+        f"{c} {v!r}" for c, v in base_values.items()
+    )
+
+
+def index_exclusion_message(indicator_id: str, reason: str) -> str:
+    """Indexed-mode guard for an excluded indicator: name it, say why, recover."""
+    return (
+        f"Indexed mode is unavailable for {indicator_id}: {reason}. Switch to "
+        "Raw values, or choose an eligible indicator."
+    )
+
+
+def no_eligible_base_message(country_order: list[str]) -> str:
+    """Recovery when no period is an eligible common base for the selection."""
+    return (
+        f"No common base period: the selected countries ({', '.join(country_order)}) "
+        "never share an observed, strictly positive value in the same period. "
+        "Indexed mode needs one common base for every country. Change the "
+        "country selection, choose another indicator, or switch to Raw values."
+    )

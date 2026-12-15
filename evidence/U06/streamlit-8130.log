@@ -1,0 +1,17 @@
+
+Collecting usage statistics. To deactivate, set browser.gatherUsageStats to false.
+
+2026-12-16 02:48:17.397 Uvicorn server started on :::8130
+
+  You can now view your Streamlit app in your browser.
+
+  Local URL: http://localhost:8130
+  Network URL: http://192.168.2.252:8130
+  External URL: http://208.87.243.149:8130
+
+  For better performance, install the Watchdog module:
+
+  $ xcode-select --install
+  $ pip install watchdog
+            
+cloud_runtime: query service listening on http://127.0.0.1:8000

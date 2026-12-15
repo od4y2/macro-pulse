@@ -87,23 +87,38 @@ from macropulse.views.fetch import (
     fetch_indicators,
     fetch_observations,
 )
+from macropulse.views.indexing import (
+    base_values,
+    eligible_common_bases,
+    index_eligibility,
+    indexed_chart_traces,
+    indexed_export_csv,
+    indexed_matrix_rows,
+    indexed_series,
+)
 from macropulse.views.labels import (
     FRESHNESS_LAG_STEPS,
     GRADE_MEANINGS,
     HEATMAP_ENCODING_NOTE,
+    INDEX_FORMULA_NOTE,
     LATEST_AVAILABLE_NOTE,
     QUALITY_BADGES,
+    VALUE_MODE_LABELS,
     chart_caption,
     common_period_caption,
     coverage_caption,
     coverage_state_note,
     empty_selection_message,
     freshness_summary,
+    index_exclusion_message,
+    indexed_base_caption,
     merge_freshness,
     missingness_note,
     mixed_units_message,
+    no_eligible_base_message,
     quality_badge,
     survey_wave_note,
+    value_mode_for_label,
 )
 from macropulse.views.naming import (
     display_name,
@@ -125,6 +140,7 @@ from macropulse.views.summary import (
     empty_comparison_message,
     failure_recovery_message,
     heatmap_text_summary,
+    indexed_text_summary,
     no_common_period_message,
     provenance_text_summary,
 )
@@ -869,6 +885,28 @@ with tab_comparison:
                 index=0,
             )
             view = comparison_view_for_label(view_label)
+            # U06: value mode (Raw / Indexed) renders in every non-mixed-unit
+            # view so its identity stays stable across view switches; it is
+            # effective in the LINE view only (bar/heatmap stay raw). Raw is
+            # the safe default. Indexed is a view-only transform computed
+            # upstream (views.indexing); neither the value mode nor the base
+            # period is a fetch cache-key dimension, so toggling costs ZERO
+            # extra API requests.
+            value_mode = "raw"
+            if not mixed_units:
+                value_mode_label = st.radio(
+                    "Value mode",
+                    list(VALUE_MODE_LABELS.values()),
+                    horizontal=True,
+                    key="comparison-value-mode",
+                    index=0,
+                    help=(
+                        "Indexed applies to the Line view only; the tables stay "
+                        "raw. I(t) = 100 × X(t) / X(base) from one common base "
+                        "period shared by every selected country."
+                    ),
+                )
+                value_mode = value_mode_for_label(value_mode_label)
             # Prepare the view's data. The bar-only latest-available control
             # renders with the other controls (before the text summary, which
             # needs the mode/entries it determines); re-entering the bar view
@@ -877,6 +915,50 @@ with tab_comparison:
             bar_mode = "common"
             bar_period: str | None = None
             matrix: dict | None = None
+            # U06: the indexed state for the LINE view is prepared here too -
+            # the base selectbox is a control the text summary depends on, so
+            # it renders before the summary (U05 latest-available precedent).
+            # indexed_state is None when raw mode or an indexed guard fired;
+            # index_info carries the explicit unavailable message in that case.
+            indexed_state: dict | None = None
+            index_info: str | None = None
+            if view == "line" and value_mode == "indexed" and not mixed_units:
+                elig = index_eligibility(comparison_indicator)
+                if not elig["eligible"]:
+                    index_info = index_exclusion_message(
+                        comparison_indicator, elig["reason"]
+                    )
+                else:
+                    bases = eligible_common_bases(obs, comparison_countries)
+                    if not bases:
+                        index_info = no_eligible_base_message(comparison_countries)
+                    else:
+                        index_base = st.selectbox(
+                            "Base period (common, = 100)",
+                            bases,
+                            index=0,
+                            key=f"comparison-index-base-{comparison_indicator}",
+                            help=(
+                                "One common base for EVERY selected country: a "
+                                "period where all are observed and strictly "
+                                "positive. Default: the earliest eligible common "
+                                "base (the longest growth window). Only eligible "
+                                "bases are offered; a zero, negative or missing "
+                                "base can never draw a curve."
+                            ),
+                        )
+                        indexed_state = {
+                            "base_period": index_base,
+                            "base_values": base_values(
+                                obs, comparison_countries, index_base
+                            ),
+                            "series": indexed_series(
+                                obs, comparison_countries, index_base
+                            ),
+                            "traces": indexed_chart_traces(
+                                obs, comparison_countries, index_base
+                            ),
+                        }
             if view == "common_period_bar" and not mixed_units:
                 latest_available = st.checkbox(
                     "Latest available per country (shows each bar's own date)",
@@ -906,9 +988,22 @@ with tab_comparison:
             # (it names each country's own unit); no chart is drawn.
             st.caption(SUMMARY_PREAMBLE)
             if mixed_units or view == "line":
-                st.markdown(
-                    comparison_text_summary(obs, comparison_countries, indicator_by_id)
-                )
+                if indexed_state is not None:
+                    st.markdown(
+                        indexed_text_summary(
+                            indicator_name,
+                            comparison_countries,
+                            indexed_state["base_period"],
+                            indexed_state["base_values"],
+                            indexed_state["series"],
+                        )
+                    )
+                else:
+                    st.markdown(
+                        comparison_text_summary(
+                            obs, comparison_countries, indicator_by_id
+                        )
+                    )
             elif view == "common_period_bar":
                 st.markdown(
                     bar_text_summary(
@@ -924,43 +1019,101 @@ with tab_comparison:
             if mixed_units:
                 pass  # no chart in any view; the tables below still render
             elif view == "line":
-                # EXISTING chart code unchanged (traces, x_range, display_mode,
-                # key, connect-all note, episode bands, no-data/single notes).
-                traces = chart_traces(obs, comparison_countries)
-                if traces:
-                    state = coverage_state(obs)
-                    state_note = coverage_state_note(obs)
-                    if state_note and state in ("no_data", "empty"):
-                        st.info(state_note)
-                    st.plotly_chart(
-                        line_chart(
-                            traces,
-                            wrap_title(indicator_name),
-                            unit_display(traces[0]["unit"]),
-                            focus=comparison_focus,
-                            x_range=x_range,
-                            display_mode=display_mode,
-                        ),
-                        width="stretch",
-                        # Stable identity (U02): distinct from the country chart
-                        # even when the two figures are identical (single-
-                        # country comparison) - no StreamlitDuplicateElementId.
-                        key="comparison-view-chart",
-                    )
-                    if display_mode == "connect_all":
-                        st.caption(CONNECT_ALL_NOTE)
-                    if x_range is not None:
-                        band_caption = episode_captions(
-                            episodes_in_range(
-                                MACRO_EPISODES,
-                                date.fromisoformat(x_range[0]),
-                                date.fromisoformat(x_range[1]),
+                # U06: an indexed guard (ineligible indicator / no common base)
+                # shows an explicit unavailable state and draws NO curve; the
+                # raw tables below still render and Raw mode is one click away.
+                if index_info is not None:
+                    st.info(index_info)
+                else:
+                    if indexed_state is not None:
+                        base_period = indexed_state["base_period"]
+                        traces = indexed_state["traces"]
+                        chart_title = (
+                            wrap_title(indicator_name)
+                            + f" · indexed (base {base_period} = 100)"
+                        )
+                        yaxis_title = f"Index ({base_period} = 100)"
+                        st.caption(
+                            indexed_base_caption(
+                                base_period, indexed_state["base_values"]
                             )
                         )
-                        if band_caption:
-                            st.caption(band_caption)
-                    if state_note and state == "single":
-                        st.caption(state_note)
+                        st.caption(INDEX_FORMULA_NOTE)
+                    else:
+                        # EXISTING raw chart code unchanged (traces, x_range,
+                        # display_mode, key, connect-all note, episode bands,
+                        # no-data/single notes). indexed_base=None keeps the
+                        # figure byte-identical to the verified U04.1/U05 pin.
+                        base_period = None
+                        traces = chart_traces(obs, comparison_countries)
+                        chart_title = wrap_title(indicator_name)
+                        yaxis_title = unit_display(traces[0]["unit"]) if traces else ""
+                    if traces:
+                        state = coverage_state(obs)
+                        state_note = coverage_state_note(obs)
+                        if state_note and state in ("no_data", "empty"):
+                            st.info(state_note)
+                        st.plotly_chart(
+                            line_chart(
+                                traces,
+                                chart_title,
+                                yaxis_title,
+                                focus=comparison_focus,
+                                x_range=x_range,
+                                display_mode=display_mode,
+                                indexed_base=base_period,
+                            ),
+                            width="stretch",
+                            # Stable identity (U02): distinct from the country
+                            # chart even when the two figures are identical
+                            # (single-country comparison) - no
+                            # StreamlitDuplicateElementId. The same key serves
+                            # raw and indexed line (one identity, two modes).
+                            key="comparison-view-chart",
+                        )
+                        if display_mode == "connect_all":
+                            st.caption(CONNECT_ALL_NOTE)
+                        if x_range is not None:
+                            band_caption = episode_captions(
+                                episodes_in_range(
+                                    MACRO_EPISODES,
+                                    date.fromisoformat(x_range[0]),
+                                    date.fromisoformat(x_range[1]),
+                                )
+                            )
+                            if band_caption:
+                                st.caption(band_caption)
+                        if state_note and state == "single":
+                            st.caption(state_note)
+                    if indexed_state is not None:
+                        # U06: the indexed matrix is the text equivalent of the
+                        # indexed chart; the labeled CSV export carries raw +
+                        # indexed + base disclosure on every row. The RAW
+                        # matrix + freshness tables below are unchanged.
+                        ib = indexed_state["base_period"]
+                        st.caption(
+                            f"Indexed values (base {ib} = 100), full precision; "
+                            "missing named. Raw observations below are unchanged."
+                        )
+                        st.dataframe(
+                            indexed_matrix_rows(obs, comparison_countries, ib),
+                            width="stretch",
+                            hide_index=True,
+                            column_config=_matrix_columns(comparison_countries),
+                            key="comparison-indexed-matrix",
+                        )
+                        st.download_button(
+                            f"Download indexed CSV (base {ib})",
+                            data=indexed_export_csv(
+                                obs, comparison_countries, ib, comparison_indicator
+                            ),
+                            file_name=(
+                                f"macropulse-indexed-{comparison_indicator}"
+                                f"-base-{ib}.csv"
+                            ),
+                            mime="text/csv",
+                            key="comparison-indexed-export",
+                        )
             elif view == "common_period_bar":
                 if bar_mode == "latest":
                     if not entries:

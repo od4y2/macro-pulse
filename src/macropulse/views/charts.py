@@ -32,6 +32,12 @@ Governance carried into the figure (unchanged from S14/S15/S18):
   single-period axis / a full-grid matrix has no rendered time window to
   band). Values stay raw; a missing heatmap cell is ``None`` (blank), never
   zero; provenance travels on hover exactly as the tables carry it.
+- U06: ``line_chart`` accepts ``indexed_base`` for the Indexed value mode
+  (``views.indexing`` computes I(t) = 100 × X(t) / X(base) upstream; the
+  builder never transforms values itself). When set, hover labels the y
+  value "index" and adds the RAW value as a fourth customdata column so a
+  tooltip always discloses the original observation. When None (default)
+  the figure is byte-identical to the verified U04.1/U05 default.
 """
 
 from __future__ import annotations
@@ -90,6 +96,7 @@ def line_chart(
     focus: str | None = None,
     x_range: tuple[str, str] | None = None,
     display_mode: str = "continuous_segments",
+    indexed_base: str | None = None,
 ) -> go.Figure:
     """One line per country in the editorial visual language.
 
@@ -150,18 +157,54 @@ def line_chart(
     period (missing ones as ``None``); the range only chooses the window,
     it never drops, fills or invents an observation. Episode overlays use
     the rendered range (``x_range`` when set, else the data extent).
+
+    U06 ``indexed_base``: when set (the common base period string), the
+    caller has passed INDEXED ys (``views.indexing.indexed_chart_traces``;
+    I(t) = 100 × X(t) / X(base), computed upstream - this builder never
+    transforms values). Hover then labels the y value "index" and adds the
+    RAW observation as a fourth customdata column (``hover["raw_value"]``,
+    missing named) so a tooltip always discloses the original value next
+    to the index. Gaps, isolated markers, bridges and display modes operate
+    on the indexed ys exactly as on raw ones (the observed structure is
+    invariant under indexing). When None (default) the figure is
+    byte-identical to the verified U04.1/U05 default - the raw-mode pin.
     """
-    hovertemplate = (
-        "%{x}<br>value: %{y}<br>"
-        "vintage: %{customdata[0]}<br>"
-        "evidence: %{customdata[1]}<br>"
-        "quality: %{customdata[2]}"
-        "<extra>%{fullData.name}</extra>"
-    )
+    if indexed_base is None:
+        hovertemplate = (
+            "%{x}<br>value: %{y}<br>"
+            "vintage: %{customdata[0]}<br>"
+            "evidence: %{customdata[1]}<br>"
+            "quality: %{customdata[2]}"
+            "<extra>%{fullData.name}</extra>"
+        )
+    else:
+        hovertemplate = (
+            "%{x}<br>index: %{y}<br>"
+            "raw: %{customdata[3]}<br>"
+            "vintage: %{customdata[0]}<br>"
+            "evidence: %{customdata[1]}<br>"
+            "quality: %{customdata[2]}"
+            "<extra>%{fullData.name}</extra>"
+        )
     if display_mode not in DISPLAY_MODES:
         raise ValueError(
             f"unknown display mode {display_mode!r}; expected one of {DISPLAY_MODES}"
         )
+
+    def _point_customdata(h: dict) -> list:
+        """One hover point's customdata row. Raw mode: the exact U04.1/U05
+        three-column row. Indexed mode: a fourth column carrying the RAW
+        value (full precision repr; missing named, never blank/zero)."""
+        row = [h["vintage"], h["evidence_label"], h["quality_grade"]]
+        if indexed_base is not None:
+            raw = h.get("raw_value")
+            row.append(
+                repr(raw)
+                if raw is not None
+                else f"missing ({h.get('missing_reason') or 'no reason recorded'})"
+            )
+        return row
+
     fig = go.Figure()
     first_period: str | None = None
     last_period: str | None = None
@@ -198,10 +241,7 @@ def line_chart(
                         "line": {"color": SURFACE, "width": MARKER_OUTLINE_WIDTH},
                     },
                     showlegend=style["showlegend"] and len(traces) > 1,
-                    customdata=[
-                        [h["vintage"], h["evidence_label"], h["quality_grade"]]
-                        for h in t["hover"]
-                    ],
+                    customdata=[_point_customdata(h) for h in t["hover"]],
                     hovertemplate=hovertemplate,
                 )
             )
@@ -225,10 +265,7 @@ def line_chart(
                         "dash": style["dash"],  # relief texture, solid for most
                     },
                     showlegend=style["showlegend"] and len(traces) > 1,
-                    customdata=[
-                        [h["vintage"], h["evidence_label"], h["quality_grade"]]
-                        for h in t["hover"]
-                    ],
+                    customdata=[_point_customdata(h) for h in t["hover"]],
                     hovertemplate=hovertemplate,
                 )
             )
@@ -276,14 +313,7 @@ def line_chart(
                                 "width": MARKER_OUTLINE_WIDTH,
                             },
                         },
-                        customdata=[
-                            [
-                                t["hover"][i]["vintage"],
-                                t["hover"][i]["evidence_label"],
-                                t["hover"][i]["quality_grade"],
-                            ]
-                            for i in isolated
-                        ],
+                        customdata=[_point_customdata(t["hover"][i]) for i in isolated],
                         hovertemplate=hovertemplate,
                     )
                 )

@@ -107,6 +107,27 @@
  *     captions). No assertion is weakened; all eight earlier sessions still
  *     run. Per-attempt logs go to DISTINCT timestamped files (U04.1 lesson).
  *
+ * U06 extension (Indexed Comparison) - the changed flow, on REAL data:
+ *   - ONE u06-indexed session: a "Value mode" radio (Raw values / Indexed
+ *     (base = 100)) on the Comparison Line view. Indexed uses ONE common base
+ *     period shared by every selected country (earliest eligible = every
+ *     country observed AND strictly positive); I(t) = 100 × X(t) / X(base),
+ *     base = 100 by definition. account BRA/CHN/DEU base 2011 is pinned by
+ *     hand (BRA 2024 == 154.63763556988297) and every indexed y is checked
+ *     against an independent full-pagination API calculation; raw values
+ *     travel in the fourth hover/customdata column; the base caption, formula
+ *     note, indexed matrix and labeled CSV export render. An alternative base
+ *     (2014) recomputes; switching back to Raw reproduces the EXACT original
+ *     figure (to_plotly_json identity). internet BRA/CHN exercises the
+ *     zero-base alternative (1990 = 0 excluded, default moves to 1993).
+ *     gdp_real_growth exercises the ineligible-growth-series guard (named
+ *     reason, no chart) and Raw recovery. The no-eligible-base guard has NO
+ *     real registered-country selection (exhaustive pair scan across all six
+ *     eligible indicators finds none) so it is pinned by the isolated
+ *     synthetic AppTest fixture in tests/test_indexed_views.py. A 390x844
+ *     mobile section renders indexed account with no horizontal overflow.
+ *     All nine earlier sessions still run; no assertion is weakened.
+ *
  * The AI briefing tab is inspected only - "Generate briefing" is NEVER
  * clicked (no paid LLM generation during smoke).
  *
@@ -1988,6 +2009,355 @@ async function runU05Session(browser, name) {
   };
 }
 
+// --- U06 indexed-comparison helpers -------------------------------------------
+
+const VALUE_MODE_LABELS = ["Raw values", "Indexed (base = 100)"];
+
+async function valueModeValue(page) {
+  return page.locator('.st-key-comparison-value-mode [data-testid="stRadioOption"]').evaluateAll((els) => {
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return hit ? (hit.textContent || "").trim() : null;
+  });
+}
+
+// Drive the "Value mode" radio (stable key comparison-value-mode). Readiness is
+// CONTENT-based: indexed -> the keyed line chart's y-axis title names the Index;
+// raw -> the keyed line chart renders WITHOUT an Index title; alert -> the named
+// unavailable state. Never a fixed sleep alone.
+async function setValueMode(page, label, observations, scope, { expect = "indexed", alertText = null } = {}) {
+  const group = page.locator(".st-key-comparison-value-mode").first();
+  await group.waitFor({ timeout: STEP_TIMEOUT });
+  const opts = group.locator('[data-testid="stRadioOption"]');
+  const texts = await opts.evaluateAll((els) => els.map((el) => (el.textContent || "").trim()));
+  if (!sameJson(texts, VALUE_MODE_LABELS))
+    throw new Error(`value-mode options ${JSON.stringify(texts)} != ${JSON.stringify(VALUE_MODE_LABELS)}`);
+  await opts.nth(VALUE_MODE_LABELS.indexOf(label)).click();
+  await page.waitForFunction((lbl) => {
+    const els = [...document.querySelectorAll('.st-key-comparison-value-mode [data-testid="stRadioOption"]')];
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return hit && (hit.textContent || "").trim() === lbl;
+  }, label, { timeout: STEP_TIMEOUT });
+  if (expect === "indexed" || expect === "raw") {
+    const wantIndex = expect === "indexed";
+    await page.waitForFunction((wi) => {
+      const el = document.querySelector(".st-key-comparison-view-chart .js-plotly-plot");
+      if (!el || el.getClientRects().length === 0 || !(el.data || []).length) return false;
+      const yt = (el.layout && el.layout.yaxis && el.layout.yaxis.title && el.layout.yaxis.title.text) || "";
+      return wi ? yt.includes("Index") : !yt.includes("Index");
+    }, wantIndex, { timeout: STEP_TIMEOUT });
+  } else if (expect === "alert") {
+    await page.waitForFunction((t) =>
+      [...document.querySelectorAll('[data-testid="stAlert"]')].some(
+        (el) => el.getClientRects().length > 0 && (el.textContent || "").includes(t)),
+      alertText, { timeout: STEP_TIMEOUT });
+  }
+  await page.waitForTimeout(1200);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after value mode "${label}" (${scope})`);
+  observations.push({ valueModeSwitch: scope, label, expect, stExceptionWidgets: exc });
+  log(`value mode -> ${label} (${scope})`);
+}
+
+// Drive the base-period selectbox (react-aria ComboBox, label "Base period
+// (common, = 100)"). Readiness: the keyed line chart's y-axis title names the
+// new base period. Bounded open-retry (a click mid-rerun can be swallowed).
+async function selectBase(page, period, observations, scope) {
+  const box = page.getByLabel(/^Base period \(common, = 100\)$/, { exact: true }).first();
+  await box.waitFor({ timeout: STEP_TIMEOUT });
+  const options = page.locator('[role="option"]');
+  let opened = false;
+  for (let attempt = 0; attempt < 6 && !opened; attempt++) {
+    await box.click({ timeout: 10_000 });
+    opened = await options.first().waitFor({ state: "visible", timeout: 4_000 }).then(() => true, () => false);
+  }
+  if (!opened) throw new Error(`base dropdown did not open (${scope})`);
+  await options.filter({ hasText: period }).first().click();
+  await page.waitForFunction((p) => {
+    const el = document.querySelector(".st-key-comparison-view-chart .js-plotly-plot");
+    return el && el.layout && el.layout.yaxis && el.layout.yaxis.title &&
+      (el.layout.yaxis.title.text || "").includes(p);
+  }, period, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1200);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after base switch to ${period} (${scope})`);
+  observations.push({ baseSwitch: scope, period, stExceptionWidgets: exc });
+  log(`indexed base -> ${period} (${scope})`);
+}
+
+// Independently computed indexed expectation from the API (full pagination per
+// country). Eligible common bases = periods where EVERY country is observed and
+// strictly positive; default base = earliest. I(t) = 100 * X(t) / X(base), the
+// base period EXACTLY 100 by definition; missing stays null. Mirrors the Python
+// views.indexing arithmetic (IEEE754 double, left-to-right) so equality is exact.
+async function indexedExpectation(indicatorId, countries) {
+  const perCountry = {};
+  for (const c of countries) perCountry[c] = await apiObs(indicatorId, c);
+  const valAt = (c, p) => { const r = perCountry[c].find((x) => x.period === p); return r ? r.value : null; };
+  const observedSets = countries.map((c) => new Set(perCountry[c].filter((r) => r.value !== null).map((r) => r.period)));
+  const common = [...observedSets[0]].filter((p) => observedSets.every((s) => s.has(p))).sort();
+  const bases = common.filter((p) => countries.every((c) => { const v = valAt(c, p); return v !== null && v > 0; }));
+  const base = bases.length ? bases[0] : null;
+  const baseValues = {};
+  if (base) for (const c of countries) baseValues[c] = valAt(c, base);
+  const traces = countries.map((c) => {
+    const rows = perCountry[c];
+    return {
+      country: c,
+      xs: rows.map((r) => r.period),
+      raw: rows.map((r) => r.value),
+      ys: rows.map((r) => (r.value === null ? null : r.period === base ? 100.0 : (100.0 * r.value) / baseValues[c])),
+    };
+  });
+  return { bases, base, baseValues, traces };
+}
+
+const indexedBaseCaption = (base, baseValues) =>
+  `Base ${base} (= 100): ` + Object.entries(baseValues).map(([c, v]) => `${c} ${pyFloatRepr(v)}`).join(" · ");
+
+// Count the period+countries comparison matrices (indexed + raw). Dataframes
+// carry NO st-key class in this Streamlit version, so a matrix is identified by
+// its accessibility grid headers: a leading "Period" column followed by ISO3
+// country columns. The indexed matrix renders first, the raw matrix last
+// (mirrors the AppTest _matrix_dfs ordering). Cell values are pinned exactly by
+// the AppTest fixture; here we only prove how many matrices render.
+async function comparisonMatrixCount(page) {
+  const grids = page.locator('[data-testid="stDataFrame"] [role="grid"]');
+  const n = await grids.count();
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    const isMatrix = await grids.nth(i).evaluate((el) => {
+      const headers = [...el.querySelectorAll('[role="columnheader"]')].map((h) => (h.textContent || "").trim());
+      if (headers.length < 2 || headers[0] !== "Period") return false;
+      return headers.slice(1).every((h) => /^[A-Z]{3}$/.test(h));
+    });
+    if (isMatrix) count++;
+  }
+  return count;
+}
+
+// U06 changed-flow session on real data: the Indexed value mode on the Line
+// view — one common base, base=100, raw values in hover/export, the zero-base
+// alternative (internet 1990->1993), the ineligible-indicator guard, switch
+// back to raw (figure identity), and a mobile section. The no-eligible-base
+// guard has NO real registered-country selection (an exhaustive pair scan
+// across all six eligible indicators finds none), so it is pinned by the
+// isolated synthetic AppTest fixture in tests/test_indexed_views.py instead.
+// Briefing inspected only (no paid generation).
+async function runU06Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+
+  log(`session ${name} (u06-indexed): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Step 1: Comparison default (account, BRA/CHN/DEU) in RAW mode. Record the
+  // raw figure for the switch-back identity pin.
+  await clickTab(page, TABS[1], `${name}-comparison-default`, shots, observations, { checkSummary: true });
+  await waitSelection(page, ["BRA", "CHN", "DEU"], "u06-default");
+  await waitComparisonLine(page, 3, "u06-default");
+  if ((await valueModeValue(page)) !== "Raw values") throw new Error("value mode default is not Raw values");
+  const rawChart = await extractComparisonChart(page, VIEW_KEYS.Line);
+  const rawFigJson = JSON.stringify(rawChart);
+  const rawAnalytical = rawChart.traces.filter(isAnalytical);
+  if (!sameJson(rawAnalytical.map((t) => t.name).sort(), ["BRA", "CHN", "DEU"]))
+    throw new Error("u06 default raw traces != BRA/CHN/DEU");
+  if (rawChart.yaxisTitle.includes("Index")) throw new Error("raw default y-axis is indexed");
+  for (const at of rawAnalytical) {
+    const rows = await apiObs("account_ownership_pct", at.name);
+    if (!sameJson(at.x, rows.map((r) => r.period)) || !sameJson(at.y, rows.map((r) => r.value)))
+      throw new Error(`u06 default raw ${at.name}: line data != served grid`);
+    if (!at.customdata || at.customdata.some((r) => r.length !== 3))
+      throw new Error(`u06 raw ${at.name}: customdata is not the 3-column raw form`);
+  }
+  observations.push({ u06RawDefault: { selection: ["BRA", "CHN", "DEU"], yaxisTitle: rawChart.yaxisTitle } });
+  await fullShot(page, `${name}-step1-raw-default`, shots);
+  steps.push("raw-default-3-covered");
+
+  // Step 2: Indexed mode on account. One common base 2011; base=100 for every
+  // country; indexed ys match the independent API calculation exactly; raw
+  // values travel in the fourth customdata column; the base caption + formula
+  // note are visible; the indexed matrix + labeled CSV export render.
+  const trio = ["BRA", "CHN", "DEU"];
+  const exp = await indexedExpectation("account_ownership_pct", trio);
+  if (exp.base !== "2011-01-01") throw new Error(`account earliest eligible base ${exp.base} != 2011-01-01`);
+  if (!sameJson(exp.bases, ["2011-01-01", "2014-01-01", "2017-01-01", "2021-01-01", "2024-01-01"]))
+    throw new Error(`account eligible bases ${JSON.stringify(exp.bases)} != the five waves`);
+  await setValueMode(page, "Indexed (base = 100)", observations, "account-indexed", { expect: "indexed" });
+  let idxChart = await extractComparisonChart(page, VIEW_KEYS.Line);
+  if (idxChart.yaxisTitle !== "Index (2011-01-01 = 100)")
+    throw new Error(`indexed y-axis title "${idxChart.yaxisTitle}" != Index (2011-01-01 = 100)`);
+  if (!normText(idxChart.title).includes("indexed (base 2011-01-01 = 100)"))
+    throw new Error("indexed title does not name the base");
+  const idxAnalytical = idxChart.traces.filter(isAnalytical);
+  if (!sameJson(idxAnalytical.map((t) => t.name).sort(), trio)) throw new Error("indexed traces != BRA/CHN/DEU");
+  for (const at of idxAnalytical) {
+    const e = exp.traces.find((x) => x.country === at.name);
+    if (!sameJson(at.x, e.xs)) throw new Error(`indexed ${at.name}: xs != served grid`);
+    if (!sameJson(at.y, e.ys)) throw new Error(`indexed ${at.name}: ys != independent 100*X/Xbase calculation`);
+    const bi = e.xs.indexOf(exp.base);
+    if (at.y[bi] !== 100.0) throw new Error(`indexed ${at.name}: base period y ${at.y[bi]} != 100`);
+    const ni = e.xs.indexOf("2012-01-01");
+    if (ni >= 0 && at.y[ni] !== null) throw new Error(`indexed ${at.name}: 2012 gap is not null`);
+    if (!at.customdata || at.customdata.some((r) => r.length !== 4))
+      throw new Error(`indexed ${at.name}: customdata is not 4-column`);
+    for (let k = 0; k < e.raw.length; k++) {
+      const got = at.customdata[k][3];
+      if (e.raw[k] === null) {
+        if (!String(got).startsWith("missing")) throw new Error(`indexed ${at.name} raw hover col ${k}: "${got}" not named missing`);
+      } else if (got !== pyFloatRepr(e.raw[k])) {
+        throw new Error(`indexed ${at.name} raw hover col ${k}: "${got}" != "${pyFloatRepr(e.raw[k])}"`);
+      }
+    }
+    if (!at.hovertemplate || !at.hovertemplate.includes("index: %{y}") || !at.hovertemplate.includes("raw: %{customdata[3]}"))
+      throw new Error(`indexed ${at.name}: hovertemplate does not disclose index + raw`);
+  }
+  // Real-data hand pin: BRA 2024 indexed from base 2011.
+  const braExp = exp.traces.find((x) => x.country === "BRA");
+  const bra2024 = braExp.ys[braExp.xs.indexOf("2024-01-01")];
+  if (Math.abs(bra2024 - 154.63763556988297) > 1e-9)
+    throw new Error(`BRA 2024 indexed ${bra2024} != pinned 154.63763556988297`);
+  if (!(await captionVisible(page, indexedBaseCaption(exp.base, exp.baseValues))))
+    throw new Error("indexed base-value caption missing/incorrect");
+  const caps2 = await visibleCaptions(page);
+  if (!caps2.some((t) => t.includes("I(t) = 100 × X(t) / X(base)"))) throw new Error("index formula note missing");
+  // The indexed matrix renders as a SECOND period+countries grid above the raw
+  // matrix. Dataframes carry NO st-key class in this Streamlit version, so it
+  // is identified by header/position; its CELL VALUES are pinned exactly by the
+  // AppTest fixture. Here prove it renders via its caption + the two-grid count.
+  if (!caps2.some((t) => t.includes("Indexed values (base 2011-01-01 = 100)")))
+    throw new Error("indexed matrix caption missing");
+  if ((await comparisonMatrixCount(page)) !== 2)
+    throw new Error("indexed mode must render TWO period+countries matrices (indexed + raw)");
+  const dl = page.locator(".st-key-comparison-indexed-export button").first();
+  await dl.waitFor({ timeout: STEP_TIMEOUT });
+  if ((await dl.innerText()).trim() !== "Download indexed CSV (base 2011-01-01)")
+    throw new Error("indexed export button label incorrect");
+  observations.push({ u06Indexed: { base: exp.base, bases: exp.bases, baseValues: exp.baseValues, bra2024, yaxisTitle: idxChart.yaxisTitle } });
+  await chartShot(page, VIEW_KEYS.Line, `${name}-step2-indexed-line`, shots);
+  await fullShot(page, `${name}-step2-indexed`, shots);
+  steps.push("indexed-base-2011-handpins-raw-hover-export");
+
+  // Step 3: alternative base 2014 recomputes from the new common base.
+  await selectBase(page, "2014-01-01", observations, "account-base-2014");
+  const base14 = "2014-01-01";
+  const bv14 = {};
+  for (const c of trio) {
+    const r = (await apiObs("account_ownership_pct", c)).find((x) => x.period === base14);
+    bv14[c] = r.value;
+  }
+  idxChart = await extractComparisonChart(page, VIEW_KEYS.Line);
+  if (idxChart.yaxisTitle !== "Index (2014-01-01 = 100)") throw new Error("base 2014 y-axis title incorrect");
+  if (!(await captionVisible(page, indexedBaseCaption(base14, bv14)))) throw new Error("base 2014 caption incorrect");
+  for (const at of idxChart.traces.filter(isAnalytical)) {
+    const rows = await apiObs("account_ownership_pct", at.name);
+    const want = rows.map((r) => (r.value === null ? null : r.period === base14 ? 100.0 : (100.0 * r.value) / bv14[at.name]));
+    if (!sameJson(at.y, want)) throw new Error(`base 2014 ${at.name}: ys != recomputed`);
+    if (at.y[rows.findIndex((r) => r.period === base14)] !== 100.0) throw new Error(`base 2014 ${at.name}: base y != 100`);
+  }
+  await chartShot(page, VIEW_KEYS.Line, `${name}-step3-base-2014`, shots);
+  steps.push("alternative-base-2014-recompute");
+
+  // Step 4: switch back to Raw reproduces the EXACT original raw figure.
+  await selectBase(page, "2011-01-01", observations, "account-base-restore");
+  await setValueMode(page, "Raw values", observations, "account-raw-return", { expect: "raw" });
+  const backChart = await extractComparisonChart(page, VIEW_KEYS.Line);
+  if (JSON.stringify(backChart) !== rawFigJson) throw new Error("switch back to Raw did not reproduce the original raw figure");
+  if ((await comparisonMatrixCount(page)) !== 1) throw new Error("indexed matrix persists in Raw mode (expected exactly one period+countries matrix)");
+  if ((await page.locator(".st-key-comparison-indexed-export").count()) !== 0) throw new Error("indexed export persists in Raw mode");
+  observations.push({ u06RawIdentity: true });
+  steps.push("switch-back-to-raw-figure-identity");
+
+  // Step 5: zero-base alternative on internet (BRA/CHN 1990 = 0 -> ineligible;
+  // the default base moves to the first strictly-positive common base 1993).
+  await selectIndicator(page, "Internet users");
+  await clearSelection(page);
+  await addCountry(page, "BRA");
+  await addCountry(page, "CHN");
+  await waitSelection(page, ["BRA", "CHN"], "internet-pair");
+  const netExp = await indexedExpectation("internet_users_pct", ["BRA", "CHN"]);
+  if (netExp.base !== "1993-01-01") throw new Error(`internet earliest eligible base ${netExp.base} != 1993-01-01 (1990 zero)`);
+  if (netExp.bases.includes("1990-01-01")) throw new Error("internet 1990 zero base offered as eligible");
+  await setValueMode(page, "Indexed (base = 100)", observations, "internet-indexed", { expect: "indexed" });
+  const netChart = await extractComparisonChart(page, VIEW_KEYS.Line);
+  if (netChart.yaxisTitle !== "Index (1993-01-01 = 100)")
+    throw new Error(`internet indexed y-axis "${netChart.yaxisTitle}" != Index (1993-01-01 = 100)`);
+  for (const at of netChart.traces.filter(isAnalytical)) {
+    const e = netExp.traces.find((x) => x.country === at.name);
+    if (!sameJson(at.y, e.ys)) throw new Error(`internet indexed ${at.name}: ys != independent calculation`);
+    if (at.y[e.xs.indexOf("1993-01-01")] !== 100.0) throw new Error(`internet ${at.name}: 1993 base y != 100`);
+  }
+  if (!(await captionVisible(page, indexedBaseCaption(netExp.base, netExp.baseValues)))) throw new Error("internet base caption incorrect");
+  observations.push({ u06ZeroBaseAlternative: { indicator: "internet_users_pct", excludedZeroBase: "1990-01-01", base: netExp.base, baseValues: netExp.baseValues } });
+  await chartShot(page, VIEW_KEYS.Line, `${name}-step5-internet-zero-base`, shots);
+  steps.push("internet-zero-base-1990-excluded-default-1993");
+
+  // Step 6: ineligible-indicator guard (gdp_real_growth is a growth series).
+  await selectIndicator(page, "Real GDP growth");
+  await setValueMode(page, "Indexed (base = 100)", observations, "gdp-ineligible", { expect: "alert", alertText: "Indexed mode is unavailable for gdp_real_growth" });
+  const gdpAlert = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!gdpAlert.includes("already a transformed growth series")) throw new Error("gdp exclusion does not name the growth-series reason");
+  if ((await page.locator(`.st-key-${VIEW_KEYS.Line} .js-plotly-plot`).count()) !== 0)
+    throw new Error("a line chart rendered for an ineligible indicator in Indexed mode");
+  await pressPreset(page, PRESETS[0].label, ["BRA", "CHN", "DEU"], observations, "gdp-default", { lineChart: false });
+  await setValueMode(page, "Raw values", observations, "gdp-raw-return", { expect: "raw" });
+  await waitComparisonLine(page, 3, "gdp-raw-return");
+  observations.push({ u06IneligibleGuard: { indicator: "gdp_real_growth", alert: normText(gdpAlert) } });
+  await fullShot(page, `${name}-step6-ineligible-guard`, shots);
+  steps.push("ineligible-growth-series-guard+raw-recovery");
+
+  // Step 7: mobile 390x844 — indexed account renders, no horizontal overflow.
+  await selectIndicator(page, "Account ownership");
+  await pressPreset(page, PRESETS[0].label, ["BRA", "CHN", "DEU"], observations, "u06-mobile-default");
+  await setValueMode(page, "Indexed (base = 100)", observations, "u06-mobile-indexed", { expect: "indexed" });
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  const mobChart = await extractComparisonChart(page, VIEW_KEYS.Line);
+  if (mobChart.yaxisTitle !== "Index (2011-01-01 = 100)") throw new Error("mobile indexed y-axis incorrect");
+  const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u06 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("stException on mobile indexed comparison");
+  const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
+  await page.screenshot({ path: mobileShot, fullPage: false });
+  shots.push(mobileShot);
+  observations.push({ u06MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
+  await chartShot(page, VIEW_KEYS.Line, `${name}-step7-mobile-indexed`, shots);
+  await setValueMode(page, "Raw values", observations, "u06-mobile-raw", { expect: "raw" });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-indexed-no-overflow");
+
+  // Step 8: revisit all tabs; briefing inspected only (no paid generation).
+  await clickTab(page, TABS[0], `${name}-country`, shots, observations, { checkSummary: true });
+  await clickTab(page, TABS[2], `${name}-provenance`, shots, observations);
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview`, shots, observations);
+  await clickTab(page, TABS[3], `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  steps.push("all-tabs-revisited-briefing-inspected-only");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u06-indexed",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // One isolated session. mode: 'cold' | 'warm-switch' | 'asset-block'.
 async function runSession(browser, name, { mode, mobile = false }) {
   const context = await browser.newContext({ viewport: DESKTOP });
@@ -2118,6 +2488,8 @@ function sessionPassed(r) {
     results.push(await runU041Session(browser, "u041-display-modes"));
     // U05: the comparison-controls-and-charts changed flow on real data.
     results.push(await runU05Session(browser, "u05-comparison"));
+    // U06: the indexed-comparison changed flow on real data.
+    results.push(await runU06Session(browser, "u06-indexed"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -2137,7 +2509,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 9) failed = true; // a session never completed
+  if (results.length < 10) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -2154,6 +2526,7 @@ function sessionPassed(r) {
     u04OverviewFlow: results.some((r) => r.mode === "u04-overview"),
     u041DisplayModesFlow: results.some((r) => r.mode === "u041-display-modes"),
     u05ComparisonFlow: results.some((r) => r.mode === "u05-comparison"),
+    u06IndexedFlow: results.some((r) => r.mode === "u06-indexed"),
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,
