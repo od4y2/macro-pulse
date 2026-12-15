@@ -934,3 +934,97 @@ def window_unavailable_message(sample) -> str:
         "within-country time-series mode, or read the full-sample fit "
         "descriptively."
     )
+
+
+# --- U09: revision explorer notes and captions -----------------------------------
+
+# Exact strings pinned by the U09 contract (evidence/U09/contract.md, section A):
+# the dashboard and the tests assert them verbatim. The ASCII " - " hyphens are
+# part of the contract - do not "fix" them to en dashes.
+
+REVISION_NOTE = (
+    "Revisions are descriptive: the latest stored value minus the earliest "
+    "comparable stored value for the same economy, indicator, unit and observation "
+    "period. A revision is not a causal effect and implies no forecast."
+)
+FIRST_STORED_NOTE = (
+    "First stored is the earliest vintage held in the database - not a confirmed "
+    "first release. The release calendar is unpopulated and release_time is a "
+    "retrieval proxy, so no confirmed first-release date is claimed."
+)
+SINGLE_VINTAGE_NOTE = (
+    "Only one stored vintage for this period - a revision is unavailable, not zero."
+)
+NO_MULTIVINTAGE_NOTE = (
+    "No observation period has more than one stored vintage for this selection, so "
+    "no revision can be computed. Stored vintages are shown as separate coverage "
+    "spans (a verified alternative), never merged into a revision chain."
+)
+CONFLICTING_TIMESTAMP_NOTE = (
+    "Release timestamps disagree with vintage order for some periods; chains are "
+    "ordered by the verified vintage date and the conflict is flagged, not silently "
+    "reordered."
+)
+
+
+def revision_bar_caption(rows: list[dict]) -> str:
+    """Caption for the revision bar chart (U09): what a bar IS, how many
+    periods are plotted, and which periods are unavailable - named, never
+    plotted as zero. ``rows`` are ``revisions.revision_bar_rows`` output
+    (period, delta, status, unit). Every count and period name derives from
+    the rows passed in; beyond OBSERVED_PERIODS_LIST_MAX the unavailable
+    periods are counted and named in the history table instead. Pure: no
+    I/O, no streamlit/plotly.
+    """
+    ok = [r for r in rows if r["delta"] is not None]
+    unavailable = [r for r in rows if r["delta"] is None]
+    ok_word = "period" if len(ok) == 1 else "periods"
+    lines = [
+        (
+            "**Revision bars** latest stored minus earliest comparable stored "
+            "value per period (same economy, indicator, unit and observation "
+            "period)."
+        ),
+        f"**Plotted** {len(ok)} {ok_word} with a comparable revision",
+    ]
+    if unavailable:
+        un_word = "period" if len(unavailable) == 1 else "periods"
+        if len(unavailable) <= OBSERVED_PERIODS_LIST_MAX:
+            detail = " (" + ", ".join(r["period"] for r in unavailable) + ")"
+        else:
+            detail = " (each named in the history table)"
+        lines.append(
+            f"**Unavailable** {len(unavailable)} {un_word} - named, never "
+            f"plotted as zero{detail}"
+        )
+    return "  \n".join(lines)
+
+
+def revision_history_caption(rows: list[dict]) -> str:
+    """Caption for the revision history table (U09): one row per observation
+    period - first stored and latest stored vintage with their values, the
+    stored-vintage count, the revision and its status - with the latest
+    stored source linked on every row. ``rows`` are
+    ``revisions.revision_history_rows`` output. Every stored vintage is
+    retained (never overwritten); the full per-vintage audit travels in the
+    CSV export. Every count derives from the rows passed in. Pure: no I/O,
+    no streamlit/plotly.
+    """
+    n = len(rows)
+    vintages = sum(r["n_vintages"] for r in rows)
+    period_word = "period" if n == 1 else "periods"
+    vintage_word = "vintage" if vintages == 1 else "vintages"
+    lines = [
+        (
+            "**Revision history** one row per observation period: first stored "
+            "and latest stored vintage with their values, the stored-vintage "
+            "count, the revision and its status."
+        ),
+        f"**Coverage** {n} {period_word} · {vintages} stored {vintage_word}",
+        (
+            "**Sources** each row links the latest stored vintage's source; "
+            "every stored vintage is retained, never overwritten (the full "
+            "per-vintage audit is the CSV export)."
+        ),
+    ]
+    return "  \n".join(lines)

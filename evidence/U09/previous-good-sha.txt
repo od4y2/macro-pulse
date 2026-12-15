@@ -1,0 +1,6 @@
+U09 previous good SHA / rollback target (U08, accepted):
+f3ba79c112633eee1d115b3a73cd560494da18e4
+
+U08 annotated tag: macropulse/r20261215a/U08 (peeled == f3ba79c).
+Rollback ONLY via a separately authorized `git revert <U09 SHA>` on a recovery
+branch; never auto-revert, never force-push, never move existing tags.

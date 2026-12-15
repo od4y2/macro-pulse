@@ -1,0 +1,12 @@
+U09 browser smoke — FINAL (attempt 3, post capture-review cosmetic fix)
+command: DASH_URL=http://127.0.0.1:8130 API_URL=http://127.0.0.1:8000 NODE_PATH=/tmp/node_modules EVID_DIR=evidence/U09/browser node scripts/smoke_browser.js
+SMOKE_EXIT=0 (background task b92h8wz33, exited code 0)
+SMOKE RESULT: PASS — 13 sessions, all passed=true
+u09RevisionFlow:true  briefingGenerationTriggered:false (Generate briefing NEVER clicked)
+u09-revision: 8 steps, 56199ms, consoleErrors=0 pageErrors=0 failedRequests=0
+acceptance: cpi USA 66 groups/single vintage 2026-09-10/nMulti=0/historyAriaRowCount=67/barTraces=0 (unavailable NOT zero);
+  gdp disjoint vintages 2026-09-01 (2015-2025 n11) + 2026-09-10 (1960-2014 n55), barTraces=0 (no fabricated chain);
+  cache neutrality extraApiRequests=0; CSV 66 rows/66 distinct periods/exact 15-col header; mobile 390x844 scrollWidth=390=innerWidth (no overflow).
+attempt 1 FAIL (cpi history rows 12 != 66, glide-data-grid ROW virtualization) -> ariaRowCount + CSV tie-out (STRENGTHENED); preserved smoke-run-attempt1.log.
+attempt 2 PASS exit 0; capture review caught empty-bar annotation colliding with the title -> centered empty-figure note (charts.py revision_bar); preserved smoke-run-attempt2.log + report + colliding captures.
+attempt 3 PASS exit 0 on the final tree; collision resolved (centered note), all gates re-run green.

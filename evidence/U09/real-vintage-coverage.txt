@@ -1,0 +1,20 @@
+TOTAL ROWS (all vintages): 8126
+GROUPS (indicator,country,unit,period): 8126
+GROUPS WITH >1 VINTAGE (real revision chains): 0
+MULTI-VINTAGE GROUPS BY INDICATOR: {}
+VINTAGES PER INDICATOR:
+   account_ownership_pct ['2026-09-10']
+   cpi_inflation ['2026-09-10']
+   digital_payments_made_pct ['2026-09-10']
+   gdp_real_growth ['2026-09-01', '2026-09-10']
+   health_expenditure_pct_gdp ['2026-09-10']
+   internet_users_pct ['2026-09-10']
+   mobile_subscriptions_per100 ['2026-09-10']
+   neet_rate ['2026-09-10']
+   policy_rate ['2026-09-01']
+   tertiary_enrollment ['2026-09-10']
+   unemployment_rate ['2026-09-10']
+   youth_unemployment_rate ['2026-09-10']
+GDP USA periods per vintage:
+   2026-09-01 n= 11 span 2015-01-01 -> 2025-01-01
+   2026-09-10 n= 55 span 1960-01-01 -> 2014-01-01

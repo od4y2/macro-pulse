@@ -1,0 +1,28 @@
+U09 synthetic acceptance pins — independent offline cross-check against the
+B engine (views/revisions.py), fresh interpreter, NO live API/DB. Synthetic
+fixtures evidence_label="synthetic". Confirmed by main (not only B's report).
+
+Command: env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=src python - <<PY
+(build_revision_chains / revision_delta_display / revision_bar_rows /
+ revision_history_rows / revision_export_csv on hand-built raw dicts)
+
+out-of-order input [2.8@2026-03-01, 2.1@2026-01-01, 2.4@2026-02-01]:
+  ordered points [2.1, 2.4, 2.8]; first 2.1 latest 2.8; n_vintages 3;
+  status ok; delta 0.7 (exact); display "+0.7 pp".
+single vintage (2.1@2026-01-01):
+  status single_vintage; delta None; display "unavailable (single vintage)"
+  (NOT "0", NOT 0.0).
+identical repeated (2.1, 2.1):
+  status ok; delta 0.0; display "0 pp" (a GENUINE zero revision).
+downward correction (2.8 earliest -> 2.1 latest):
+  delta -0.7; display "-0.7 pp".
+conflicting timestamps (vintage asc, release_time desc):
+  timestamp_conflict True; chain still vintage-ordered [2.1,2.4,2.8]; delta 0.7.
+bar==history + source link:
+  revision_bar_rows delta 0.7 == revision_history_rows "revision" "+0.7 pp";
+  source_url https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG (retained).
+export:
+  header == ",".join(REVISION_CSV_HEADER) (15 cols); 3 data rows (one per point).
+
+RESULT: ALL OFFLINE ACCEPTANCE PINS PASS.
+B focused suite: tests/test_revisions.py 70 passed in 0.18s (exit 0).

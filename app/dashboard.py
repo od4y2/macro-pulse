@@ -79,6 +79,7 @@ from macropulse.views.charts import (
     display_mode_for_label,
     heatmap_chart,
     line_chart,
+    revision_bar,
     scatter_chart,
 )
 from macropulse.views.chrome_css import dashboard_css
@@ -101,8 +102,10 @@ from macropulse.views.indexing import (
 )
 from macropulse.views.labels import (
     ASSUMPTIONS_NOTE,
+    CONFLICTING_TIMESTAMP_NOTE,
     COVARIANCE_NOTE,
     CROSS_SECTION_NOTE,
+    FIRST_STORED_NOTE,
     FRESHNESS_LAG_STEPS,
     GRADE_MEANINGS,
     HEATMAP_ENCODING_NOTE,
@@ -110,10 +113,13 @@ from macropulse.views.labels import (
     LAG_NOTE,
     LATEST_AVAILABLE_NOTE,
     NO_CAUSAL_NOTE,
+    NO_MULTIVINTAGE_NOTE,
     PAIRING_NOTE,
     QUALITY_BADGES,
     REGRESSION_NOTE,
+    REVISION_NOTE,
     SAMPLE_POLICY_NOTE,
+    SINGLE_VINTAGE_NOTE,
     VALUE_MODE_LABELS,
     WINDOW_NOTE,
     aggregation_note,
@@ -135,6 +141,8 @@ from macropulse.views.labels import (
     pair_caption,
     quality_badge,
     regression_caption,
+    revision_bar_caption,
+    revision_history_caption,
     survey_wave_note,
     value_mode_for_label,
     window_caption,
@@ -148,6 +156,7 @@ from macropulse.views.naming import (
     wrap_title,
 )
 from macropulse.views.overview import (
+    PERCENT_UNITS,
     overview_cards,
     overview_text_summary,
     ten_year_range,
@@ -173,6 +182,14 @@ from macropulse.views.regression import (
     fit_sample,
     regression_export_csv,
 )
+from macropulse.views.revisions import (
+    build_revision_chains,
+    no_multivintage_message,
+    revision_bar_rows,
+    revision_export_csv,
+    revision_history_rows,
+    vintage_coverage,
+)
 from macropulse.views.summary import (
     SUMMARY_PREAMBLE,
     bar_text_summary,
@@ -186,6 +203,7 @@ from macropulse.views.summary import (
     pair_text_summary,
     provenance_text_summary,
     regression_text_summary,
+    revision_text_summary,
     window_comparison_summary,
 )
 
@@ -377,6 +395,32 @@ _PROVENANCE_COLUMNS = {
     "release_time": _CC.TextColumn("Released", width="medium"),
     "retrieval_time": _CC.TextColumn("Retrieved", width="medium"),
     "missing_reason": _CC.TextColumn("Missing reason", width="medium"),
+}
+
+# U09: the revision history table is the text equivalent of the revision bars
+# (one row per observation period); the coverage table is the verified
+# alternative for disjoint vintages. Display-only headers - the exported CSV
+# keeps the pinned field names and full precision; source links are retained.
+_REVISION_HISTORY_COLUMNS = {
+    "period": _CC.TextColumn("Period", width="small"),
+    "unit": _CC.TextColumn("Unit", width="small"),
+    "n_vintages": _CC.NumberColumn("Vintages", width="small"),
+    "first_stored_vintage": _CC.TextColumn("First stored vintage", width="small"),
+    "first_stored_value": _CC.TextColumn("First stored value", width="medium"),
+    "latest_stored_vintage": _CC.TextColumn("Latest stored vintage", width="small"),
+    "latest_stored_value": _CC.TextColumn("Latest stored value", width="medium"),
+    "revision": _CC.TextColumn("Revision", width="medium"),
+    "status": _CC.TextColumn("Status", width="small"),
+    "source": _CC.TextColumn("Source", width="large"),
+    "source_url": _CC.LinkColumn("Source link", width="medium"),
+}
+
+_VINTAGE_COVERAGE_COLUMNS = {
+    "indicator_id": _CC.TextColumn("Indicator code", width="medium"),
+    "vintage": _CC.TextColumn("Vintage", width="small"),
+    "n_periods": _CC.NumberColumn("Periods", width="small"),
+    "first_period": _CC.TextColumn("First period", width="small"),
+    "last_period": _CC.TextColumn("Last period", width="small"),
 }
 
 _BRIEFING_CLAIM_COLUMNS = {
@@ -1802,12 +1846,14 @@ with tab_provenance:
         "Country (provenance)",
         list(country_labels),
         format_func=lambda iso3: f"{iso3} — {country_labels[iso3]}",
+        key="provenance-country",
     )
     prov_indicator = st.selectbox(
         "Indicator (provenance)",
         list(option_labels),
         format_func=option_labels.get,
         help=INDICATOR_HELP,
+        key="provenance-indicator",
     )
     with st.spinner("Loading provenance…"):
         obs = fetch_observations(API_URL, prov_indicator, prov_iso3, vintage_mode="all")
@@ -1834,6 +1880,73 @@ with tab_provenance:
             "the newest vintage per period is flagged.  \n"
             "**Revisions** superseded vintages are retained for "
             "transparency (RQ4) - nothing is overwritten."
+        )
+
+        # --- U09 Revision explorer: first stored vs latest stored -------------
+        # Pure client-side over the SAME all-vintage obs fetched above (no extra
+        # API request). Reveals the effect of revisions WITHOUT implying
+        # unavailable history: a single vintage is UNAVAILABLE, never zero;
+        # identical repeated values are a genuine zero revision; disjoint
+        # vintages are separate stored coverage spans, never a fabricated chain.
+        # Source rows are only read - nothing here overwrites them.
+        st.subheader("Revision explorer")
+        chains = build_revision_chains(obs)
+        st.markdown(revision_text_summary(chains))
+        st.caption(REVISION_NOTE)
+        st.caption(FIRST_STORED_NOTE)
+        if any(c.timestamp_conflict for c in chains):
+            st.caption(CONFLICTING_TIMESTAMP_NOTE)
+        hist = revision_history_rows(chains)
+        st.dataframe(
+            hist,
+            width="stretch",
+            hide_index=True,
+            column_config=_REVISION_HISTORY_COLUMNS,
+            key="provenance-revision-history",
+        )
+        st.caption(revision_history_caption(hist))
+        # Enrich the bar rows with the history table's source so the chart hover
+        # matches the table (revision_bar_rows is pinned to 4 keys; the caller
+        # adds the source, never invents one).
+        bar_rows = revision_bar_rows(chains)
+        for br, hr in zip(bar_rows, hist):
+            br["source"] = hr["source"]
+        rev_unit = chains[0].unit if chains else obs[0]["unit"]
+        delta_unit = "pp" if rev_unit in PERCENT_UNITS else unit_display(rev_unit)
+        fig = revision_bar(
+            bar_rows,
+            title=(
+                "Revisions — "
+                f"{display_name(prov_indicator, indicator_by_id.get(prov_indicator, {}).get('name', prov_indicator))}"
+                f" ({prov_iso3})"
+            ),
+            unit_title=f"Revision ({delta_unit})",
+        )
+        st.plotly_chart(fig, width="stretch", key="provenance-revision-chart")
+        st.caption(revision_bar_caption(bar_rows))
+        if not any(c.n_vintages > 1 for c in chains):
+            # Honest unavailable state: no period has >1 stored vintage, so no
+            # revision can be computed. Offer only the verified alternative
+            # (separate stored coverage spans), never a fabricated chain.
+            st.info(NO_MULTIVINTAGE_NOTE)
+            st.caption(no_multivintage_message(obs))
+            st.caption(SINGLE_VINTAGE_NOTE)
+            cov = vintage_coverage(obs)
+            if cov:
+                st.markdown("**Stored vintage coverage (verified alternative)**")
+                st.dataframe(
+                    cov,
+                    width="stretch",
+                    hide_index=True,
+                    column_config=_VINTAGE_COVERAGE_COLUMNS,
+                    key="provenance-vintage-coverage",
+                )
+        st.download_button(
+            "Download revision CSV",
+            data=revision_export_csv(chains),
+            file_name=f"macropulse-revisions-{prov_indicator}-{prov_iso3}.csv",
+            mime="text/csv",
+            key="provenance-revision-export",
         )
 
 # --- AI briefing: on-demand structured document for one country ----------------

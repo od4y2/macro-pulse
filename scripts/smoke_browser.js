@@ -2451,6 +2451,25 @@ const WINDOW_TABLE_HEADERS = [
   "window", "nominal", "actual coverage", "n", "slope",
   "95% CI low", "95% CI high", "R²", "status",
 ];
+
+// --- U09: Revision Explorer (descriptive; unavailable != zero) ----------------
+// The pinned 15-column per-vintage-point audit header (single source of truth:
+// views.revisions.REVISION_CSV_HEADER). The history/coverage grid signatures are
+// the column_config DISPLAY labels (the accessibility grid renders those, not the
+// snake_case row keys). The disclosure NOTES are asserted by distinctive
+// substring (never re-typed here; single source of truth: views.labels).
+const REVISION_CSV_HEADER =
+  "country_iso3,indicator_id,unit,period,vintage,value,release_time," +
+  "retrieval_time,source_system,source_code,evidence_label,quality_grade," +
+  "missing_reason,n_vintages,revision_delta";
+const REVISION_HISTORY_HEADERS = [
+  "Period", "Unit", "Vintages", "First stored vintage", "First stored value",
+  "Latest stored vintage", "Latest stored value", "Revision", "Status",
+  "Source", "Source link",
+];
+const VINTAGE_COVERAGE_HEADERS = [
+  "Indicator code", "Vintage", "Periods", "First period", "Last period",
+];
 // Published two-sided 95% Student-t critical values — INDEPENDENT of B's
 // incomplete-beta inverse (cross-checked vs numerical integration to ~1e-9 in
 // evidence/U08/real-data-pins.txt). df 8 covers the 10-economy cross-section.
@@ -3429,6 +3448,306 @@ async function runU08Session(browser, name) {
   };
 }
 
+// --- U09 helpers: provenance selectboxes, all-vintage fetch, revision chart/CSV -
+
+// Drive a keyed Provenance selectbox (react-aria ComboBox, virtualized listbox).
+// Mirrors selectIndicator's open-retry; falls back to type-to-filter when the
+// target option is not in the rendered window. The selection assertion is the
+// caller's (the grid/chart must reflect the new selection).
+async function selectProvenance(page, key, matchText, scope) {
+  const box = page.locator(`.st-key-${key} [role="combobox"]`).first();
+  await box.waitFor({ timeout: STEP_TIMEOUT });
+  const options = page.locator('[role="option"]');
+  let opened = false;
+  for (let attempt = 0; attempt < 6 && !opened; attempt++) {
+    await box.click({ timeout: 10_000 });
+    opened = await options.first().waitFor({ state: "visible", timeout: 4_000 }).then(() => true, () => false);
+  }
+  if (!opened) throw new Error(`${scope}: provenance selectbox "${key}" did not open`);
+  let target = options.filter({ hasText: matchText }).first();
+  if (!(await target.isVisible().catch(() => false))) {
+    await box.fill(matchText); // type-to-filter the virtualized listbox
+    await page.waitForTimeout(700);
+    target = options.filter({ hasText: matchText }).first();
+  }
+  await target.click({ timeout: 10_000 });
+  await page.waitForTimeout(3000);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`${scope}: stException after provenance ${key}="${matchText}"`);
+  log(`provenance ${key} -> ${matchText}`);
+}
+
+// Full-pagination ALL-vintage observations (latest_vintage omitted == the
+// provenance fetch's vintage_mode="all"). Page 1 alone never proves coverage.
+async function provObs(indicatorId, countryIso3) {
+  const rows = []; let offset = 0;
+  for (;;) {
+    const q = new URLSearchParams({ indicator_id: indicatorId, country_iso3: countryIso3, limit: "500", offset: String(offset) });
+    const res = await fetch(`${API_URL}/observations?${q}`, { signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`API /observations(all) -> ${res.status} (${indicatorId}/${countryIso3})`);
+    const total = Number(res.headers.get("x-total-count"));
+    const pr = await res.json(); rows.push(...pr); offset += pr.length;
+    if (!pr.length || (total && offset >= total) || (!total && pr.length < 500)) break;
+  }
+  return rows;
+}
+
+// Independently re-derive the revision expectation from the live API: group by
+// (country, indicator, unit, period), count multi-vintage groups, and build the
+// per-(indicator, vintage) coverage spans. This is the browser's OWN reference
+// (it does not import the engine); the rendered grids must equal it.
+function provExpectation(rows) {
+  const groups = new Map();
+  for (const r of rows) {
+    const k = `${r.country_iso3}|${r.indicator_id}|${r.unit}|${r.period}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  let nMulti = 0;
+  for (const members of groups.values()) if (members.length > 1) nMulti += 1;
+  const covMap = new Map();
+  for (const r of rows) {
+    const k = `${r.indicator_id}|${r.vintage}`;
+    if (!covMap.has(k)) covMap.set(k, { indicator_id: r.indicator_id, vintage: r.vintage, periods: new Set() });
+    covMap.get(k).periods.add(r.period);
+  }
+  const coverage = [...covMap.values()]
+    .map((c) => ({ indicator_id: c.indicator_id, vintage: c.vintage, n_periods: c.periods.size, first_period: [...c.periods].sort()[0], last_period: [...c.periods].sort().slice(-1)[0] }))
+    .sort((a, b) => (a.indicator_id + a.vintage < b.indicator_id + b.vintage ? -1 : 1));
+  const vintages = [...new Set(rows.map((r) => r.vintage))].sort();
+  return { rows: rows.length, groups: groups.size, nMulti, vintages, coverage };
+}
+
+// The revision bar is a NEW EXCLUDED chart type: NO display modes, NO episode
+// bands, NO shapes. On real single-vintage data the figure is honestly EMPTY
+// (no fabricated zero bars). Extract traces + shapes + the unavailable annotation.
+async function extractRevisionChart(page) {
+  const loc = page.locator(".st-key-provenance-revision-chart .js-plotly-plot").first();
+  await loc.waitFor({ timeout: STEP_TIMEOUT });
+  return loc.evaluate((el) => ({
+    title: (el.layout && el.layout.title && el.layout.title.text) || "",
+    yaxisTitle: (el.layout && el.layout.yaxis && el.layout.yaxis.title && el.layout.yaxis.title.text) || "",
+    shapes: (el.layout && el.layout.shapes) || [],
+    annotations: (el.layout && el.layout.annotations || []).map((a) => String(a.text || "")),
+    traces: (el.data || []).map((t) => ({
+      type: t.type, name: t.name, showlegend: t.showlegend,
+      x: Array.from(t.x || []), y: Array.from(t.y || []),
+      customdata: t.customdata ? Array.from(t.customdata, (r) => Array.from(r)) : null,
+    })),
+  }));
+}
+
+// Capture the revision CSV: exact 15-column header, one row PER VINTAGE POINT.
+async function captureRevisionCsv(page, scope) {
+  const btn = page.locator(".st-key-provenance-revision-export button").first();
+  await btn.waitFor({ timeout: STEP_TIMEOUT });
+  const label = (await btn.innerText()).trim();
+  if (label !== "Download revision CSV") throw new Error(`${scope}: revision export label "${label}" != "Download revision CSV"`);
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: STEP_TIMEOUT }),
+    btn.click(),
+  ]);
+  const suggested = download.suggestedFilename();
+  const content = fs.readFileSync(await download.path(), "utf8");
+  const lines = content.split(/\r\n/).filter((l) => l.length > 0);
+  if (lines[0] !== REVISION_CSV_HEADER) throw new Error(`${scope}: revision CSV header != the pinned 15-column header`);
+  return { suggested, dataRows: lines.length - 1, content, lines };
+}
+
+// U09 changed-flow session on REAL data. The dev database has ZERO multi-vintage
+// groups (independently swept: evidence/U09/real-vintage-coverage.txt), so the
+// browser verifies the HONEST UNAVAILABLE state (a single vintage is unavailable,
+// never zero; the bar figure is empty) plus the gdp_real_growth DISJOINT-vintage
+// VERIFIED ALTERNATIVE (separate stored coverage spans, never a fabricated chain).
+// The synthetic +0.7 pp revision MATH is pinned in pytest (engine + views +
+// AppTest), not here. The revision explorer is pure client-side over the SAME
+// all-vintage obs the rows table fetched -> cache-neutral. Briefing NEVER clicked.
+async function runU09Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  let apiRequests = 0;
+  page.on("request", (r) => { if (r.url().includes("/observations")) apiRequests += 1; });
+
+  log(`session ${name} (u09-revision): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Step 1: Provenance tab -> USA / Consumer price inflation (a REAL single-vintage
+  // series). The revision explorer renders the honest unavailable state: every
+  // history row is single_vintage / "unavailable (single vintage)" (NEVER zero),
+  // the bar figure is EMPTY, the coverage-span alternative is offered, and the
+  // descriptive + first-stored disclosures render. Summary is preamble-FIRST.
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance-default`, shots, observations, { checkSummary: true });
+  await selectProvenance(page, "provenance-country", "USA", "u09-country");
+  await selectProvenance(page, "provenance-indicator", "Consumer price inflation", "u09-cpi");
+  const expCpi = provExpectation(await provObs("cpi_inflation", "USA"));
+  if (expCpi.nMulti !== 0) throw new Error(`real USA cpi has ${expCpi.nMulti} multi-vintage groups (expected 0)`);
+  if (expCpi.vintages.length !== 1) throw new Error(`real USA cpi vintages ${JSON.stringify(expCpi.vintages)} != 1`);
+  const revMd = await page.locator('[data-testid="stMarkdownContainer"]:visible')
+    .filter({ hasText: SUMMARY_PREAMBLE }).filter({ hasText: "Revision explorer" }).first().innerText();
+  if (!revMd.includes(SUMMARY_PREAMBLE)) throw new Error("revision summary does not embed the preamble");
+  const revLower = normText(revMd).toLowerCase();
+  for (const bad of ["causes", "causal effect identified", "proves that", "drives"]) {
+    if (revLower.includes(bad)) throw new Error(`revision summary makes a causal claim: "${bad}"`);
+  }
+  const caps = await visibleCaptions(page);
+  const capAll = caps.map(normText).join("\n");
+  for (const needle of [
+    "latest stored value minus the earliest comparable stored value", // REVISION_NOTE
+    "not a causal effect",
+    "not a confirmed first release", // FIRST_STORED_NOTE
+    "retrieval proxy",
+    "a revision is unavailable, not zero", // SINGLE_VINTAGE_NOTE
+    "revision needs at least 2 stored vintages", // no_multivintage_message rule
+  ]) {
+    if (!capAll.includes(needle)) throw new Error(`revision disclosure missing: "${needle}"`);
+  }
+  const alerts = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!alerts.includes("No observation period has more than one stored vintage")) throw new Error("NO_MULTIVINTAGE_NOTE alert missing");
+  const histGrid = await readGridByHeaders(page, REVISION_HISTORY_HEADERS, "u09-cpi-history");
+  // The glide-data-grid accessibility tree VIRTUALIZES rows: a tall table (66
+  // periods) only paints the visible window (~12 rows) at rest, so rows.length is
+  // the visible subset, NOT the total. aria-rowcount is the grid's OWN authoritative
+  // total (data rows + 1 header). The rendered row COUNT is verified against it; the
+  // visible rows are spot-checked for the unavailable display; EVERY period's content
+  // is verified comprehensively via the non-virtualized per-point CSV export (step 4).
+  if (histGrid.ariaRowCount !== expCpi.groups + 1) throw new Error(`cpi history aria-rowcount ${histGrid.ariaRowCount} != independent groups ${expCpi.groups} + 1 header`);
+  if (histGrid.rows.length === 0) throw new Error("cpi history grid painted no readable rows");
+  for (const row of histGrid.rows) {
+    // columns: Period,Unit,Vintages,FirstVintage,FirstValue,LatestVintage,LatestValue,Revision,Status,Source,SourceLink
+    if (row[2] !== "1") throw new Error(`cpi history Vintages "${row[2]}" != 1 (single vintage)`);
+    if (row[8] !== "single_vintage") throw new Error(`cpi history Status "${row[8]}" != single_vintage`);
+    if (row[7] !== "unavailable (single vintage)") throw new Error(`cpi history Revision "${row[7]}" != unavailable (single vintage) — never zero`);
+    if (row[7] === "0 pp" || row[7] === "0") throw new Error("cpi single-vintage revision rendered as ZERO (forbidden)");
+    if (!String(row[10]).includes("://")) throw new Error(`cpi history Source link not retained: "${row[10]}"`);
+  }
+  const chart1 = await extractRevisionChart(page);
+  if (chart1.shapes.length !== 0) throw new Error(`revision bar carries shapes (${chart1.shapes.length}) — excluded type`);
+  if (chart1.traces.length !== 0) throw new Error(`real single-vintage revision bar must be EMPTY, got ${chart1.traces.length} traces (no fabricated zero bars)`);
+  const covGrid = await readGridByHeaders(page, VINTAGE_COVERAGE_HEADERS, "u09-cpi-coverage");
+  if (covGrid.rows.length !== expCpi.coverage.length) throw new Error(`cpi coverage rows ${covGrid.rows.length} != ${expCpi.coverage.length}`);
+  const covRow = covGrid.rows[0];
+  if (covRow[0] !== "cpi_inflation" || covRow[1] !== expCpi.vintages[0] || Number(covRow[2]) !== expCpi.coverage[0].n_periods) throw new Error(`cpi coverage span ${JSON.stringify(covRow)} != independent ${JSON.stringify(expCpi.coverage[0])}`);
+  observations.push({ u09CpiUnavailable: { groups: expCpi.groups, vintages: expCpi.vintages, nMulti: expCpi.nMulti, historyAriaRowCount: histGrid.ariaRowCount, historyVisibleRows: histGrid.rows.length, barTraces: chart1.traces.length, coverageRows: covGrid.rows.length } });
+  await chartShot(page, "provenance-revision-chart", `${name}-step1-cpi-revision-bar-empty`, shots);
+  await fullShot(page, `${name}-step1-cpi-unavailable`, shots);
+  steps.push("cpi-single-vintage-unavailable-not-zero-empty-bar+coverage-alternative");
+
+  // Step 2: USA / Real GDP growth — the two DISJOINT vintages are offered as
+  // separate stored coverage spans (the verified alternative), NEVER merged into
+  // a revision chain: every period stays single vintage, the bar stays empty.
+  await selectProvenance(page, "provenance-indicator", "Real GDP growth", "u09-gdp");
+  const expGdp = provExpectation(await provObs("gdp_real_growth", "USA"));
+  if (expGdp.nMulti !== 0) throw new Error(`real USA gdp has ${expGdp.nMulti} multi-vintage groups (expected 0 — disjoint)`);
+  if (expGdp.vintages.length !== 2) throw new Error(`real USA gdp vintages ${JSON.stringify(expGdp.vintages)} != 2 disjoint`);
+  const gdpHist = await readGridByHeaders(page, REVISION_HISTORY_HEADERS, "u09-gdp-history");
+  // aria-rowcount is the authoritative total (rows virtualize; see step 1). Every
+  // period stays single vintage even though two disjoint vintages exist overall.
+  if (gdpHist.ariaRowCount !== expGdp.groups + 1) throw new Error(`gdp history aria-rowcount ${gdpHist.ariaRowCount} != ${expGdp.groups} + 1 header`);
+  if (gdpHist.rows.length === 0) throw new Error("gdp history grid painted no readable rows");
+  for (const row of gdpHist.rows) {
+    if (row[8] !== "single_vintage") throw new Error(`gdp history Status "${row[8]}" != single_vintage (no fabricated chain)`);
+    if (row[7] !== "unavailable (single vintage)") throw new Error(`gdp history Revision "${row[7]}" != unavailable`);
+  }
+  const gdpChart = await extractRevisionChart(page);
+  if (gdpChart.traces.length !== 0) throw new Error("gdp disjoint-vintage revision bar must be EMPTY (never a fabricated chain)");
+  const gdpCov = await readGridByHeaders(page, VINTAGE_COVERAGE_HEADERS, "u09-gdp-coverage");
+  if (gdpCov.rows.length !== 2) throw new Error(`gdp coverage rows ${gdpCov.rows.length} != 2 disjoint spans`);
+  for (let i = 0; i < 2; i++) {
+    const pin = expGdp.coverage[i], row = gdpCov.rows[i];
+    if (row[0] !== pin.indicator_id || row[1] !== pin.vintage || Number(row[2]) !== pin.n_periods || row[3] !== pin.first_period || row[4] !== pin.last_period)
+      throw new Error(`gdp coverage span ${i} ${JSON.stringify(row)} != independent ${JSON.stringify(pin)}`);
+  }
+  const gdpCaps = (await visibleCaptions(page)).map(normText).join("\n");
+  if (!gdpCaps.includes("disjoint") || !gdpCaps.includes("verified alternative")) throw new Error("gdp disjoint-vintage verified-alternative explanation missing");
+  observations.push({ u09GdpDisjointAlternative: { vintages: expGdp.vintages, groups: expGdp.groups, coverage: expGdp.coverage, barTraces: gdpChart.traces.length } });
+  await fullShot(page, `${name}-step2-gdp-disjoint-alternative`, shots);
+  steps.push("gdp-disjoint-vintages-verified-alternative-no-fabricated-chain");
+
+  // Step 3: cache neutrality — revisiting the SAME cpi selection is a cache hit:
+  // the revision explorer is pure client-side over the shared all-vintage fetch,
+  // so re-selecting cpi costs ZERO extra /observations requests.
+  const reqBeforeRevisit = apiRequests;
+  await selectProvenance(page, "provenance-indicator", "Consumer price inflation", "u09-cpi-revisit");
+  await readGridByHeaders(page, REVISION_HISTORY_HEADERS, "u09-cpi-revisit");
+  if (apiRequests !== reqBeforeRevisit) throw new Error(`cpi revisit cost ${apiRequests - reqBeforeRevisit} extra API requests (revision explorer must be cache-neutral)`);
+  observations.push({ u09CacheNeutrality: { extraApiRequests: apiRequests - reqBeforeRevisit } });
+  steps.push("cpi-revisit-cache-neutral-zero-extra-requests");
+
+  // Step 4: revision CSV export — pinned 15-column header, one row PER VINTAGE
+  // POINT (single vintage -> one row per period), every revision_delta EMPTY
+  // (unavailable, never a fabricated 0), n_vintages 1 throughout.
+  const csv = await captureRevisionCsv(page, "u09-revision-export");
+  if (csv.suggested !== "macropulse-revisions-cpi_inflation-USA.csv") throw new Error(`revision CSV filename ${csv.suggested} incorrect`);
+  if (csv.dataRows !== expCpi.rows) throw new Error(`revision CSV data rows ${csv.dataRows} != independent all-vintage rows ${expCpi.rows}`);
+  // The CSV is the NON-virtualized full audit: verify EVERY period's content here
+  // (the grid accessibility tree virtualizes rows, so the grid count is checked via
+  // aria-rowcount and the visible rows spot-checked; the CSV proves every row).
+  const expPeriods = new Set((await provObs("cpi_inflation", "USA")).map((r) => r.period));
+  const csvPeriods = new Set();
+  for (const line of csv.lines.slice(1)) {
+    const f = line.split(",");
+    if (f[0] !== "USA" || f[1] !== "cpi_inflation") throw new Error(`revision CSV row scope "${f[0]}/${f[1]}" != USA/cpi_inflation`);
+    if (f[13] !== "1") throw new Error(`revision CSV n_vintages "${f[13]}" != 1`);
+    if (f[14] !== "") throw new Error(`revision CSV single-vintage revision_delta "${f[14]}" != empty (unavailable, never 0)`);
+    csvPeriods.add(f[3]);
+  }
+  if (csvPeriods.size !== expPeriods.size || [...expPeriods].some((p) => !csvPeriods.has(p))) throw new Error(`revision CSV periods (${csvPeriods.size}) != independent API periods (${expPeriods.size}) — every period must be exported once`);
+  observations.push({ u09RevisionCsv: { suggested: csv.suggested, dataRows: csv.dataRows, distinctPeriods: csvPeriods.size, header: REVISION_CSV_HEADER } });
+  steps.push("revision-csv-export-per-point-unavailable-delta-empty");
+
+  // Step 5: mobile 390x844 — history + coverage grids render, the (empty) bar
+  // survives, no horizontal overflow, no stException.
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  await readGridByHeaders(page, REVISION_HISTORY_HEADERS, "u09-mobile-history");
+  await readGridByHeaders(page, VINTAGE_COVERAGE_HEADERS, "u09-mobile-coverage");
+  const mobChart = await extractRevisionChart(page);
+  if (mobChart.traces.length !== 0) throw new Error("mobile single-vintage revision bar must stay empty");
+  const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u09 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("stException on mobile revision panel");
+  const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
+  await page.screenshot({ path: mobileShot, fullPage: false });
+  shots.push(mobileShot);
+  observations.push({ u09MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-revision-no-overflow");
+
+  // Step 6: revisit all tabs; briefing inspected only (NO paid generation).
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison`, shots, observations, { checkSummary: true });
+  await clickTab(page, RESEARCH_TAB, `${name}-research`, shots, observations, { checkSummary: true });
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview`, shots, observations);
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  observations.push({ u09TotalApiRequests: apiRequests });
+  steps.push("all-tabs-revisited-briefing-inspected-only");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u09-revision",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // One isolated session. mode: 'cold' | 'warm-switch' | 'asset-block'.
 async function runSession(browser, name, { mode, mobile = false }) {
   const context = await browser.newContext({ viewport: DESKTOP });
@@ -3565,6 +3884,9 @@ function sessionPassed(r) {
     results.push(await runU07Session(browser, "u07-research-lab"));
     // U08: the regression-and-period-comparison changed flow on real data.
     results.push(await runU08Session(browser, "u08-regression"));
+    // U09: the revision-explorer changed flow on real data (honest unavailable
+    // state + gdp disjoint-vintage verified alternative; synthetic math in pytest).
+    results.push(await runU09Session(browser, "u09-revision"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -3584,7 +3906,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 12) failed = true; // a session never completed
+  if (results.length < 13) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -3604,6 +3926,7 @@ function sessionPassed(r) {
     u06IndexedFlow: results.some((r) => r.mode === "u06-indexed"),
     u07ResearchLabFlow: results.some((r) => r.mode === "u07-research-lab"),
     u08RegressionFlow: results.some((r) => r.mode === "u08-regression"),
+    u09RevisionFlow: results.some((r) => r.mode === "u09-revision"),
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,

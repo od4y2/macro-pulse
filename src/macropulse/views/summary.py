@@ -27,6 +27,7 @@ Governance carried through:
 from __future__ import annotations
 
 from macropulse.views.assembly import (
+    _fmt_value,
     comparison_matrix,
     country_view_rows,
     covered_countries,
@@ -35,8 +36,10 @@ from macropulse.views.assembly import (
 )
 from macropulse.views.labels import (
     ASSUMPTIONS_NOTE,
+    CONFLICTING_TIMESTAMP_NOTE,
     COVARIANCE_NOTE,
     NO_CAUSAL_NOTE,
+    REVISION_NOTE,
     SAMPLE_POLICY_NOTE,
     WINDOW_NOTE,
     _fit_ci_text,
@@ -51,6 +54,7 @@ from macropulse.views.labels import (
     quality_badge,
 )
 from macropulse.views.naming import display_name, unit_display
+from macropulse.views.revisions import RevisionChain, revision_delta_display
 
 # Rendered above the text summary so a reader knows it is the component-free
 # fallback, not a duplicate of the chart.
@@ -593,4 +597,75 @@ def window_comparison_summary(sample, window_fits) -> str:
             f"R² {_fit_estimate_text(fit, fit.r_squared)} · status {fit.status}"
         )
     lines.append(WINDOW_NOTE)
+    return "\n".join(lines)
+
+
+# --- U09: revision explorer fallback (component-free, rendered FIRST) -------------
+
+
+def revision_text_summary(chains: list[RevisionChain]) -> str:
+    """Component-free fallback for the U09 revision explorer, rendered FIRST.
+
+    Starts with ``SUMMARY_PREAMBLE``, then names the selection (country /
+    indicator / unit), the chain count and how many chains carry a comparable
+    revision (status ok), and one bullet per period: first stored -> latest
+    stored vintage and value at FULL precision (``assembly._fmt_value`` -
+    missing named with its reason, never blank or zero) plus the revision via
+    B's ``revision_delta_display`` (single vintage -> "unavailable (single
+    vintage)", NEVER a zero; a genuine 0.0 revision reads "0 pp"). A flagged
+    timestamp conflict is disclosed verbatim. Closes with REVISION_NOTE (the
+    no-causal / no-forecast caveat). Empty chains -> an honest "no stored
+    vintages" summary, still preamble-first. ``chains`` are B's RevisionChain
+    objects (attribute access). Pure: no component bundle, no I/O, no clock;
+    deterministic.
+    """
+    if not chains:
+        lines = [
+            SUMMARY_PREAMBLE,
+            (
+                "**Revision explorer** — no stored vintages for this "
+                "selection; no revision can be computed (unavailable, "
+                "never zero)."
+            ),
+            REVISION_NOTE,
+        ]
+        return "\n".join(lines)
+    countries = sorted({c.country_iso3 for c in chains})
+    indicators = sorted({c.indicator_id for c in chains})
+    units = sorted({c.unit for c in chains})
+    n_ok = sum(1 for c in chains if c.status == "ok")
+    chain_word = "chain" if len(chains) == 1 else "chains"
+    lines = [
+        SUMMARY_PREAMBLE,
+        (
+            f"**Revision explorer** — {', '.join(countries)} · "
+            f"{', '.join(_pair_indicator_name(i) for i in indicators)} "
+            f"({', '.join(unit_display(u) for u in units)}):"
+        ),
+        (
+            f"- **Chains** {len(chains)} period {chain_word} · {n_ok} with a "
+            "comparable revision (status ok)"
+        ),
+    ]
+    for c in chains:
+        unit = unit_display(c.unit)
+        if c.first_stored is None or c.latest_stored is None:
+            lines.append(
+                f"- **{c.period}** ({unit}): no stored vintage - revision "
+                f"{revision_delta_display(c)}"
+            )
+            continue
+        first, latest = c.first_stored, c.latest_stored
+        first_text = _fmt_value(first.value, first.missing_reason)
+        latest_text = _fmt_value(latest.value, latest.missing_reason)
+        vintage_word = "vintage" if c.n_vintages == 1 else "vintages"
+        lines.append(
+            f"- **{c.period}** ({unit}, {c.n_vintages} {vintage_word}): "
+            f"first stored {first.vintage} {first_text} -> "
+            f"latest stored {latest.vintage} {latest_text} · "
+            f"revision {revision_delta_display(c)}"
+        )
+    if any(c.timestamp_conflict for c in chains):
+        lines.append(CONFLICTING_TIMESTAMP_NOTE)
+    lines.append(REVISION_NOTE)
     return "\n".join(lines)

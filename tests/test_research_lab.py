@@ -525,7 +525,13 @@ def test_research_lab_incompatible_frequency_guard_no_chart(dash_env) -> None:
     assert "policy_rate" in info and "monthly" in info
     assert "cpi_inflation" in info and "annual" in info
     assert "research-lab-chart" not in _chart_keys(at)
-    assert not at.get("download_button")
+    # The guard offers NO research-lab export. Scoped to research-lab keys: U09
+    # adds a legitimate Provenance-tab revision CSV export (rendered app-wide by
+    # AppTest), so the invariant is "no RESEARCH-LAB download button", not "no
+    # download button anywhere". The research-lab guard itself is unchanged.
+    assert not [
+        b for b in at.get("download_button") if (b.key or "").startswith("research-lab")
+    ]
     assert at.checkbox(key="research-lab-aggregate") is not None
     assert at.checkbox(key="research-lab-aggregate").value is False
 

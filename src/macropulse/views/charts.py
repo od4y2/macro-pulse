@@ -54,9 +54,10 @@ from datetime import date
 import plotly.graph_objects as go
 
 from macropulse.case_study.macro_episodes import MACRO_EPISODES
-from macropulse.views.annotations import apply_overlays, episode_overlays
+from macropulse.views.annotations import CALLOUT_Y, apply_overlays, episode_overlays
 from macropulse.views.assembly import _fmt_value, bridge_pairs, isolated_point_indices
-from macropulse.views.naming import unit_display
+from macropulse.views.labels import OBSERVED_PERIODS_LIST_MAX
+from macropulse.views.naming import TITLE_LINE_CHARS, unit_display, wrap_lines
 from macropulse.views.regression import fitted_line
 from macropulse.views.theme import (
     ACCENT,
@@ -753,3 +754,124 @@ __all__ = [
     "line_chart",
     "scatter_chart",
 ]
+
+
+# --- U09: revision bars (Provenance revision explorer; EXCLUDED chart type) ------
+
+
+def revision_bar(rows: list[dict], title: str, unit_title: str) -> go.Figure:
+    """One bar per period with a comparable revision: latest minus earliest.
+
+    ``rows`` are ``revisions.revision_bar_rows`` output (period, delta,
+    status, unit). The caller may add the history table's ``source`` to a
+    row so the hover matches the table; a row without one names "not
+    provided" - a source is never invented.
+
+    Governance:
+
+    - ONE go.Bar trace of the OK deltas only (``delta is not None``):
+      x = period in row order (categorical axis), y = the RAW delta - a
+      downward correction draws below the zero baseline, never shifted,
+      rounded or zero-filled; a genuine 0.0 revision (identical repeated
+      values) IS a bar, distinct from an unavailable period;
+    - an unavailable period (delta None: single_vintage / no_comparable /
+      empty) is NEVER plotted as a fabricated 0 - the periods are named in
+      an annotation above the plot (and in the caller's caption/history
+      table); beyond ``OBSERVED_PERIODS_LIST_MAX`` they are counted and
+      named in the history table instead;
+    - customdata carries period / full-precision delta (``repr``) / status /
+      source per bar, so the chart matches the history table;
+    - zero-row or all-unavailable input returns an honest EMPTY figure (no
+      bars, no raise) - the caller renders the unavailable note;
+    - EXCLUDED chart type (the U04.1/U05 policy, carried into U09): NO
+      display-mode parameter, NO episode bands and NO ``layout.shapes`` -
+      a categorical period axis of revision deltas has no rendered time
+      window to band. Single-series accent ink (the ``line_chart``
+      single-series precedent); validated theme tokens only.
+    """
+    ok = [r for r in rows if r["delta"] is not None]
+    unavailable = [r for r in rows if r["delta"] is None]
+    fig = go.Figure()
+    if ok:
+        fig.add_trace(
+            go.Bar(
+                x=[r["period"] for r in ok],
+                y=[r["delta"] for r in ok],  # raw deltas; negatives below zero
+                marker={"color": ACCENT},
+                customdata=[
+                    [
+                        r["period"],
+                        repr(r["delta"]),
+                        r["status"],
+                        r.get("source") or "not provided",
+                    ]
+                    for r in ok
+                ],
+                hovertemplate=(
+                    "%{customdata[0]}<br>"
+                    "revision: %{customdata[1]}<br>"
+                    "status: %{customdata[2]}<br>"
+                    "source: %{customdata[3]}"
+                    "<extra></extra>"
+                ),
+                # One trace over periods: identity rides the title and the
+                # caller's caption, so no legend box (the bar_chart precedent).
+                showlegend=False,
+            )
+        )
+    fig.update_layout(**layout_update(title, unit_title))
+    fig.update_xaxes(type="category")
+    # Revisions cross zero (downward corrections): the zero baseline must be
+    # visible, not guessed (the bar_chart mark spec).
+    fig.update_yaxes(zeroline=True)
+    if not rows:
+        note = "No revision bars to draw - no stored revision chains."
+    elif unavailable:
+        if len(unavailable) <= OBSERVED_PERIODS_LIST_MAX:
+            named = "; ".join(r["period"] for r in unavailable)
+        else:
+            named = f"{len(unavailable)} periods (each named in the history table)"
+        note = f"Unavailable revision (named, never zero): {named}"
+    else:
+        note = None
+    if note is not None:
+        # Word-wrapped here because Plotly does not wrap long lines.
+        wrapped = "<br>".join(wrap_lines(note, TITLE_LINE_CHARS))
+        if ok:
+            # Bars present: name the unavailable periods ABOVE the plot in the
+            # top-margin headroom (the episode-callout placement), clear of the
+            # bars themselves.
+            fig.add_annotation(
+                x=0.01,
+                y=CALLOUT_Y,
+                xref="paper",
+                yref="paper",
+                xanchor="left",
+                yanchor="bottom",
+                text=wrapped,
+                showarrow=False,
+                font={"size": 11, "color": INK_SECONDARY},
+            )
+        else:
+            # EMPTY figure (no comparable revision): center the honest note in
+            # the plot area so it can never cross the title. Capture review
+            # caught the multi-line note at CALLOUT_Y colliding with the title
+            # on the real single-vintage / disjoint-vintage screens; an empty
+            # plot has no bars to overlap, so the center is the clear place.
+            fig.add_annotation(
+                x=0.5,
+                y=0.5,
+                xref="paper",
+                yref="paper",
+                xanchor="center",
+                yanchor="middle",
+                text=wrapped,
+                showarrow=False,
+                font={"size": 11, "color": INK_SECONDARY},
+            )
+    return fig
+
+
+# U09: the revision builder joins the public surface additively - the frozen
+# __all__ literal above stays byte-unchanged.
+__all__ += ["revision_bar"]

@@ -1,0 +1,6 @@
+=== ruff check (9 U09-changed Python files) ===
+All checks passed!
+check exit=0
+=== ruff format --check ===
+9 files already formatted
+format exit=0
