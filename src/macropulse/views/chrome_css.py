@@ -5,6 +5,14 @@ from the ``views.theme`` tokens (one source of truth shared with the
 charts and ``.streamlit/config.toml``), so a palette change never forks
 between CSS and Plotly.
 
+U16 density pass (2026-12-15): a compact financial-research first screen -
+tighter block rhythm, compact metric cards (value kept clearly legible),
+denser-but-readable captions (leading >= 1.4), a clean collapsible
+treatment for technical-info expanders, and comfortable mobile cards /
+chart-mode entry at 390px. The pass only ADDS rules: every first-round
+rule below is preserved verbatim, and where a value is tightened the
+later declaration wins by cascade order (noted inline).
+
 Selector policy (user constraints, 2026-11-01):
 
 - Only stable hooks: Streamlit ``data-testid`` attributes (including the
@@ -146,6 +154,77 @@ h1 {{
   margin: 0.25rem 0;
 }}
 
+/* --- U16 density pass: compact financial-research first screen --------------- */
+/* Tighter block rhythm (8px) so the four 2x2 cards + their date captions fit
+   above the desktop fold. The first-round 0.75rem rule above is preserved;
+   this later declaration wins by cascade order. */
+[data-testid="stVerticalBlock"] {{
+  gap: 0.5rem;
+}}
+
+/* Metric cards: compact internal spacing, value kept clearly legible
+   (1.375rem ~ 20.6px at the 15px root; the native sans metric face, not the
+   display serif). The value markdown inherits the container font
+   (Streamlit inheritFont); the label markdown carries its own font-size,
+   so it is sized through its stable testid. */
+[data-testid="stMetricLabel"] [data-testid="stMarkdownContainer"] {{
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: {INK_SECONDARY};
+}}
+
+[data-testid="stMetricLabel"] p,
+[data-testid="stMetricValue"] p {{
+  margin: 0;
+}}
+
+[data-testid="stMetricValue"] {{
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: {INK};
+  padding-bottom: 0.125rem;
+}}
+
+[data-testid="stMetricDelta"] {{
+  font-size: 0.8125rem;
+  padding: 0.0625rem 0.375rem;
+}}
+
+/* Captions (card date/change lines): a touch denser; leading stays >= 1.4
+   for readability. Overrides the 1.55 above by cascade order. */
+[data-testid="stCaptionContainer"] {{
+  line-height: 1.45;
+}}
+
+/* Expanders (collapsible technical info): compact summary, a hairline
+   separator over the details, and a light token wash on hover. The
+   container's hairline border and 6px radius already come from the theme
+   config (borderColor / baseRadius) and are NOT repeated here. Nothing is
+   hidden - the native chevron, summary and content all stay visible. */
+[data-testid="stExpander"] summary {{
+  padding: 0.5rem 0.75rem;
+}}
+
+[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] {{
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: {INK};
+}}
+
+[data-testid="stExpander"] summary:hover {{
+  background-color: {SELECTED};
+}}
+
+[data-testid="stExpander"] summary:hover [data-testid="stMarkdownContainer"] {{
+  color: {ACCENT_HOVER};
+}}
+
+[data-testid="stExpanderDetails"] {{
+  padding: 0.5rem 0.75rem 0.625rem;
+  border-top: 1px solid {BORDER};
+}}
+
 /* --- narrow screens ---------------------------------------------------------- */
 /* 390px-class widths: trim container padding and tab padding so nothing
    overlaps or forces horizontal page scroll (wide tables keep scrolling
@@ -160,6 +239,37 @@ h1 {{
   [data-testid="stTab"] {{
     font-size: 0.875rem;
     padding: 0.5rem 0.625rem;
+  }}
+
+  /* U16: cards and the in-page chart-mode entry stay comfortable at
+     390px. The mode radio options wrap and keep a full tap target; long
+     unbroken text (sparkline glyphs, source URLs) wraps instead of
+     forcing horizontal page scroll. */
+  [data-testid="stMetricValue"] {{
+    font-size: 1.25rem;
+  }}
+
+  [data-testid="stExpander"] summary {{
+    padding: 0.5rem 0.625rem;
+  }}
+
+  [data-testid="stExpanderDetails"] {{
+    padding: 0.5rem 0.625rem 0.625rem;
+  }}
+
+  [data-testid="stRadio"] [role="radiogroup"] {{
+    flex-wrap: wrap;
+    gap: 0.375rem 0.75rem;
+  }}
+
+  [data-testid="stRadio"] [role="radiogroup"] label {{
+    min-height: 2.25rem;
+    padding: 0.25rem 0.375rem;
+  }}
+
+  [data-testid="stCaptionContainer"],
+  [data-testid="stMarkdownContainer"] {{
+    overflow-wrap: anywhere;
   }}
 }}
 """

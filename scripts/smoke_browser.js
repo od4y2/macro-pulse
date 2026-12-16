@@ -1507,6 +1507,7 @@ async function extractComparisonChart(page, key) {
       connectgaps: t.connectgaps,
       showlegend: t.showlegend,
       hoverinfo: t.hoverinfo || null,
+      dash: (t.line && t.line.dash) || null,
       x: Array.from(t.x || []),
       y: Array.from(t.y || []),
       z: t.z ? Array.from(t.z, (row) => Array.from(row)) : null,
@@ -4935,6 +4936,470 @@ async function runU15Session(browser, name) {
   };
 }
 
+// --- U16: dashboard / research UX (first screen, mobile mode entry, basis) ----
+
+// The U16 acceptance: the four headline cards AND their dates sit above the
+// 1440x900 desktop fold WITHOUT scrolling or expanding any detail. The cards
+// are a 2x2 grid, so BOTH rows must fit. Measured from the live render (the
+// directive requires inspecting actual pixels, not a layout assumption).
+async function assertOverviewFold(page, cards, observations) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(600);
+  const data = await page.evaluate((cardCaptions) => {
+    const vis = (el) => el.getClientRects().length > 0;
+    const metrics = [...document.querySelectorAll('[data-testid="stMetric"]')].filter(vis);
+    const caps = [...document.querySelectorAll('[data-testid="stCaptionContainer"]')].filter(vis);
+    const box = (el) => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; };
+    const metricBoxes = metrics.map((el) => ({ text: (el.textContent || "").trim().slice(0, 48), ...box(el) }));
+    const dateBoxes = cardCaptions.map((c) => {
+      const el = caps.find((x) => (x.textContent || "").includes(c));
+      return el ? { caption: c.slice(0, 40), found: true, ...box(el) } : { caption: c.slice(0, 40), found: false };
+    });
+    return { vh: window.innerHeight, metricBoxes, dateBoxes };
+  }, cards.map((c) => c.caption));
+  const above = data.metricBoxes.filter((b) => b.top >= 0 && b.bottom <= data.vh);
+  if (data.metricBoxes.length !== cards.length || above.length !== cards.length)
+    throw new Error(`u16 fold: ${above.length}/${data.metricBoxes.length} metrics above the ${data.vh}px fold (need ${cards.length}): ${JSON.stringify(data.metricBoxes)}`);
+  for (const d of data.dateBoxes) {
+    if (!d.found) throw new Error(`u16 fold: date caption not found: "${d.caption}"`);
+    if (!(d.top >= 0 && d.bottom <= data.vh))
+      throw new Error(`u16 fold: date caption below the ${data.vh}px fold: ${JSON.stringify(d)}`);
+  }
+  observations.push({ u16OverviewFold: data });
+  log(`u16 overview fold: ${cards.length} cards + dates above ${data.vh}px`);
+}
+
+// Independent common-annual expectation from the live API (mirrors
+// views.annual_comparison: max-vintage per (year, month), only years with all
+// 12 months OBSERVED, common = complete for EVERY selected economy).
+async function annualMeanExpectation(indicatorId, countries) {
+  const perCountry = {};
+  for (const c of countries) {
+    const rows = await apiObs(indicatorId, c);
+    const byYear = new Map();
+    for (const r of rows) {
+      if (r.frequency !== "monthly") continue;
+      const y = Number(r.period.slice(0, 4)), m = Number(r.period.slice(5, 7));
+      if (!byYear.has(y)) byYear.set(y, new Map());
+      byYear.get(y).set(m, r.value);
+    }
+    const complete = [];
+    for (const [y, months] of byYear) {
+      const observed = [...months.values()].filter((v) => v !== null);
+      if (observed.length === 12) complete.push({ year: y, mean: observed.reduce((s, v) => s + v, 0) / 12 });
+    }
+    complete.sort((a, b) => a.year - b.year);
+    perCountry[c] = complete;
+  }
+  const sets = countries.map((c) => new Set(perCountry[c].map((e) => e.year)));
+  const common = [...sets[0]].filter((y) => sets.every((s) => s.has(y))).sort((a, b) => a - b);
+  return { perCountry, common, latest: common.length ? common[common.length - 1] : null };
+}
+
+// Drive the NEW in-page mobile chart-mode radio (key chart-display-mode-inline,
+// inside the "Chart display mode" expander in the MAIN area - reachable on a
+// phone without opening the collapsed sidebar). Syncs the sidebar selectbox.
+async function setInlineDisplayMode(page, label, observations, scope) {
+  const group = page.locator(".st-key-chart-display-mode-inline").first();
+  const exp = page.locator('[data-testid="stExpander"]').filter({ has: page.locator(".st-key-chart-display-mode-inline") }).first();
+  await exp.waitFor({ timeout: STEP_TIMEOUT });
+  await exp.scrollIntoViewIfNeeded().catch(() => {});
+  const opts = group.locator('[data-testid="stRadioOption"]');
+  if (!(await opts.first().isVisible().catch(() => false))) {
+    await exp.locator("summary").click();
+    await opts.first().waitFor({ state: "visible", timeout: STEP_TIMEOUT });
+  }
+  const texts = await opts.evaluateAll((els) => els.map((el) => (el.textContent || "").trim()));
+  if (!sameJson(texts, MODE_LABELS))
+    throw new Error(`inline mode options ${JSON.stringify(texts)} != ${JSON.stringify(MODE_LABELS)}`);
+  await opts.nth(MODE_LABELS.indexOf(label)).click();
+  await page.waitForFunction((lbl) => {
+    const els = [...document.querySelectorAll('.st-key-chart-display-mode-inline [data-testid="stRadioOption"]')];
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return hit && (hit.textContent || "").trim() === lbl;
+  }, label, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1500);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after inline mode switch to "${label}" (${scope})`);
+  observations.push({ inlineDisplayModeSwitch: scope, label, stExceptionWidgets: exc });
+  log(`inline chart mode -> ${label} (${scope})`);
+}
+
+// Toggle a keyed checkbox to a target state (idempotent; content-confirmed).
+async function setKeyedCheckbox(page, key, checked, observations, scope) {
+  const cb = page.locator(`.st-key-${key}`).first();
+  await cb.waitFor({ timeout: STEP_TIMEOUT });
+  await cb.scrollIntoViewIfNeeded().catch(() => {});
+  const input = cb.locator('input[type="checkbox"]').first();
+  if ((await input.isChecked()) !== checked) {
+    await cb.click();
+    await page.waitForTimeout(2200);
+  }
+  if ((await input.isChecked()) !== checked) throw new Error(`checkbox ${key} did not reach ${checked} (${scope})`);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after checkbox ${key} (${scope})`);
+  observations.push({ keyedCheckbox: scope, key, checked, stExceptionWidgets: exc });
+}
+
+// U16 research results-first: the fit table renders BEFORE the matched-pairs
+// and exclusions tables. Streamlit does NOT emit .st-key- wrappers for
+// st.dataframe (only widgets/plotly/buttons), so the three tables are located
+// by their sr-only accessibility-grid header signatures (column_config DISPLAY
+// labels) and ordered by live vertical position. The sr-only grid IS
+// horizontally virtualized (trailing columns such as "status" drop out of the
+// rendered window), so the fit table is matched by its stable LEFT prefix
+// n/slope/intercept + "Pearson r" — unique vs the window table ("window" first).
+async function assertResearchResultsOrder(page, observations) {
+  const scan = () => {
+    const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
+    const isFit = (h) => h[0] === "n" && h[1] === "slope" && h[2] === "intercept" && h.includes("Pearson r");
+    const out = { fit: null, pairs: null, excl: null };
+    for (const df of document.querySelectorAll('[data-testid="stDataFrame"]')) {
+      const grid = df.querySelector('[role="grid"]');
+      if (!grid) continue;
+      const h = [...grid.querySelectorAll('[role="columnheader"]')].map((x) => norm(x.textContent));
+      const top = df.getBoundingClientRect().top;
+      if (isFit(h)) out.fit = top;
+      else if (h[0] === "Country" && h.includes("X value") && h.includes("X evidence")) out.pairs = top;
+      else if (h[0] === "Country" && h.includes("Leg") && h.includes("Reason") && h.includes("Detail")) out.excl = top;
+    }
+    return out;
+  };
+  await page.waitForFunction(() => {
+    const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
+    const isFit = (h) => h[0] === "n" && h[1] === "slope" && h[2] === "intercept" && h.includes("Pearson r");
+    let fit = false, pairs = false, excl = false;
+    for (const df of document.querySelectorAll('[data-testid="stDataFrame"]')) {
+      const grid = df.querySelector('[role="grid"]');
+      if (!grid) continue;
+      const h = [...grid.querySelectorAll('[role="columnheader"]')].map((x) => norm(x.textContent));
+      if (isFit(h)) fit = true;
+      else if (h[0] === "Country" && h.includes("X value") && h.includes("X evidence")) pairs = true;
+      else if (h[0] === "Country" && h.includes("Leg") && h.includes("Reason") && h.includes("Detail")) excl = true;
+    }
+    return fit && pairs && excl;
+  }, null, { timeout: STEP_TIMEOUT });
+  const order = await page.evaluate(scan);
+  if (order.fit === null || order.pairs === null || order.excl === null)
+    throw new Error(`u16 research: fit/pairs/exclusions tables not all present: ${JSON.stringify(order)}`);
+  if (!(order.fit < order.pairs && order.pairs < order.excl))
+    throw new Error(`u16 research results not first: ${JSON.stringify(order)}`);
+  observations.push({ u16ResearchResultsOrder: order });
+  log(`u16 research order: fit ${Math.round(order.fit)} < pairs ${Math.round(order.pairs)} < exclusions ${Math.round(order.excl)}`);
+}
+
+// Failed chart bundle (isolated context): the Plotly JS bundle is route-blocked
+// and the COMPACT U16 Overview must still show the component-free native
+// summary + the four headline cards (no stException). The blocked asset's
+// console/page noise is recorded as an observation, never a session failure.
+async function assertOverviewFallbackUnderPlotlyBlock(browser, name, shots, observations) {
+  const ctx = await browser.newContext({ viewport: DESKTOP });
+  await ctx.route(/plotly/i, (route) => route.abort());
+  const rec = attachRecorder(ctx, `${name}-plotly-block`);
+  const page = await ctx.newPage();
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  await page.locator('[data-testid="stMetric"]:visible').filter({ hasText: USA_CARDS[0].value }).first().waitFor({ timeout: STEP_TIMEOUT });
+  const preamble = await page.getByText(SUMMARY_PREAMBLE, { exact: false }).count();
+  const valueBullets = await page.locator('[data-testid="stMarkdownContainer"]').filter({ hasText: /vintage/ }).count();
+  const metrics = await visibleText(page, '[data-testid="stMetric"]');
+  const exc = await page.locator('[data-testid="stException"]').count();
+  const plotly = await page.locator(".js-plotly-plot:visible").count();
+  const file = path.join(EVID_DIR, `${name}-overview-plotly-blocked.png`);
+  await page.screenshot({ path: file, fullPage: true });
+  shots.push(file);
+  observations.push({
+    u16PlotlyBlockedFallback: { preamble, valueBullets, plotlyVisible: plotly, stExceptionWidgets: exc, consoleErrors: rec.consoleErrors.length, pageErrors: rec.pageErrors.length },
+  });
+  await ctx.close();
+  if (preamble === 0 || valueBullets === 0) throw new Error("u16: native summary missing under a blocked Plotly bundle");
+  for (const c of USA_CARDS) if (!metrics.includes(c.value)) throw new Error(`u16: card "${c.label}" value missing under a blocked Plotly bundle`);
+  if (exc > 0) throw new Error("u16: stException under a blocked Plotly bundle");
+  log(`u16 plotly-blocked fallback: preamble=${preamble} valueBullets=${valueBullets} cards=4 plotly=${plotly} exceptions=${exc}`);
+}
+
+// U16 changed-flow session on REAL data: the compact first screen (four cards
+// + dates above the desktop fold, collapsible technical detail, decorative
+// sparkline, native fallback first), the obvious in-page mobile chart-mode
+// entry synced two ways, the preserved Brazil 5-point 0/0/4 bridges, the
+// monthly common-annual basis (derived 12-month mean vs an independent API
+// calculation, definition + incompatible coverage + no-common state), the
+// mixed latest-date notice, research results-before-tables with byte-identical
+// exports across modes, the collapsed provenance full-vintage table, and a
+// blocked-Plotly-bundle fallback check. Before/after desktop + mobile captures.
+// Briefing inspected only (no paid generation).
+async function runU16Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  let apiRequests = 0;
+  page.on("request", (r) => { if (r.url().includes("/observations")) apiRequests += 1; });
+
+  log(`session ${name} (u16-dashboard-ux): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  await page.waitForFunction((n) => document.querySelectorAll('[role="tab"]').length >= n, TABS.length + 1, { timeout: STEP_TIMEOUT });
+  steps.push("initial-load");
+
+  // --- (1) Overview first screen: four cards + dates above the desktop fold ---
+  await assertOverviewActive(page, "u16-entry", USA_CARDS[0].value, observations);
+  await assertOverviewCards(page, "u16-USA", USA_CARDS, observations);
+  await assertOverviewFold(page, USA_CARDS, observations);
+  // Collapsible technical detail + the decorative TEXT sparkline (no 5th figure).
+  for (const title of ["Card details — frequency, vintage, evidence, quality", "Methodology & reading guide"]) {
+    const n = await page.locator('[data-testid="stExpander"]').filter({ hasText: title }).count();
+    if (n < 1) throw new Error(`u16 overview expander missing: "${title}"`);
+  }
+  const sparkGlyphs = await page.locator('[data-testid="stCaptionContainer"]:visible').evaluateAll((els) =>
+    els.some((el) => { const t = (el.textContent || "").trim(); return t.length >= 2 && /^[▁▂▃▄▅▆▇█·]+$/.test(t); }));
+  if (!sparkGlyphs) throw new Error("u16 overview: no decorative unicode sparkline caption rendered");
+  observations.push({ u16OverviewSparkline: sparkGlyphs });
+  await assertTextSummary(page, OVERVIEW_TAB, observations, { requireValue: true });
+  await assertTrendCharts(page, "u16-USA", 4, observations);
+  await fullShot(page, `${name}-overview-desktop-after`, shots);
+  steps.push("overview-four-cards+dates-above-fold+sparkline+native-first");
+
+  // --- (2) Missing rates: BRA policy rate is an explicit Unavailable card ---
+  await selectEconomy(page, "BRA");
+  await assertOverviewCards(page, "u16-BRA", BRA_CARDS, observations);
+  await assertTrendCharts(page, "u16-BRA", 3, observations);
+  await fullShot(page, `${name}-overview-bra-unavailable`, shots);
+  await selectEconomy(page, "USA");
+  await assertOverviewCards(page, "u16-USA-restored", USA_CARDS, observations);
+  steps.push("bra-unavailable-policy-rate");
+
+  // --- (3) Mobile 390x844: in-page chart-mode entry, no sidebar, no overflow ---
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  let overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u16 mobile overview overflow: ${JSON.stringify(overflow)}`);
+  const mobCaps = await visibleText(page, '[data-testid="stCaptionContainer"]');
+  if (!mobCaps.includes(SUMMARY_PREAMBLE)) throw new Error("u16 mobile: native summary missing");
+  // The in-page radio defaults to Continuous Segments and offers the three modes.
+  const inlineGroup = page.locator(".st-key-chart-display-mode-inline").first();
+  const inlineExp = page.locator('[data-testid="stExpander"]').filter({ has: page.locator(".st-key-chart-display-mode-inline") }).first();
+  await inlineExp.scrollIntoViewIfNeeded().catch(() => {});
+  if (!(await inlineGroup.locator('[data-testid="stRadioOption"]').first().isVisible().catch(() => false))) {
+    await inlineExp.locator("summary").click();
+    await inlineGroup.locator('[data-testid="stRadioOption"]').first().waitFor({ state: "visible", timeout: STEP_TIMEOUT });
+  }
+  const inlineDefault = await inlineGroup.locator('[data-testid="stRadioOption"]').evaluateAll((els) => {
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return hit ? (hit.textContent || "").trim() : null;
+  });
+  if (inlineDefault !== "Continuous Segments") throw new Error(`u16 mobile inline default "${inlineDefault}" != Continuous Segments`);
+  await setInlineDisplayMode(page, "Connect All Observations", observations, "u16-mobile-connect-all");
+  if (!(await noteVisible(page))) throw new Error("u16 mobile: CONNECT_ALL_NOTE did not reach the main area");
+  if ((await displayModeValue(page)) !== "Connect All Observations") throw new Error("u16 mobile: inline radio did not sync the sidebar selectbox");
+  await setInlineDisplayMode(page, "Observed Points", observations, "u16-mobile-observed");
+  if ((await displayModeValue(page)) !== "Observed Points") throw new Error("u16 mobile: observed-points sync failed");
+  await setInlineDisplayMode(page, "Continuous Segments", observations, "u16-mobile-restore");
+  overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u16 mobile mode-entry overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("u16 mobile: stException on the overview mode entry");
+  const mobShot = path.join(EVID_DIR, `${name}-overview-mobile-after.png`);
+  await page.screenshot({ path: mobShot, fullPage: false });
+  shots.push(mobShot);
+  observations.push({ u16MobileOverview: MOBILE, ...overflow, inlineDefault, stExceptionWidgets: mobExc });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-in-page-chart-mode-entry-synced-no-overflow");
+
+  // --- (4) Preserved Brazil 5-point survey: 0 / 0 / 4 gap bridges via the radio ---
+  await clickTab(page, COUNTRY_TAB, `${name}-country-bra`, shots, observations, { checkSummary: true });
+  await selectCountry(page, "BRA");
+  const surveyRows = await apiObs("account_ownership_pct", "BRA");
+  const surveyObserved = surveyRows.filter((r) => r.value !== null).length;
+  if (surveyObserved !== 5) throw new Error(`u16 BRA survey observed ${surveyObserved} != 5`);
+  const surveyBridges = expectedBridges(surveyRows).length;
+  if (surveyBridges !== 4) throw new Error(`u16 BRA survey expected bridges ${surveyBridges} != 4`);
+  const countryChart = () => extractComparisonChart(page, "country-view-chart");
+  const waitBridges = (n) => page.waitForFunction((count) => {
+    const el = document.querySelector(".st-key-country-view-chart .js-plotly-plot");
+    if (!el || el.getClientRects().length === 0) return false;
+    return (el.data || []).filter((t) => t.mode === "lines" && t.hoverinfo === "skip" && t.x.length === 2).length === count;
+  }, n, { timeout: STEP_TIMEOUT });
+  // Continuous (default): one analytical line, ZERO bridges.
+  await waitBridges(0);
+  let cc = await countryChart();
+  if (cc.traces.filter(isAnalytical).length !== 1) throw new Error("u16 BRA continuous: analytical line missing");
+  if (cc.traces.filter(isBridge).length !== 0) throw new Error("u16 BRA continuous: unexpected bridges");
+  // Observed Points: five markers, ZERO bridges.
+  await setInlineDisplayMode(page, "Observed Points", observations, "u16-bra-observed");
+  await page.waitForFunction(() => {
+    const el = document.querySelector(".st-key-country-view-chart .js-plotly-plot");
+    return el && el.getClientRects().length > 0 && (el.data || []).every((t) => t.mode === "markers");
+  }, { timeout: STEP_TIMEOUT });
+  cc = await countryChart();
+  // U04.1 contract (pinned by u041): Observed Points is ONE markers-only trace
+  // over the FULL served grid - missing values stay null and are never drawn,
+  // interpolated or zero-filled. The FIVE observed waves are the five non-null
+  // values; x/y must be identical to the served grid (not a 5-point subset).
+  if (!normText(cc.title).includes("Account ownership"))
+    throw new Error(`u16 BRA country indicator is not the survey series: "${cc.title}"`);
+  const opTraces = cc.traces.filter((t) => t.mode === "markers");
+  if (opTraces.length !== 1) throw new Error(`u16 BRA observed: ${opTraces.length} markers traces != 1`);
+  if (!sameJson(opTraces[0].x, surveyRows.map((r) => r.period)) || !sameJson(opTraces[0].y, surveyRows.map((r) => r.value)))
+    throw new Error("u16 BRA observed: trace data differs from the served grid");
+  const observedPoints = opTraces[0].y.filter((v) => v !== null).length;
+  if (observedPoints !== 5) throw new Error(`u16 BRA observed points ${observedPoints} != 5`);
+  if (cc.traces.filter(isBridge).length !== 0) throw new Error("u16 BRA observed: unexpected bridges");
+  // Connect All: exactly FOUR dashed visual-only bridges between genuine endpoints.
+  await setInlineDisplayMode(page, "Connect All Observations", observations, "u16-bra-connect-all");
+  await waitBridges(4);
+  cc = await countryChart();
+  const gotBridges = cc.traces.filter(isBridge).map((b) => ({ x: b.x, y: b.y })).sort((a, b) => (a.x[0] < b.x[0] ? -1 : 1));
+  if (!sameJson(gotBridges, expectedBridges(surveyRows))) throw new Error("u16 BRA connect-all bridges != API-derived genuine endpoints");
+  for (const b of cc.traces.filter(isBridge)) {
+    if (b.dash !== "dash" || b.showlegend !== false || b.hoverinfo !== "skip") throw new Error("u16 BRA bridge not visual-only dashed");
+  }
+  observations.push({ u16BrazilSurvey: { observed: surveyObserved, grid: surveyRows.length, bridgesObserved: 0, bridgesContinuous: 0, bridgesConnectAll: 4 } });
+  await chartShot(page, "country-view-chart", `${name}-bra-connect-all-bridges`, shots);
+  await setInlineDisplayMode(page, "Continuous Segments", observations, "u16-bra-restore");
+  steps.push("brazil-5-point-0-0-4-bridges-preserved");
+
+  // --- (5) Mixed latest dates: cpi latest-available names each economy's date ---
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison-cpi`, shots, observations, { checkSummary: true });
+  await selectIndicator(page, "Consumer price inflation");
+  await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "u16-cpi-all", { lineChart: false });
+  await setComparisonView(page, "Common-period bar", observations, "u16-cpi-bar");
+  await setKeyedCheckbox(page, "comparison-latest-available-cpi_inflation", true, observations, "u16-cpi-latest");
+  const cpiCaps = (await visibleCaptions(page)).map(normText);
+  if (!cpiCaps.some((t) => t === normText(LATEST_AVAILABLE_NOTE))) throw new Error("u16 cpi: latest-available note missing");
+  const mixed = cpiCaps.find((t) => t.includes("Latest available dates differ:"));
+  if (!mixed) throw new Error("u16 cpi: mixed latest-date notice missing");
+  if (!mixed.includes("USA 2024-01-01") || !mixed.includes("2025-01-01"))
+    throw new Error(`u16 cpi: mixed-date notice does not name the differing dates: "${mixed}"`);
+  observations.push({ u16MixedLatestDates: mixed });
+  await fullShot(page, `${name}-cpi-mixed-latest-dates`, shots);
+  await setKeyedCheckbox(page, "comparison-latest-available-cpi_inflation", false, observations, "u16-cpi-common");
+  steps.push("cpi-mixed-latest-dates-named");
+
+  // --- (6) Common-annual basis (monthly): derived 12-month mean vs the API ---
+  await selectIndicator(page, "Short-term policy rate");
+  await pressPreset(page, PRESETS[0].label, ["USA"], observations, "u16-rate-usa", { lineChart: false });
+  await setComparisonView(page, "Common-period bar", observations, "u16-rate-bar");
+  // The annual-basis control is monthly-only and OFF by default.
+  const annualCb = page.locator(".st-key-comparison-annual-basis-policy_rate").first();
+  await annualCb.waitFor({ timeout: STEP_TIMEOUT });
+  if (await annualCb.locator('input[type="checkbox"]').isChecked()) throw new Error("u16: annual basis not OFF by default");
+  const annualExp = await annualMeanExpectation("policy_rate", ["USA"]);
+  if (annualExp.latest === null) throw new Error("u16: USA policy_rate has no complete annual year in the live data");
+  await setKeyedCheckbox(page, "comparison-annual-basis-policy_rate", true, observations, "u16-rate-annual-on");
+  const rateCaps = (await visibleCaptions(page)).map(normText);
+  if (!rateCaps.some((t) => t.includes("Annual mean = the arithmetic mean of the 12 observed month-end values")))
+    throw new Error("u16 annual: conversion definition not disclosed");
+  if (!rateCaps.some((t) => t.includes("Only years with all 12 months observed for every compared economy")))
+    throw new Error("u16 annual: 12-complete-month rule not disclosed");
+  const annualBar = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
+  if (!annualBar.title.includes(`common annual mean ${annualExp.latest}`))
+    throw new Error(`u16 annual bar title "${annualBar.title}" != common annual mean ${annualExp.latest}`);
+  const usaMean = annualExp.perCountry.USA.find((e) => e.year === annualExp.latest).mean;
+  if (!closeEnough(annualBar.traces[0].y[0], usaMean, 1e-9))
+    throw new Error(`u16 annual bar y ${annualBar.traces[0].y[0]} != independent 12-month mean ${usaMean}`);
+  // The latest partial year is named explicitly (never partial-averaged).
+  const covNote = rateCaps.find((t) => t.includes("Excluded incomplete years"));
+  if (!covNote) throw new Error("u16 annual: incompatible-coverage note missing");
+  observations.push({ u16CommonAnnual: { year: annualExp.latest, mean: usaMean, barY: annualBar.traces[0].y[0], coverageNote: covNote.slice(0, 120) } });
+  await fullShot(page, `${name}-policy-annual-mean`, shots);
+  // Add BRA (no policy rows): no common complete year -> explicit recovery.
+  await addCountry(page, "BRA");
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="stAlert"]')].some((el) => el.getClientRects().length > 0 && (el.textContent || "").includes("No common complete annual year")), { timeout: STEP_TIMEOUT });
+  const noCommon = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!noCommon.includes("No common complete annual year.")) throw new Error("u16 annual: no-common recovery message missing");
+  observations.push({ u16NoCommonAnnual: normText(noCommon).slice(0, 160) });
+  await fullShot(page, `${name}-policy-annual-no-common`, shots);
+  await setKeyedCheckbox(page, "comparison-annual-basis-policy_rate", false, observations, "u16-rate-annual-off");
+  await pressPreset(page, PRESETS[0].label, ["USA"], observations, "u16-rate-reset", { lineChart: false });
+  steps.push("monthly-common-annual-mean-definition-coverage-no-common");
+
+  // --- (7) Research results-first + byte-identical exports across modes ---
+  await clickTab(page, RESEARCH_TAB, `${name}-research`, shots, observations, { checkSummary: true });
+  await assertResearchResultsOrder(page, observations);
+  const fitGrid = await readGridByHeaders(page, FIT_TABLE_HEADERS, "u16-fit-table");
+  if (fitGrid.rows.length !== 1) throw new Error(`u16 fit table rows ${fitGrid.rows.length} != 1`);
+  const pairsTbl = await researchPairsTable(page);
+  const csvA = await capturePairsCsv(page, "u16-export-continuous");
+  if (!(csvA.dataRows === pairsTbl.ariaRowCount || csvA.dataRows === pairsTbl.ariaRowCount - 1))
+    throw new Error(`u16 pairs CSV rows ${csvA.dataRows} != table ${pairsTbl.ariaRowCount}`);
+  const reqBeforeMode = apiRequests;
+  await setInlineDisplayMode(page, "Connect All Observations", observations, "u16-research-connect-all");
+  const csvB = await capturePairsCsv(page, "u16-export-connect-all");
+  if (csvB.content !== csvA.content) throw new Error("u16: pairs CSV changed across display modes (exports must be byte-identical)");
+  if (apiRequests !== reqBeforeMode) throw new Error(`u16: research mode switch cost ${apiRequests - reqBeforeMode} extra API requests`);
+  await setInlineDisplayMode(page, "Continuous Segments", observations, "u16-research-restore");
+  observations.push({ u16ResearchExport: { rows: csvA.dataRows, identicalAcrossModes: true, extraApiRequests: apiRequests - reqBeforeMode } });
+  await fullShot(page, `${name}-research-results-first`, shots);
+  steps.push("research-results-before-tables-identical-exports");
+
+  // --- (8) Provenance: full-vintage table collapsed; revision/replay lead ---
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance`, shots, observations);
+  const provExp = page.locator('[data-testid="stExpander"]').filter({ hasText: "Full vintage table" }).first();
+  await provExp.waitFor({ timeout: STEP_TIMEOUT });
+  // Streamlit clips collapsed expander content inside a zero-height wrapper, so
+  // the inner glide frame KEEPS layout rects and isVisible() stays true even
+  // when closed. The authoritative collapse signal is <details open> (verified
+  // against a live screenshot: closed chevron, table not painted).
+  const provDetailsOpen = () => {
+    const exp = [...document.querySelectorAll('[data-testid="stExpander"]')].find((e) => (e.textContent || "").includes("Full vintage table"));
+    const d = exp && exp.querySelector("details");
+    return !!d && d.hasAttribute("open");
+  };
+  if (await page.evaluate(provDetailsOpen)) throw new Error("u16 provenance: full-vintage table not collapsed by default");
+  // st.subheader renders as DIV[data-testid=stHeading] in Streamlit 1.68.
+  const provSubs = await page.locator('[data-testid="stHeading"]:visible').allInnerTexts();
+  if (!provSubs.some((t) => t.includes("Revision explorer")) || !provSubs.some((t) => t.includes("Historical replay")))
+    throw new Error(`u16 provenance: revision/replay sections not leading: ${JSON.stringify(provSubs)}`);
+  await provExp.locator("summary").click();
+  await page.waitForFunction(provDetailsOpen, null, { timeout: STEP_TIMEOUT });
+  // glide renders a VISIBLE canvas + a permanently sr-only [role=grid]; wait
+  // for ATTACHMENT (never visibility) and read aria-rowcount as an attribute.
+  const provGrid = provExp.locator('[role="grid"]').first();
+  await provGrid.waitFor({ state: "attached", timeout: STEP_TIMEOUT });
+  const provRows = Number(await provGrid.evaluate((el) => el.getAttribute("aria-rowcount")));
+  if (!(provRows > 1)) throw new Error("u16 provenance: expanded full-vintage grid empty");
+  observations.push({ u16ProvenanceCollapsed: { collapsedByDefault: true, expandedAriaRowCount: provRows } });
+  await fullShot(page, `${name}-provenance-full-vintage-expanded`, shots);
+  await provExp.locator("summary").click(); // collapse again
+  await page.waitForFunction(() => {
+    const exp = [...document.querySelectorAll('[data-testid="stExpander"]')].find((e) => (e.textContent || "").includes("Full vintage table"));
+    const d = exp && exp.querySelector("details");
+    return !!d && !d.hasAttribute("open");
+  }, null, { timeout: STEP_TIMEOUT });
+  steps.push("provenance-full-vintage-collapsed-revision-replay-lead");
+
+  // --- (9) Failed chart bundle: native fallback survives (isolated context) ---
+  await assertOverviewFallbackUnderPlotlyBlock(browser, name, shots, observations);
+  steps.push("plotly-bundle-blocked-native-fallback-survives");
+
+  // --- (10) Revisit all tabs; briefing inspected only (no paid generation) ---
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview-final`, shots, observations);
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  observations.push({ u16TotalApiRequests: apiRequests });
+  steps.push("all-tabs-revisited-briefing-inspected-only");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u16-dashboard-ux",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // Per-mode pass criteria. Normal sessions must have zero uncaught page errors.
 // The asset-block session deliberately breaks a frontend asset, so its
 // invariant is "readable fallback survives + no stException", and the blocked
@@ -5017,6 +5482,15 @@ function sessionPassed(r) {
     // pilot (10 source-verified series, convention distinction, DEU euro-area gap
     // never spliced, BIS US != FEDFUNDS, indexed mode excluded). Desktop + mobile.
     results.push(await runU15Session(browser, "u15-gdp-rates"));
+    // U16: the dashboard/research UX changed flow on real data — four cards +
+    // dates above the desktop fold, collapsible detail + decorative sparkline +
+    // native fallback first, the in-page mobile chart-mode entry synced two ways,
+    // the preserved Brazil 5-point 0/0/4 bridges, the monthly common-annual basis
+    // (derived 12-month mean vs an independent API calculation + definition +
+    // incompatible coverage + no-common state), the mixed latest-date notice,
+    // research results-before-tables with byte-identical exports, the collapsed
+    // provenance full-vintage table, and a blocked-Plotly-bundle fallback check.
+    results.push(await runU16Session(browser, "u16-dashboard-ux"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -5036,7 +5510,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 18) failed = true; // a session never completed
+  if (results.length < 19) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -5062,6 +5536,7 @@ function sessionPassed(r) {
     u12IntegrationFlow: results.some((r) => r.mode === "u12-integration"),
     u14Gdpc1Flow: results.some((r) => r.mode === "u14-gdpc1"),
     u15GdpRatesFlow: results.some((r) => r.mode === "u15-gdp-rates"),
+    u16DashboardUxFlow: results.some((r) => r.mode === "u16-dashboard-ux"),
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,

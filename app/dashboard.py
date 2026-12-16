@@ -50,6 +50,16 @@ from macropulse.views.annotations import (
     episode_captions,
     episodes_in_range,
 )
+from macropulse.views.annual_comparison import (
+    ANNUAL_MEAN_DEFINITION,
+    annual_bar_text_summary,
+    annual_coverage_note,
+    annual_incompatible_coverage,
+    common_annual_bars,
+    latest_common_complete_year,
+    mixed_latest_dates_message,
+    no_common_annual_message,
+)
 from macropulse.views.assembly import (
     _fmt_value,
     briefing_highlights,
@@ -81,7 +91,6 @@ from macropulse.views.charts import (
     COMPARISON_VIEW_LABELS,
     CONNECT_ALL_NOTE,
     DISPLAY_MODE_LABELS,
-    DISPLAY_MODES,
     add_fit_line,
     bar_chart,
     comparison_view_for_label,
@@ -241,6 +250,7 @@ from macropulse.views.revisions import (
     revision_history_rows,
     vintage_coverage,
 )
+from macropulse.views.sparkline import sparkline
 from macropulse.views.summary import (
     SUMMARY_PREAMBLE,
     bar_text_summary,
@@ -307,6 +317,27 @@ def _render_query_failure(exc: Exception, retry_key: str) -> None:
     st.stop()
 
 
+# U16: one global chart-display preference, mirrored by an obvious in-page
+# mobile entry below. Initialize the canonical key ONCE; the sidebar selectbox
+# and the in-page radio both bind to it through on_change callbacks and are
+# created WITHOUT index=, so a value the other control wrote to session_state
+# is honored on the next run (callbacks fire before widgets re-instantiate).
+if "chart-display-mode" not in st.session_state:
+    st.session_state["chart-display-mode"] = DISPLAY_MODE_LABELS["continuous_segments"]
+
+
+def _sync_mode_from_sidebar() -> None:
+    st.session_state["chart-display-mode-inline"] = st.session_state[
+        "chart-display-mode"
+    ]
+
+
+def _sync_mode_from_inline() -> None:
+    st.session_state["chart-display-mode"] = st.session_state[
+        "chart-display-mode-inline"
+    ]
+
+
 with st.sidebar:
     st.subheader("Query service")
     try:
@@ -332,8 +363,8 @@ with st.sidebar:
     display_mode_label = st.selectbox(
         "Chart Display Mode",
         list(DISPLAY_MODE_LABELS.values()),
-        index=list(DISPLAY_MODES).index("continuous_segments"),
         key="chart-display-mode",
+        on_change=_sync_mode_from_sidebar,
         help=(
             "Observed Points: markers only, no lines. Continuous Segments "
             "(default): lines join consecutive observed periods; missing "
@@ -693,6 +724,31 @@ st.caption(
     "+ methodology expanders"
 )
 
+# U16: an obvious in-page chart-mode entry, reachable on mobile WITHOUT opening
+# the collapsed sidebar. It mirrors the sidebar "Chart Display Mode" selectbox
+# (same three modes, same global preference) via the sync callbacks above. The
+# label differs in case so the two controls never collide; collapsed by default
+# to protect the overview fold. Dashed bridges stay visual-only — data, tables
+# and calculations are unchanged in every mode.
+with st.expander("Chart display mode", expanded=False):
+    if "chart-display-mode-inline" not in st.session_state:
+        st.session_state["chart-display-mode-inline"] = st.session_state[
+            "chart-display-mode"
+        ]
+    st.radio(
+        "Chart display mode",
+        list(DISPLAY_MODE_LABELS.values()),
+        key="chart-display-mode-inline",
+        on_change=_sync_mode_from_inline,
+        help=(
+            "Same three modes as the sidebar Chart Display Mode. Observed "
+            "Points: markers only. Continuous Segments (default): lines join "
+            "consecutive observed periods, gaps stay disconnected. Connect All "
+            "Observations: dashed visual-only bridges across gaps - never "
+            "interpolation."
+        ),
+    )
+
 (
     tab_overview,
     tab_country,
@@ -715,12 +771,12 @@ st.caption(
 
 with tab_overview:
     st.subheader("Headline overview")
+    # U16: a compact one-line lead; the full methodology moved into the
+    # collapsed "Methodology & reading guide" expander below the cards so the
+    # four headline values + dates sit above the desktop fold.
     st.caption(
-        "The four verified headline series for one economy: latest observed "
-        "value, period, unit, the change from the previous comparable period "
-        "(percentage points for rates), and the provider source. Unavailable "
-        "series are named, never filled with placeholders. This view needs no "
-        "key and makes no AI request."
+        "Latest observed value, period, change and provider source for one "
+        "economy. Unavailable series are named, never filled."
     )
     overview_countries = list(country_labels)
     overview_iso3 = st.selectbox(
@@ -758,6 +814,11 @@ with tab_overview:
         # fits every card, and narrow screens stack the columns (verified by
         # the u04-overview browser session at 390x844).
         cols = st.columns(2) + st.columns(2)
+        # U16: the headline value, period, change and source stay above the
+        # fold; the per-card frequency/vintage/evidence/quality detail and the
+        # reading guide move into collapsed expanders (plan: long/repeated
+        # technical text goes into expandable detail). Nothing is removed.
+        card_details: list[str] = []
         for col, card in zip(cols, cards):
             with col:
                 if card["state"] == "unavailable":
@@ -779,22 +840,52 @@ with tab_overview:
                     )
                 else:
                     st.caption(f"{latest['period']} · {card['change_reason']}")
-                st.caption(
-                    f"{latest['frequency']} · vintage {latest['vintage']} · "
-                    f"evidence {latest['evidence_label']} · quality "
-                    f"{quality_badge(latest['quality_grade'])}"
-                )
+                # U16: a decorative unicode trajectory hint over the served
+                # ten-year window - TEXT, not a fifth Plotly figure (the four
+                # trend charts stay exactly four). The metric and the native
+                # summary remain authoritative; a missing observation is a gap
+                # marker, never interpolated or zero-filled.
+                spark_rows = [
+                    o for o in overview_obs if o["indicator_id"] == card["indicator_id"]
+                ]
+                spark_window = ten_year_range(spark_rows)
+                if spark_window is not None:
+                    w_start, w_end = spark_window
+                    win_values = [
+                        o["value"]
+                        for o in sorted(spark_rows, key=lambda o: o["period"])
+                        if w_start <= o["period"] <= w_end
+                    ]
+                    spark = sparkline(win_values, width=24)
+                    if spark:
+                        st.caption(spark)
                 if latest["source_url"]:
                     st.markdown(f"[{latest['source_label']}]({latest['source_url']})")
                 else:
                     st.caption(latest["source_label"])
-        st.caption(
-            "**Values** rounded for display (2 decimals); the observations "
-            "behind them are latest-vintage, exactly as served.  \n"
-            "**Changes** percentage points (pp), shown only between periods "
-            "exactly one frequency step apart - never across a gap.  \n"
-            "**Unavailable** cards name the reason; nothing is imputed."
-        )
+                card_details.append(
+                    f"**{card['title']}** — {latest['frequency']} · vintage "
+                    f"{latest['vintage']} · evidence {latest['evidence_label']} · "
+                    f"quality {quality_badge(latest['quality_grade'])}"
+                )
+        with st.expander("Card details — frequency, vintage, evidence, quality"):
+            for detail in card_details:
+                st.caption(detail)
+        with st.expander("Methodology & reading guide"):
+            st.caption(
+                "**Values** rounded for display (2 decimals); the observations "
+                "behind them are latest-vintage, exactly as served.  \n"
+                "**Changes** percentage points (pp), shown only between periods "
+                "exactly one frequency step apart - never across a gap.  \n"
+                "**Unavailable** cards name the reason; nothing is imputed."
+            )
+            st.caption(
+                "The four verified headline series for one economy: latest "
+                "observed value, period, unit, the change from the previous "
+                "comparable period (percentage points for rates), and the "
+                "provider source. This view needs no key and makes no AI "
+                "request."
+            )
 
         st.subheader("Ten-year trends")
         # U04.1: the visual-only-bridge note travels with the charts (the
@@ -1294,6 +1385,7 @@ with tab_comparison:
             entries: list[dict] = []
             bar_mode = "common"
             bar_period: str | None = None
+            annual_year: int | None = None
             matrix: dict | None = None
             # U06: the indexed state for the LINE view is prepared here too -
             # the base selectbox is a control the text summary depends on, so
@@ -1351,9 +1443,41 @@ with tab_comparison:
                         "shows its own. This is not a common-period comparison."
                     ),
                 )
+                # U16: a SEPARATE, opt-in common-annual basis for MONTHLY rate
+                # indicators only. The month-end latest/common behavior above is
+                # the default and is never mixed with an annual mean. The control
+                # appears only when the indicator is monthly and latest-available
+                # is off (latest is a different, per-country basis). Default off
+                # preserves every existing month-end comparison.
+                annual_basis = False
+                if (
+                    not latest_available
+                    and indicator_frequency(comparison_indicator) == "monthly"
+                ):
+                    annual_basis = st.checkbox(
+                        "Common annual mean (only years with all 12 months observed)",
+                        value=False,
+                        key=f"comparison-annual-basis-{comparison_indicator}",
+                        help=(
+                            "Monthly indicators only. Compares economies on the "
+                            "latest calendar year with all 12 months observed for "
+                            "EVERY selected economy, using the arithmetic mean of "
+                            "the 12 month-end values. An incomplete year is "
+                            "excluded - never partial-averaged or zero-filled. "
+                            "Month-end values are never mixed with annual means."
+                        ),
+                    )
                 if latest_available:
                     bar_mode = "latest"
                     entries = latest_available_bars(obs, comparison_countries)
+                elif annual_basis:
+                    bar_mode = "annual"
+                    annual_year = latest_common_complete_year(obs, comparison_countries)
+                    entries = (
+                        common_annual_bars(obs, comparison_countries, annual_year)
+                        if annual_year is not None
+                        else []
+                    )
                 else:
                     bar_period = latest_common_period(obs, comparison_countries)
                     entries = (
@@ -1385,13 +1509,18 @@ with tab_comparison:
                         )
                     )
             elif view == "common_period_bar":
-                st.markdown(
-                    bar_text_summary(
-                        entries,
-                        bar_mode,
-                        {"name": indicator_name, "period": bar_period},
+                if bar_mode == "annual":
+                    st.markdown(
+                        annual_bar_text_summary(entries, indicator_name, annual_year)
                     )
-                )
+                else:
+                    st.markdown(
+                        bar_text_summary(
+                            entries,
+                            bar_mode,
+                            {"name": indicator_name, "period": bar_period},
+                        )
+                    )
             else:
                 st.markdown(heatmap_text_summary(matrix))
             # U05 step 13: the view branch. Bar/heatmap draw NO episode bands
@@ -1516,6 +1645,12 @@ with tab_comparison:
                             key="comparison-bar-chart",
                         )
                         st.caption(LATEST_AVAILABLE_NOTE)
+                        # U16: name the SPECIFIC differing latest dates, so a
+                        # latest-available comparison across different dates is
+                        # explicitly not a common-period comparison.
+                        mixed_dates = mixed_latest_dates_message(entries)
+                        if mixed_dates:
+                            st.caption(mixed_dates)
                         drawn = {e["country"] for e in entries}
                         no_value = [c for c in comparison_countries if c not in drawn]
                         if no_value:
@@ -1524,6 +1659,36 @@ with tab_comparison:
                                 + ", ".join(no_value)
                                 + "."
                             )
+                elif bar_mode == "annual":
+                    # U16: the conversion definition is ALWAYS disclosed before
+                    # any annual-mean bar; month-end is never mixed with a mean.
+                    st.caption(ANNUAL_MEAN_DEFINITION)
+                    if annual_year is None or not entries:
+                        st.info(no_common_annual_message(obs, comparison_countries))
+                    else:
+                        st.plotly_chart(
+                            bar_chart(
+                                entries,
+                                wrap_title(indicator_name)
+                                + f" · common annual mean {annual_year} (12-month mean)",
+                                unit_display(entries[0]["unit"]),
+                                show_periods=False,
+                            ),
+                            width="stretch",
+                            key="comparison-bar-chart",
+                        )
+                        st.caption(
+                            f"Common annual mean {annual_year}: the arithmetic "
+                            "mean of the 12 observed month-end values, complete "
+                            "for every selected economy. A derived value, not a "
+                            "single served observation."
+                        )
+                    # Incompatible coverage is named explicitly (excluded years).
+                    coverage_note = annual_coverage_note(
+                        annual_incompatible_coverage(obs, comparison_countries)
+                    )
+                    if coverage_note:
+                        st.caption(coverage_note)
                 elif bar_period is None:
                     st.info(no_common_period_message(obs, comparison_countries))
                 else:
@@ -2005,6 +2170,46 @@ with tab_research:
                 )
             else:
                 st.info(empty_pair_message(sample))
+            # --- U16: regression RESULTS first (n / slope / 95% CI / R²) -------
+            # Pure client-side on the U07 sample: fit/window edits cost ZERO extra
+            # API requests. No causal claim; undefined estimates labeled, never
+            # fabricated; significance is never inferred from slope differences.
+            # The model answer precedes the long matched-pairs / exclusions tables
+            # so the result is readable before the sample detail (plan §U16:
+            # question -> parameters -> scatter & fit -> n/slope/CI/R² -> samples).
+            st.subheader("Regression results")
+            # U02 component-free fallback FIRST (embeds SUMMARY_PREAMBLE).
+            st.markdown(regression_text_summary(sample, fit))
+            st.caption(REGRESSION_NOTE)
+            st.caption(COVARIANCE_NOTE)
+            st.caption(ASSUMPTIONS_NOTE)
+            st.caption(SAMPLE_POLICY_NOTE)
+            st.caption(NO_CAUSAL_NOTE)
+            st.caption(regression_caption(fit))
+            fit_rows = [
+                {
+                    "n": fit.n,
+                    "slope": _fmt_value(fit.slope, fit.status),
+                    "intercept": _fmt_value(fit.intercept, fit.status),
+                    "Pearson r": _fmt_value(fit.pearson_r, fit.status),
+                    "R²": _fmt_value(fit.r_squared, fit.status),
+                    "slope SE": _fmt_value(fit.slope_std_err, fit.status),
+                    "95% CI low": _fmt_value(fit.slope_ci_low, fit.status),
+                    "95% CI high": _fmt_value(fit.slope_ci_high, fit.status),
+                    "df": fit.df,
+                    "status": fit.status,
+                }
+            ]
+            st.dataframe(
+                fit_rows,
+                width="stretch",
+                hide_index=True,
+                key="research-lab-fit-table",
+            )
+            if fit.status != "ok":
+                st.info(fit_unavailable_message(fit))
+
+            # --- U16: sample & exclusion records AFTER the results ------------
             # The matched-pairs table is the text equivalent of the scatter: ONE
             # row per point (visible count == exported rows). Exclusions name every
             # dropped candidate with the closed reason vocabulary.
@@ -2044,41 +2249,8 @@ with tab_research:
                 key="research-lab-export",
             )
 
-            # --- U08: Regression and period comparison (descriptive) ----------
-            # Pure client-side on the U07 sample: fit/window edits cost ZERO extra
-            # API requests. No causal claim; undefined estimates labeled, never
-            # fabricated; significance is never inferred from slope differences.
-            st.subheader("Regression and period comparison")
-            # U02 component-free fallback FIRST (embeds SUMMARY_PREAMBLE).
-            st.markdown(regression_text_summary(sample, fit))
-            st.caption(REGRESSION_NOTE)
-            st.caption(COVARIANCE_NOTE)
-            st.caption(ASSUMPTIONS_NOTE)
-            st.caption(SAMPLE_POLICY_NOTE)
-            st.caption(NO_CAUSAL_NOTE)
-            st.caption(regression_caption(fit))
-            fit_rows = [
-                {
-                    "n": fit.n,
-                    "slope": _fmt_value(fit.slope, fit.status),
-                    "intercept": _fmt_value(fit.intercept, fit.status),
-                    "Pearson r": _fmt_value(fit.pearson_r, fit.status),
-                    "R²": _fmt_value(fit.r_squared, fit.status),
-                    "slope SE": _fmt_value(fit.slope_std_err, fit.status),
-                    "95% CI low": _fmt_value(fit.slope_ci_low, fit.status),
-                    "95% CI high": _fmt_value(fit.slope_ci_high, fit.status),
-                    "df": fit.df,
-                    "status": fit.status,
-                }
-            ]
-            st.dataframe(
-                fit_rows,
-                width="stretch",
-                hide_index=True,
-                key="research-lab-fit-table",
-            )
-            if fit.status != "ok":
-                st.info(fit_unavailable_message(fit))
+            # --- U08: period comparison (editable historical windows) ---------
+            st.subheader("Period comparison")
             # Editable historical windows: compatible annual within-country data
             # only. Membership by Y observation year; actual coverage is reported
             # and may be narrower than the nominal window.
@@ -2221,18 +2393,25 @@ with tab_provenance:
         )
         st.metric("Rows (all vintages)", len(rows))
         st.metric("Periods with >1 vintage", with_revisions)
-        st.dataframe(
-            with_badges(rows),
-            width="stretch",
-            hide_index=True,
-            column_config=_PROVENANCE_COLUMNS,
-        )
-        st.caption(
-            "**Rows** every stored vintage, sorted by period then vintage; "
-            "the newest vintage per period is flagged.  \n"
-            "**Revisions** superseded vintages are retained for "
-            "transparency (RQ4) - nothing is overwritten."
-        )
+        # U16: the long full-vintage dump is collapsed so the page leads with the
+        # version changes (Revision explorer) and replay conditions (Historical
+        # replay) below; the complete row-level table stays one click away. The
+        # native summary + the two counts above remain the accessible first screen.
+        with st.expander(
+            "Full vintage table — every stored row (all periods × vintages)"
+        ):
+            st.dataframe(
+                with_badges(rows),
+                width="stretch",
+                hide_index=True,
+                column_config=_PROVENANCE_COLUMNS,
+            )
+            st.caption(
+                "**Rows** every stored vintage, sorted by period then vintage; "
+                "the newest vintage per period is flagged.  \n"
+                "**Revisions** superseded vintages are retained for "
+                "transparency (RQ4) - nothing is overwritten."
+            )
 
         # --- U09 Revision explorer: first stored vs latest stored -------------
         # Pure client-side over the SAME all-vintage obs fetched above (no extra
