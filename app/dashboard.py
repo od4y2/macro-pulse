@@ -100,6 +100,11 @@ from macropulse.views.fetch import (
     fetch_indicators,
     fetch_observations,
 )
+from macropulse.views.gdp_levels import (
+    GDP_INDICATOR_ID,
+    GDP_RELATIVE_GROWTH_NOTE,
+    gdp_level_coverage_rows,
+)
 from macropulse.views.indexing import (
     base_values,
     eligible_common_bases,
@@ -108,6 +113,14 @@ from macropulse.views.indexing import (
     indexed_export_csv,
     indexed_matrix_rows,
     indexed_series,
+)
+from macropulse.views.international_rates import (
+    PILOT_NOTES,
+    convention_groups,
+    convention_label,
+    convention_warning,
+    definition_notes,
+    rate_coverage_rows,
 )
 from macropulse.views.labels import (
     ARCHIVE_VIEW_NOTE,
@@ -1564,6 +1577,31 @@ with tab_comparison:
             note = missingness_note(obs)
             if note:
                 st.caption(note)
+            # U15: indicator-specific governance notes render below EVERY view
+            # (data-level, like coverage_caption). GDP levels carry the
+            # relative-growth legend VERBATIM - the common-base index measures
+            # each economy's OWN growth, never cross-country size in different
+            # local currencies. The international rate pilot carries the
+            # time-convention distinction (month-end vs monthly-average are
+            # never one measure); full definitions + coverage are in the
+            # expander below the tables. Gated on the two NEW indicators, so
+            # every existing indicator's render stays byte-identical.
+            if comparison_indicator == GDP_INDICATOR_ID:
+                st.caption(GDP_RELATIVE_GROWTH_NOTE)
+            elif comparison_indicator == "policy_rate_international":
+                groups = convention_groups(comparison_countries)
+                if len(groups) == 1 and next(iter(groups)) not in (
+                    "unclassified",
+                    "unverified",
+                ):
+                    st.caption(
+                        "Time convention: "
+                        + convention_label(next(iter(groups)))
+                        + " for every selected economy (BIS WS_CBPOL TITLE)."
+                    )
+                rate_warn = convention_warning(comparison_countries)
+                if rate_warn:
+                    st.warning(rate_warn)
             # U05 step 14: matrix + coverage/freshness tables under EVERY view;
             # content is byte-identical across views (it never depends on the
             # view or the latest-available flag).
@@ -1586,6 +1624,83 @@ with tab_comparison:
                 hide_index=True,
                 column_config=_COMPARISON_FRESHNESS_COLUMNS,
             )
+            # U15: per-indicator coverage table + definition notes, collapsible
+            # so the existing matrix/freshness layout is unchanged. GDP levels:
+            # World Bank constant-LCU coverage (observed vs served years, span,
+            # source-NULL vs no-record gaps kept distinct - never zero-filled).
+            # International rates: the source-verified pilot coverage plus each
+            # economy's definition (instrument, target/effective, convention,
+            # central bank, breaks, jurisdiction; the DEU euro-area note; BIS US
+            # is the target mid-point, not FEDFUNDS). No nested expanders.
+            if comparison_indicator == GDP_INDICATOR_ID:
+                with st.expander("GDP-level coverage — World Bank constant LCU"):
+                    st.caption(
+                        "Annual real GDP levels (NY.GDP.MKTP.KN). Observed years "
+                        "count non-missing values at the latest vintage; served "
+                        "years include source-confirmed NULLs. Missing (source "
+                        "NULL) and no-record (grid gap) years stay distinct - "
+                        "never zero-filled. Raw LCU is not a cross-country size "
+                        "measure; use the common-base index for relative growth."
+                    )
+                    st.dataframe(
+                        [
+                            {
+                                "Country": r["country"],
+                                "Source": r["source_code"],
+                                "Unit": r["unit"],
+                                "Observed years": r["observed_years"],
+                                "First observed": r["first_observed"] or "—",
+                                "Last observed": r["last_observed"] or "—",
+                                "Served years": r["served_years"],
+                                "Missing (source NULL)": len(r["missing_years"]),
+                                "No record (grid gap)": len(r["no_record_years"]),
+                            }
+                            for r in gdp_level_coverage_rows(obs, comparison_countries)
+                        ],
+                        width="stretch",
+                        hide_index=True,
+                    )
+            elif comparison_indicator == "policy_rate_international":
+                with st.expander(
+                    "International rate pilot — coverage, conventions and definitions"
+                ):
+                    for pilot_note in PILOT_NOTES:
+                        st.caption(pilot_note)
+                    st.dataframe(
+                        [
+                            {
+                                "Country": r["country_iso3"],
+                                "Ref area": r["ref_area"],
+                                "Instrument": r["instrument"],
+                                "Target/effective": r["target_or_effective"],
+                                "Convention": r["convention_label"],
+                                "Central bank": r["central_bank"],
+                                "Jurisdiction": r["jurisdiction"],
+                                "Observed months": r["n_observed"],
+                                "First": r["first_period"] or "—",
+                                "Last": r["last_period"] or "—",
+                                "Source-verified": (
+                                    "yes" if r["source_verified"] else "no"
+                                ),
+                                "Gap": r["gap_reason"] or "—",
+                            }
+                            for r in rate_coverage_rows(obs, comparison_countries)
+                        ],
+                        width="stretch",
+                        hide_index=True,
+                    )
+                    st.markdown(
+                        "**Per-economy definitions** — source-verified from the "
+                        "live BIS series attributes; never spliced."
+                    )
+                    for note in definition_notes(comparison_countries):
+                        st.markdown(
+                            f"**{note['country_name']} ({note['country_iso3']})** "
+                            f"— {note['convention_label']}"
+                        )
+                        # Hard line breaks keep the verbatim multi-line note
+                        # readable AND wrapping on mobile (st.text would not).
+                        st.markdown(note["note"].replace("\n", "  \n"))
             st.caption(
                 "**Reading the chart** three views share one selection. "
                 "**Line** every country wears its fixed panel color and a "

@@ -80,9 +80,15 @@ INDEX_EXCLUSIONS: dict[str, str] = {
     "neet_rate": _RATE_REASON,
     "policy_rate": _POLICY_REASON,
     "gdp_real_level_usa": _US_LEVEL_REASON,
+    # U15: the international BIS policy-rate pilot is a policy instrument too -
+    # the same pinned reason applies (indexing a near-zero rate is meaningless).
+    "policy_rate_international": _POLICY_REASON,
 }
 
-# The six indexable level series, in the exact order pinned by the contract.
+# The indexable level series, in the exact order pinned by the contract.
+# U15 appends gdp_real_level (constant-LCU GDP): a positive level series whose
+# common-base index measures each economy's OWN relative growth (the U06 math
+# is unchanged). The six U06-pinned entries keep their verbatim order.
 INDEX_ELIGIBLE: tuple[str, ...] = (
     "internet_users_pct",
     "mobile_subscriptions_per100",
@@ -90,6 +96,7 @@ INDEX_ELIGIBLE: tuple[str, ...] = (
     "digital_payments_made_pct",
     "tertiary_enrollment",
     "health_expenditure_pct_gdp",
+    "gdp_real_level",
 )
 
 _CATALOG_IDS = frozenset(ind.indicator_id for ind in CATALOG)

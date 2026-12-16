@@ -1,0 +1,38 @@
+U15 PRE-IMPORT RECOVERY SNAPSHOT (main agent)
+=============================================
+Created BEFORE any U15 database write, while the isolated local development
+database was verified BYTE-IDENTICAL to the U14 accepted checkpoint
+(ddc191db915db87680aca7c2019b6d136e9e8ffe). This dump + the U14 Git tag are the
+U15 recovery points. The dump itself is NEVER committed (raw DB dumps are
+excluded from the repository); only this sanitized receipt is recorded.
+
+Snapshot
+--------
+  path     : /tmp/u15_pre_import_20261216a.dump   (local, ephemeral, git-untracked)
+  format   : PostgreSQL custom (-Fc), pg_dump 16.15 (matches server 16.15)
+  bytes    : 9601835
+  sha256   : 4b57c1483437a4d7178f0808da08c47d412ff4c86dbbba32c1ac2ebdb8d2f11a
+  integrity: pg_restore --list succeeds; 28 TABLE / TABLE DATA entries
+  source   : LOCAL docker container macro-pulse-db-1, database "macropulse"
+             (loopback). Production Neon was NOT read or written.
+
+Captured state (== U14 accepted anchor)
+---------------------------------------
+  alembic_version          : f2a9c4e71b38
+  source_system enum       : fred, world_bank, ilostat   (no 'bis' yet)
+  normalized_observations  : 8764 rows, md5 f1690d1101d2ca5321f290d0af022137
+  existing panel (excl gdp_real_level_usa): 8126 rows, md5 3dfa76d23b54c559f3c30236b47c7472
+  indicators               : 13
+  vintage_import_batches   : 2  (U14 ALFRED chains)
+  release_calendar         : 15
+
+Restore (recovery; main only, into a DISPOSABLE local database)
+---------------------------------------------------------------
+  # create a disposable target and restore the pre-import state:
+  docker exec macro-pulse-db-1 createdb -U macropulse macropulse_u15_restore
+  docker exec -i macro-pulse-db-1 pg_restore -U macropulse -d macropulse_u15_restore \
+      --no-owner --no-privileges < /tmp/u15_pre_import_20261216a.dump
+  # the dev database is never overwritten by a rehearsal; rollback is rehearsed
+  # on the disposable copy via scripts/u15_rollback_rehearsal.py.
+
+No credentials, DB URLs or raw payloads are recorded in this file.

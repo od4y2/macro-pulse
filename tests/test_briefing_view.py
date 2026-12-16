@@ -227,10 +227,11 @@ def test_closed_vocabularies_exact() -> None:
     )
 
 
-def test_indicator_theme_covers_all_13_catalog_indicators() -> None:
-    # U14: catalog 12 -> 13 (gdp_real_level_usa joins the growth theme).
+def test_indicator_theme_covers_all_15_catalog_indicators() -> None:
+    # U15: catalog 13 -> 15 (gdp_real_level joins growth,
+    # policy_rate_international joins monetary).
     catalog_ids = {i.indicator_id for i in CATALOG}
-    assert len(catalog_ids) == 13
+    assert len(catalog_ids) == 15
     assert set(INDICATOR_THEME) == catalog_ids
     assert set(INDICATOR_THEME.values()) <= set(BRIEFING_THEMES)
 
@@ -241,12 +242,14 @@ def test_indicator_theme_covers_all_13_catalog_indicators() -> None:
 def test_theme_for_indicator_normal() -> None:
     assert theme_for_indicator("gdp_real_growth") == "growth"
     assert theme_for_indicator("gdp_real_level_usa") == "growth"
+    assert theme_for_indicator("gdp_real_level") == "growth"
     assert theme_for_indicator("unemployment_rate") == "labour"
     assert theme_for_indicator("youth_unemployment_rate") == "labour"
     assert theme_for_indicator("neet_rate") == "labour"
     assert theme_for_indicator("tertiary_enrollment") == "labour"
     assert theme_for_indicator("cpi_inflation") == "inflation"
     assert theme_for_indicator("policy_rate") == "monetary"
+    assert theme_for_indicator("policy_rate_international") == "monetary"
     assert theme_for_indicator("internet_users_pct") == "digital"
     assert theme_for_indicator("mobile_subscriptions_per100") == "digital"
     assert theme_for_indicator("account_ownership_pct") == "digital"

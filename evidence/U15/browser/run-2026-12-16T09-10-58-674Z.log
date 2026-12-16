@@ -1,0 +1,13 @@
+[2026-12-16T09:10:58.682Z] run log: evidence/U15/browser/run-2026-12-16T09-10-58-674Z.log
+[2026-12-16T09:10:58.709Z] API reachable: http://127.0.0.1:8000/health -> 200
+[2026-12-16T09:10:58.728Z] Dashboard reachable: http://127.0.0.1:8130 -> 200
+[2026-12-16T09:11:01.509Z] session cold-1 (cold): navigating to http://127.0.0.1:8130
+[2026-12-16T09:12:02.076Z] SMOKE FAILURE: locator.waitFor: Timeout 60000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('tab', { name: 'Country view' }) to be visible[22m
+
+    at waitApp (/Users/henryliu/Developer/macro-pulse/scripts/smoke_browser.js:235:54)
+    at async runSession (/Users/henryliu/Developer/macro-pulse/scripts/smoke_browser.js:4447:3)
+    at async /Users/henryliu/Developer/macro-pulse/scripts/smoke_browser.js:4960:18
+[2026-12-16T09:12:02.513Z] report written: evidence/U15/browser/smoke-report.json
+[2026-12-16T09:12:02.513Z] SMOKE RESULT: FAIL

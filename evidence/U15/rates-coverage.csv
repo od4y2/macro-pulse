@@ -1,0 +1,12 @@
+iso3,country_name,ref_area,panel,freq,series_present,n_obs,n_non_null,n_missing,first_period,last_period,convention,target_or_effective,unit_measure,decimals,source_ref,title,gap_reason
+USA,United States,US,True,M,True,869,869,0,1954-07,2026-11,end_of_period,mixed (definition changed over time; see COMPILATION),,Four,US Federal Reserve System, Central bank policy rates - United States - Monthly - End of period,
+CHN,China,CN,True,M,True,371,371,0,1996-01,2026-11,end_of_period,unclassified,,Four,People's Bank of China, Central bank policy rates - China - Monthly - End of period,
+JPN,Japan,JP,True,M,True,855,855,0,1946-01,2026-11,end_of_period,target,,Four,Bank of Japan, Central bank policy rates - Japan - Monthly - End of period,
+DEU,Germany,DE,True,M,True,606,606,0,1948-07,1998-12,end_of_period,unclassified,,Four,"Deutsche Bundesbank, Bank for International Settlements", Central bank policy rates - Germany - Monthly - End of period,"DE national series ends 1998-12 (discontinued at euro adoption); no DE observations 1999-01+. Post-1999 jurisdiction is the ECB euro-area series (XM) - documented, never spliced into DE"
+GBR,United Kingdom,GB,True,M,True,971,971,0,1946-01,2026-11,end_of_period,unclassified,,Four,Bank of England, Central bank policy rates - United Kingdom - Monthly - End of period,
+IND,India,IN,True,M,True,969,969,0,1946-01,2026-09,end_of_period,unclassified,,Four,Reserve Bank of India, Central bank policy rates - India - Monthly - End of period,Series ends 2026-09 at probe time (2026-10/11 not yet published); pre-2001 segment is not a single official policy rate (BIS breaks note)
+BRA,Brazil,BR,True,M,True,486,486,0,1986-06,2026-11,end_of_period,target,,Four,Central Bank of Brazil, Central bank policy rates - Brazil - Monthly - End of period,
+KOR,South Korea,KR,True,M,True,331,331,0,1999-05,2026-11,end_of_period,target,,Four,Bank of Korea, Central bank policy rates - Korea - Monthly - End of period,
+ZAF,South Africa,ZA,True,M,True,552,552,0,1980-12,2026-11,end_of_period,unclassified,,Four,South African Reserve Bank, Central bank policy rates - South Africa - Monthly - End of period,
+MEX,Mexico,MX,True,M,True,337,337,0,1998-11,2026-11,end_of_period,target,,Four,Bank of Mexico, Central bank policy rates - Mexico - Monthly - End of period,
+n/a,Euro area (non-panel reference),XM,False,M,True,335,335,0,1999-01,2026-11,end_of_period,unclassified,,Four,European Central Bank, Central bank policy rates - Euro area - Monthly - End of period,

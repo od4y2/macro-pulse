@@ -1,0 +1,40 @@
+{
+  "generatedAt": "2026-12-16T09:12:02.513Z",
+  "dashUrl": "http://127.0.0.1:8130",
+  "apiUrl": "http://127.0.0.1:8000",
+  "tabs": [
+    "Country view",
+    "Comparison view",
+    "Research lab",
+    "Provenance view",
+    "AI briefing"
+  ],
+  "viewportDesktop": {
+    "width": 1440,
+    "height": 900
+  },
+  "viewportMobile": {
+    "width": 390,
+    "height": 844
+  },
+  "briefingGenerationTriggered": false,
+  "coldLoads": 0,
+  "warmCountrySwitch": false,
+  "chartAssetIsolation": false,
+  "u03CoverageFlow": false,
+  "u04OverviewFlow": false,
+  "u041DisplayModesFlow": false,
+  "u05ComparisonFlow": false,
+  "u06IndexedFlow": false,
+  "u07ResearchLabFlow": false,
+  "u08RegressionFlow": false,
+  "u09RevisionFlow": false,
+  "u10ReplayFlow": false,
+  "u11BriefingFlow": false,
+  "u12IntegrationFlow": false,
+  "u14Gdpc1Flow": false,
+  "u15GdpRatesFlow": false,
+  "entryTab": "Overview",
+  "passed": false,
+  "sessions": []
+}

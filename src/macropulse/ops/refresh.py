@@ -168,6 +168,12 @@ def default_connector_factory(system: str):
         return FredConnector()
     if system == "ilostat":
         return IlostatConnector()
+    if system == "bis":
+        # U15 additive: lazy import keeps the refresh layer loadable independent
+        # of the BIS connector module (keyless public SDMX service).
+        from macropulse.connectors.bis import BisConnector
+
+        return BisConnector()
     raise ValueError(f"unknown source system {system!r}")
 
 
@@ -178,6 +184,9 @@ def _do_fetch(connector, target: SeriesTarget) -> FetchedSeries:
         return connector.fetch_series(target.code, target.country_iso3)
     if target.system == "ilostat":
         return connector.fetch_dataflow(target.code, target.country_iso3)
+    if target.system == "bis":
+        # U15 additive: monthly (M) national policy instrument, full history.
+        return connector.fetch_policy_rate(target.country_iso3)
     raise ValueError(f"unknown source system {target.system!r}")
 
 

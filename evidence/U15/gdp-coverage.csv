@@ -1,0 +1,11 @@
+country_iso3,wb_country_id,wb_country_name,mapping_ok,fetch_ok,category,http_status,attempts,indicator_code,indicator_name_wb,unit_catalog,evidence_label,served_year_min,served_year_max,observed_year_min,observed_year_max,non_null_years,null_years,missing_years_with_reasons,page,pages,per_page,total,single_page_covers_total,lastupdated,vintage_retrieval_proxy
+USA,US,United States,True,True,ok,200,1,NY.GDP.MKTP.KN,GDP (constant LCU),constant_local_currency,real,1960,2025,1960,2025,66,0,,1,1,20000,66,True,2026-11-11,2026-12-16
+CHN,CN,China,True,True,ok,200,1,NY.GDP.MKTP.KN,GDP (constant LCU),constant_local_currency,real,1960,2025,1960,2025,66,0,,1,1,20000,66,True,2026-11-11,2026-12-16
+JPN,JP,Japan,True,True,ok,200,1,NY.GDP.MKTP.KN,GDP (constant LCU),constant_local_currency,real,1960,2025,1960,2025,66,0,,1,1,20000,66,True,2026-11-11,2026-12-16
+DEU,DE,Germany,True,True,ok,200,1,NY.GDP.MKTP.KN,GDP (constant LCU),constant_local_currency,real,1960,2025,1960,2025,66,0,,1,1,20000,66,True,2026-11-11,2026-12-16
+GBR,GB,United Kingdom,True,True,ok,200,1,NY.GDP.MKTP.KN,GDP (constant LCU),constant_local_currency,real,1960,2025,1960,2025,66,0,,1,1,20000,66,True,2026-11-11,2026-12-16
+IND,IN,India,True,True,ok,200,1,NY.GDP.MKTP.KN,GDP (constant LCU),constant_local_currency,real,1960,2025,1960,2025,66,0,,1,1,20000,66,True,2026-11-11,2026-12-16
+BRA,BR,Brazil,True,True,ok,200,1,NY.GDP.MKTP.KN,GDP (constant LCU),constant_local_currency,real,1960,2025,1960,2025,66,0,,1,1,20000,66,True,2026-11-11,2026-12-16
+KOR,KR,"Korea, Rep.",True,True,ok,200,1,NY.GDP.MKTP.KN,GDP (constant LCU),constant_local_currency,real,1960,2025,1960,2025,66,0,,1,1,20000,66,True,2026-11-11,2026-12-16
+ZAF,ZA,South Africa,True,True,ok,200,1,NY.GDP.MKTP.KN,GDP (constant LCU),constant_local_currency,real,1960,2025,1960,2025,66,0,,1,1,20000,66,True,2026-11-11,2026-12-16
+MEX,MX,Mexico,True,True,ok,200,1,NY.GDP.MKTP.KN,GDP (constant LCU),constant_local_currency,real,1960,2025,1960,2025,66,0,,1,1,20000,66,True,2026-11-11,2026-12-16

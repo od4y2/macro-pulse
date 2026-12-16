@@ -4,7 +4,8 @@ Machine-readable sources of truth: `src/macropulse/db/models.py` (schema) and
 `src/macropulse/api/schemas.py` (API contract). Alembic migration
 `bcc78be651f0` implements the schema on PostgreSQL 16 (docker-compose);
 `c9af6b543047` adds the S17 `refresh_runs` table; `f2a9c4e71b38` adds the U14
-`vintage_import_batches` table (see the dated notes below).
+`vintage_import_batches` table; `b7e3f1a9c2d4` adds the U15 `bis` value to the
+`source_system` enum (see the dated notes below).
 The S13 FastAPI service must implement the API contract below without
 changing response shapes; changes require a new decision entry.
 
@@ -67,6 +68,26 @@ rows only through the existing S06 pipeline under the unchanged
 records per-vintage counts, payload sha256 and inserted row ids so
 `rollback_import_batch` can remove exactly what a batch added (refusing
 altered/missing data). The 12 S03/S17 core entities are unchanged.
+
+Dated note (U15, 2026-12-16): additive migration `b7e3f1a9c2d4` adds the value
+`bis` to the `source_system` enum (`ALTER TYPE source_system ADD VALUE 'bis'`),
+the source system for the new international policy-rate pilot
+(`policy_rate_international`, BIS WS_CBPOL). `SOURCE_SYSTEMS` in `catalog.py` is
+now `("fred", "world_bank", "ilostat", "bis")`; `db/models.py` builds the column
+type as `Enum(*SOURCE_SYSTEMS)`, so the ORM enum derives from the catalog. This
+breaks no S03 lock: it adds no table, alters no existing column shape, and
+changes no observation identity/provenance/evidence governance. The catalog
+grows from 13 to 15 indicators (`gdp_real_level` — World Bank NY.GDP.MKTP.KN
+annual constant-LCU levels, INDEX_ELIGIBLE; `policy_rate_international` — BIS
+WS_CBPOL monthly percent_per_annum, INDEX_EXCLUSIONS). The 13 tables are
+unchanged. U15 imports verified public observations into the ISOLATED LOCAL dev
+DB only (7007 rows: 660 GDP + 6347 rates) through the existing S06 pipeline
+under the unchanged `uq_observation_identity` (skip-existing, never
+update/delete); the pre-existing 8764-row store stays byte-identical
+(md5 `f1690d1101d2ca5321f290d0af022137`). A new `source_system` enum value is a
+CODE change: long-running API/Streamlit processes must be restarted to rebuild
+`Enum(*SOURCE_SYSTEMS)` / re-import the catalog (a stale process raises
+`LookupError: 'bis' is not among the defined enum values` → HTTP 500).
 
 Governance enforced at the schema level:
 

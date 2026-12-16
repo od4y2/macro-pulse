@@ -39,6 +39,10 @@ UNIT_DISPLAY = {
     "per_100_people": "per 100 people",
     # U14: the GDPC1 pilot unit (quarterly SAAR level, chained 2017 dollars).
     "billions_chained_2017_usd_saar": "bn chained 2017 USD, SAAR",
+    # U15: WB constant-LCU GDP level (national currency, constant prices). The
+    # index rebases each economy to a common base year; raw LCU is NOT a
+    # cross-country size measure (different currencies).
+    "constant_local_currency": "constant LCU",
 }
 
 # Curated short display names, one per indicator whose meaning stays
@@ -62,6 +66,12 @@ SHORT_NAMES = {
     # U14: the US-only quarterly level keeps its country qualifier - the
     # meaning is NOT unambiguous without it (vs the WB annual growth series).
     "gdp_real_level_usa": "Real GDP level (US)",
+    # U15: the constant-LCU cross-country level keeps its qualifier (vs the WB
+    # annual growth series and the US-only quarterly SAAR level).
+    "gdp_real_level": "Real GDP level (constant LCU)",
+    # U15: the international BIS pilot keeps its qualifier (vs the US-only
+    # FRED FEDFUNDS effective rate).
+    "policy_rate_international": "Policy rate (international)",
 }
 
 

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-SOURCE_SYSTEMS = ("fred", "world_bank", "ilostat")
+SOURCE_SYSTEMS = ("fred", "world_bank", "ilostat", "bis")
 
 FREQUENCIES = ("monthly", "quarterly", "annual")
 
@@ -397,6 +397,87 @@ CATALOG: tuple[Indicator, ...] = (
             "Levels are not growth rates; vintage chain imported for 2023+ only "
             "(older quarters single-vintage); confirmed release dates are DATE "
             "precision (official calendar dates, midnight-UTC storage convention)"
+        ),
+    ),
+    # --- U15: cross-country real GDP LEVELS (constant LCU) for fixed-base indexing ---
+    # DISTINCT from gdp_real_growth (WB annual % growth) and gdp_real_level_usa
+    # (U14 FRED GDPC1 quarterly SAAR USD). NY.GDP.MKTP.KN is "GDP (constant LCU)":
+    # each economy's own real output in national currency at constant prices. The
+    # UNCHANGED U06 engine rebases each country to a COMMON base year (= 100); the
+    # index measures each economy's OWN relative growth. Raw LCU levels are NOT
+    # comparable across countries as size (different currencies / reference years).
+    Indicator(
+        indicator_id="gdp_real_level",
+        direction="higher_is_better",
+        name="Real GDP level (constant local currency)",
+        module="traditional-indicators",
+        unit="constant_local_currency",
+        frequency="annual",
+        seasonal_adjustment="not_seasonally_adjusted",
+        primary_source=SourceRef(
+            system="world_bank",
+            code="NY.GDP.MKTP.KN",
+            verified="confirmed",
+            coverage=(
+                "All ten panel economies; annual; WB 'GDP (constant LCU)' "
+                "(NY.GDP.MKTP.KN); constant-price reference year varies by "
+                "economy; U15 rebases each to a common base year for indexing"
+            ),
+        ),
+        fallback_source=None,
+        fallback_status="primary-only",
+        comparability_notes=(
+            "Constant-LCU levels are in DIFFERENT national currencies and are NOT "
+            "comparable across countries as economy size; only the common-base "
+            "index (each economy = 100 at the base year) measures relative growth. "
+            "Distinct from gdp_real_growth (annual % change) and gdp_real_level_usa "
+            "(US quarterly SAAR chained-2017 USD)"
+        ),
+        limitations=(
+            "WB rebases constant-price series periodically; the constant-price "
+            "reference year differs by economy; recent years revise; annual "
+            "frequency hides intra-year dynamics; missing years stay missing"
+        ),
+    ),
+    # --- U15: international policy-rate pilot (BIS WS_CBPOL) -------------------
+    # DISTINCT from policy_rate (U04 FRED FEDFUNDS US-only effective rate). BIS
+    # WS_CBPOL collects each economy's national policy instrument; the instrument,
+    # target-vs-effective, time convention (end-of-period vs monthly average),
+    # central bank, breaks and jurisdiction differ by economy and are recorded in
+    # views.international_rates (source-verified from BIS metadata). BIS US is the
+    # Fed target MID-POINT, NOT the FEDFUNDS effective rate - never interchangeable.
+    Indicator(
+        indicator_id="policy_rate_international",
+        direction="neutral",
+        name="Central bank policy rate (international, % per annum)",
+        module="traditional-indicators",
+        unit="percent_per_annum",
+        frequency="monthly",
+        seasonal_adjustment="not_seasonally_adjusted",
+        primary_source=SourceRef(
+            system="bis",
+            code="WS_CBPOL",
+            verified="confirmed",
+            coverage=(
+                "BIS WS_CBPOL monthly (M); all ten panel economies present "
+                "(US CN JP DE GB IN BR KR ZA MX); national instruments differ; "
+                "euro-area jurisdiction applies to Germany; per-economy "
+                "definitions in views.international_rates"
+            ),
+        ),
+        fallback_source=None,
+        fallback_status="primary-only",
+        comparability_notes=(
+            "National policy instruments differ (target vs effective, corridor vs "
+            "floor); time conventions differ (end-of-period vs monthly average) and "
+            "must NEVER be mixed as one measure; Germany's rate is the ECB "
+            "main refinancing rate (euro-area jurisdiction); BIS US target mid-point "
+            "is NOT the FRED FEDFUNDS effective rate (policy_rate)"
+        ),
+        limitations=(
+            "Cross-country comparability is limited and must be stated per economy; "
+            "definition breaks (e.g. euro adoption 1999) are preserved, never "
+            "spliced; monthly mean and end-of-period are distinct conventions"
         ),
     ),
 )

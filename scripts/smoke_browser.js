@@ -4573,7 +4573,12 @@ async function runU14Session(browser, name) {
   // unavailable state U09/U10 verify on cpi / gdp_real_growth.
   await clickTab(page, PROVENANCE_TAB, `${name}-provenance-default`, shots, observations, { checkSummary: true });
   await selectProvenance(page, "provenance-country", "USA", "u14-country");
-  await selectProvenance(page, "provenance-indicator", "Real GDP level", "u14-gdpc1");
+  // U15 added a SECOND "Real GDP level …" indicator (gdp_real_level, constant LCU).
+  // selectProvenance matches by substring + .first(), so the bare prefix "Real GDP
+  // level" became ambiguous and could resolve to the WB levels (no confirmed
+  // release-53 calendar). Select the EXACT U14 GDPC1 display name. No assertion
+  // weakened: all five disclosure needles + confirmed>0 + multi-vintage still run.
+  await selectProvenance(page, "provenance-indicator", "Real GDP level (US)", "u14-gdpc1");
   const obs = await provObs("gdp_real_level_usa", "USA");
   const exp = replayExpectation(obs);
   const expProv = provExpectation(obs);
@@ -4721,6 +4726,215 @@ async function runU14Session(browser, name) {
   };
 }
 
+// Open an expander by its title text and return its locator. Robust to the open
+// state surviving a rerun: click summary only when the content is not already
+// visible (Playwright visibility, not client rects - the U05 ensureExpanderOpen
+// lesson). For the U15 coverage/definition expanders, whose content is an UNKEYED
+// st.dataframe: glide-data-grid renders a VISIBLE [data-testid="stDataFrame"]
+// canvas container PLUS a permanently sr-only [role="grid"] accessibility table
+// that stays HIDDEN even when the expander is fully open (verified by probe:
+// stDataFrame.visible=true while role=grid.visible=false, canvasCount=2). Probe
+// the CONTAINER for visibility (the U14 .st-key-<key> container lesson), never the
+// hidden accessibility table; aria-rowcount is still read as an ATTRIBUTE later
+// (attributes are readable on hidden elements). The expander is a DIV wrapper with
+// no `open` attribute, so the container visibility is the reliable open signal.
+async function openExpanderByTitle(page, title) {
+  const exp = page.locator('[data-testid="stExpander"]').filter({ hasText: title }).first();
+  await exp.waitFor({ timeout: STEP_TIMEOUT });
+  const frame = exp.locator('[data-testid="stDataFrame"]').first();
+  if (!(await frame.isVisible().catch(() => false))) {
+    await exp.locator("summary").click();
+    await frame.waitFor({ state: "visible", timeout: STEP_TIMEOUT });
+    await page.waitForTimeout(1200);
+  }
+  return exp;
+}
+
+// U15 changed-flow session on real data: the constant-LCU GDP cross-country
+// index (USA+China share >=10 common years, both exactly 100 at the common base
+// 1960, ys match the independent 100*GDP/GDPbase calculation, the relative-growth
+// legend renders verbatim, the coverage table maps all 10 economies) and the
+// international BIS policy-rate pilot (10 source-verified month-end series, the
+// time-convention distinction, the DEU euro-area jurisdiction gap never spliced,
+// BIS US != FEDFUNDS, indexed mode correctly EXCLUDED for a policy instrument).
+// Desktop + mobile; briefing inspected only (no paid generation).
+async function runU15Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  let apiRequests = 0;
+  page.on("request", (r) => { if (r.url().includes("/observations")) apiRequests += 1; });
+
+  log(`session ${name} (u15-gdp-rates): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // --- GDP levels: USA + China common-base index (required real screenshot) ---
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison-default`, shots, observations, { checkSummary: true });
+  await selectIndicator(page, "Real GDP level (constant LCU)");
+  await pressPreset(page, PRESETS[1].label, ["USA", "CHN"], observations, "u15-gdp-us-chn");
+  await waitComparisonLine(page, 2, "u15-gdp-raw");
+  const gdpRaw = await extractComparisonChart(page, VIEW_KEYS.Line);
+  if (gdpRaw.yaxisTitle.includes("Index")) throw new Error("GDP raw default y-axis is indexed");
+  // The relative-growth legend renders VERBATIM below every view.
+  const gdpCaps = (await visibleCaptions(page)).map(normText);
+  if (!gdpCaps.some((t) => t.includes("Relative growth, not economy size")))
+    throw new Error("GDP relative-growth legend note missing");
+  if (!gdpCaps.some((t) => t.includes("MUST NOT be compared across countries as economy size")))
+    throw new Error("GDP legend does not forbid cross-country size comparison");
+  // Indexed: one common base 1960; both == 100; ys match the independent calc.
+  const pair = ["USA", "CHN"];
+  const gdpExp = await indexedExpectation("gdp_real_level", pair);
+  if (gdpExp.base !== "1960-01-01") throw new Error(`GDP earliest eligible base ${gdpExp.base} != 1960-01-01`);
+  if (gdpExp.bases.length < 10) throw new Error(`GDP USA+CHN common bases ${gdpExp.bases.length} < 10`);
+  const reqBeforeIdx = apiRequests;
+  await setValueMode(page, "Indexed (base = 100)", observations, "u15-gdp-indexed", { expect: "indexed" });
+  if (apiRequests !== reqBeforeIdx) throw new Error(`GDP indexed toggle cost ${apiRequests - reqBeforeIdx} extra API requests (must be cache-neutral)`);
+  const gdpIdx = await extractComparisonChart(page, VIEW_KEYS.Line);
+  if (gdpIdx.yaxisTitle !== "Index (1960-01-01 = 100)") throw new Error(`GDP indexed y-axis "${gdpIdx.yaxisTitle}" != Index (1960-01-01 = 100)`);
+  for (const at of gdpIdx.traces.filter(isAnalytical)) {
+    const e = gdpExp.traces.find((x) => x.country === at.name);
+    if (!sameJson(at.x, e.xs)) throw new Error(`GDP indexed ${at.name}: xs != served grid`);
+    if (!sameJson(at.y, e.ys)) throw new Error(`GDP indexed ${at.name}: ys != independent 100*GDP/GDPbase`);
+    if (at.y[e.xs.indexOf(gdpExp.base)] !== 100.0) throw new Error(`GDP indexed ${at.name}: base y != 100`);
+  }
+  if (!(await captionVisible(page, indexedBaseCaption(gdpExp.base, gdpExp.baseValues))))
+    throw new Error("GDP indexed base-value caption missing/incorrect");
+  observations.push({ u15GdpIndex: { base: gdpExp.base, commonBases: gdpExp.bases.length, baseValues: gdpExp.baseValues, bothAtBase100: true, extraApiRequests: apiRequests - reqBeforeIdx } });
+  await chartShot(page, VIEW_KEYS.Line, `${name}-gdp-us-chn-indexed`, shots);
+  await fullShot(page, `${name}-gdp-us-chn-indexed-full`, shots);
+  steps.push("gdp-us-chn-index-base-1960-both-100-handpins");
+
+  // GDP coverage expander: 2 economies, the source code, 66 observed years each.
+  let gdpCovExp = await openExpanderByTitle(page, "GDP-level coverage");
+  const gdpCovText = await gdpCovExp.innerText();
+  if (!gdpCovText.includes("NY.GDP.MKTP.KN")) throw new Error("GDP coverage expander missing source code");
+  let gdpCovRows = Number(await gdpCovExp.locator('[role="grid"]').first().evaluate((el) => el.getAttribute("aria-rowcount")));
+  if (gdpCovRows !== 3) throw new Error(`GDP coverage aria-rowcount ${gdpCovRows} != 2 economies + header`);
+  observations.push({ u15GdpCoverage: { economies: 2, ariaRowCount: gdpCovRows } });
+  await fullShot(page, `${name}-gdp-coverage`, shots);
+  steps.push("gdp-coverage-table-2-economies");
+
+  // All 10 economies mapped: All covered -> 10 indexed traces, coverage 10 rows.
+  await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "u15-gdp-all", { lineChart: false });
+  await waitComparisonLine(page, 10, "u15-gdp-all");
+  gdpCovExp = await openExpanderByTitle(page, "GDP-level coverage");
+  gdpCovRows = Number(await gdpCovExp.locator('[role="grid"]').first().evaluate((el) => el.getAttribute("aria-rowcount")));
+  if (gdpCovRows !== 11) throw new Error(`GDP all-covered coverage aria-rowcount ${gdpCovRows} != 10 + header`);
+  observations.push({ u15GdpAllEconomies: { count: 10, coverageAriaRowCount: gdpCovRows } });
+  await fullShot(page, `${name}-gdp-all-10`, shots);
+  steps.push("gdp-all-10-economies-mapped");
+
+  // --- International rates: 10 source-verified month-end series ---
+  await selectIndicator(page, "Policy rate (international)");
+  // Value mode persisted as Indexed from GDP; a policy instrument is EXCLUDED.
+  await setValueMode(page, "Indexed (base = 100)", observations, "u15-rate-indexed-excluded", { expect: "alert", alertText: "Indexed mode is unavailable for policy_rate_international" });
+  const rateAlert = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!rateAlert.includes("policy interest rate that can sit at or near zero")) throw new Error("rate exclusion does not name the policy-instrument reason");
+  if ((await page.locator(`.st-key-${VIEW_KEYS.Line} .js-plotly-plot`).count()) !== 0) throw new Error("a line chart rendered for the excluded rate indicator in Indexed mode");
+  observations.push({ u15RateIndexExcluded: { alert: normText(rateAlert) } });
+  steps.push("rate-indexed-mode-excluded-policy-instrument");
+  // Raw mode: 10 month-end traces; the convention caption is visible.
+  await setValueMode(page, "Raw values", observations, "u15-rate-raw", { expect: "raw" });
+  await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "u15-rate-all");
+  await waitComparisonLine(page, 10, "u15-rate-raw");
+  const rateCaps = (await visibleCaptions(page)).map(normText);
+  if (!rateCaps.some((t) => t.includes("Month-end (end of period)"))) throw new Error("rate month-end convention caption missing");
+  const rateChart = await extractComparisonChart(page, VIEW_KEYS.Line);
+  if (rateChart.yaxisTitle.includes("Index")) throw new Error("rate raw y-axis is indexed");
+  for (const at of rateChart.traces.filter(isAnalytical)) {
+    const rows = await apiObs("policy_rate_international", at.name);
+    if (!sameJson(at.x, rows.map((r) => r.period)) || !sameJson(at.y, rows.map((r) => r.value)))
+      throw new Error(`rate raw ${at.name}: line data != served grid`);
+  }
+  observations.push({ u15RateRaw: { economies: 10, yaxisTitle: rateChart.yaxisTitle } });
+  await chartShot(page, VIEW_KEYS.Line, `${name}-rate-pilot-raw`, shots);
+  steps.push("rate-10-month-end-series-raw-api-identity");
+
+  // Rate definitions expander: pilot caveats, coverage 10 rows, DEU gap, BIS US.
+  const rateExp = await openExpanderByTitle(page, "International rate pilot");
+  const rateExpText = await rateExp.innerText();
+  for (const needle of [
+    "ends 1998-12",            // DEU discontinuation (PILOT_NOTES + gap)
+    "NEVER spliced",           // DEU euro-area reference never spliced
+    "target-range mid-point",  // BIS US != FEDFUNDS
+    "FEDFUNDS",
+    "European Central Bank",   // euro-area jurisdiction
+    "Month-end (end of period)",
+  ]) {
+    if (!rateExpText.includes(needle)) throw new Error(`rate definitions expander missing: "${needle}"`);
+  }
+  const rateCovRows = Number(await rateExp.locator('[role="grid"]').first().evaluate((el) => el.getAttribute("aria-rowcount")));
+  if (rateCovRows !== 11) throw new Error(`rate coverage aria-rowcount ${rateCovRows} != 10 + header`);
+  observations.push({ u15RateDefinitions: { coverageAriaRowCount: rateCovRows, deuGap: true, neverSpliced: true, bisUsNotFedfunds: true } });
+  await fullShot(page, `${name}-rate-definitions`, shots);
+  steps.push("rate-definitions-coverage-deu-gap-bis-us-distinct");
+
+  // --- Mobile 390x844: GDP indexed + rate definitions, no overflow/exception ---
+  await selectIndicator(page, "Real GDP level (constant LCU)");
+  await pressPreset(page, PRESETS[1].label, ["USA", "CHN"], observations, "u15-mobile-gdp", { lineChart: false });
+  await setValueMode(page, "Indexed (base = 100)", observations, "u15-mobile-gdp-indexed", { expect: "indexed" });
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  const mobGdp = await extractComparisonChart(page, VIEW_KEYS.Line);
+  if (mobGdp.yaxisTitle !== "Index (1960-01-01 = 100)") throw new Error("mobile GDP indexed y-axis incorrect");
+  let overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u15 mobile GDP horizontal overflow: ${JSON.stringify(overflow)}`);
+  let mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("stException on mobile GDP comparison");
+  const mobGdpShot = path.join(EVID_DIR, `${name}-mobile-gdp-390x844.png`);
+  await page.screenshot({ path: mobGdpShot, fullPage: false });
+  shots.push(mobGdpShot);
+  observations.push({ u15MobileGdp: MOBILE, ...overflow, stExceptionWidgets: mobExc });
+  await chartShot(page, VIEW_KEYS.Line, `${name}-mobile-gdp-indexed`, shots);
+  // Rate raw on mobile with the definitions expander open (wide grids + notes).
+  await selectIndicator(page, "Policy rate (international)");
+  await setValueMode(page, "Raw values", observations, "u15-mobile-rate-raw", { expect: "raw" });
+  await openExpanderByTitle(page, "International rate pilot");
+  await page.waitForTimeout(1200);
+  overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u15 mobile rate horizontal overflow: ${JSON.stringify(overflow)}`);
+  mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("stException on mobile rate panel");
+  const mobRateShot = path.join(EVID_DIR, `${name}-mobile-rate-390x844.png`);
+  await page.screenshot({ path: mobRateShot, fullPage: false });
+  shots.push(mobRateShot);
+  observations.push({ u15MobileRate: MOBILE, ...overflow, stExceptionWidgets: mobExc });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-gdp-indexed+rate-definitions-no-overflow");
+
+  // --- Revisit all tabs; briefing inspected only (no paid generation) ---
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+  await clickTab(page, RESEARCH_TAB, `${name}-research`, shots, observations, { checkSummary: true });
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance`, shots, observations);
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview`, shots, observations);
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  observations.push({ u15TotalApiRequests: apiRequests });
+  steps.push("all-tabs-revisited-briefing-inspected-only");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u15-gdp-rates",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // Per-mode pass criteria. Normal sessions must have zero uncaught page errors.
 // The asset-block session deliberately breaks a frontend asset, so its
 // invariant is "readable fallback survives + no stException", and the blocked
@@ -4797,6 +5011,12 @@ function sessionPassed(r) {
     // archive view (stored-vintage visibility, not public release) and the release-
     // evidence expander (date precision). Full 46-vintage chain math in u14_acceptance.
     results.push(await runU14Session(browser, "u14-gdpc1"));
+    // U15: the GDP-levels + international-rates changed flow on real data — the
+    // constant-LCU USA+China common-base index (both 100 at base 1960, >=10 common
+    // years, relative-growth legend, all-10 coverage) and the BIS month-end rate
+    // pilot (10 source-verified series, convention distinction, DEU euro-area gap
+    // never spliced, BIS US != FEDFUNDS, indexed mode excluded). Desktop + mobile.
+    results.push(await runU15Session(browser, "u15-gdp-rates"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -4816,7 +5036,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 17) failed = true; // a session never completed
+  if (results.length < 18) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -4841,6 +5061,7 @@ function sessionPassed(r) {
     u11BriefingFlow: results.some((r) => r.mode === "u11-briefing"),
     u12IntegrationFlow: results.some((r) => r.mode === "u12-integration"),
     u14Gdpc1Flow: results.some((r) => r.mode === "u14-gdpc1"),
+    u15GdpRatesFlow: results.some((r) => r.mode === "u15-gdp-rates"),
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,

@@ -1,0 +1,46 @@
+U15 PRE-IMPORT RECOVERY BASELINE (main agent, read-only verification)
+=====================================================================
+Established BEFORE any U15 database write. Confirms the isolated local
+development database is BYTE-IDENTICAL to the U14 accepted checkpoint
+(ddc191db915db87680aca7c2019b6d136e9e8ffe), so U14 + this anchor remain a
+valid recovery point throughout U15.
+
+Target verification
+-------------------
+- database_url() resolved with NEON_DATABASE_URL and DATABASE_URL forced
+  UNSET -> LOCAL docker default (loopback). Production Neon untouched.
+- alembic_version (pre-import): f2a9c4e71b38  (U14 head)
+- source_system enum (pre-import): fred, world_bank, ilostat  (no 'bis' yet)
+- U15 additive migration b7e3f1a9c2d4 (ALTER TYPE ... ADD VALUE 'bis') is
+  the alembic head, NOT yet applied to the dev DB at this baseline.
+
+Canonical anchor formula (scripts/u14_rollback_rehearsal.py)
+-----------------------------------------------------------
+  md5(string_agg(id::text || ':' || coalesce(value::text,'NULL'), ','
+      ORDER BY id))  FROM normalized_observations
+
+Full store
+----------
+  rows = 8764
+  md5  = f1690d1101d2ca5321f290d0af022137   (== U14 accepted anchor)  MATCH
+
+Existing panel (excluding gdp_real_level_usa)
+---------------------------------------------
+  rows = 8126
+  md5  = 3dfa76d23b54c559f3c30236b47c7472   (== U14 accepted anchor)  MATCH
+
+Reference counts (pre-import)
+-----------------------------
+  indicators           = 13   (U15 adds gdp_real_level, policy_rate_international -> 15)
+  vintage_import_batches = 2  (U14 ALFRED chains)
+  release_calendar     = 15
+
+Invariant for U15 acceptance
+----------------------------
+After the U15 snapshot import, the EXISTING panel (all indicators other
+than the two new U15 series) must remain BYTE-IDENTICAL: 8126 rows,
+md5 3dfa76d23b54c559f3c30236b47c7472. U15 only ADDS rows for
+gdp_real_level and policy_rate_international; it never updates or deletes
+an existing observation or historical vintage.
+
+No credentials, DB URLs or raw payloads are recorded in this file.
