@@ -1182,3 +1182,42 @@ def latest_releases_caption(rows: list[dict]) -> str:
             f"date, named never implied{detail}"
         )
     return "  \n".join(lines)
+
+
+# --- U11: evidence-linked AI briefing notes --------------------------------------
+
+# Exact strings pinned by the U11 contract (evidence/U11/contract.md): the
+# dashboard and the tests assert them verbatim. The ASCII " - " hyphens are
+# part of the contract - do not "fix" them to en dashes. Every note is
+# banned-phrase-free (check_prose): no causal/advice/forecast/merit literal.
+
+BRIEFING_THEMATIC_NOTE = (
+    "Thematic presentation: every entry derives from a validated claim and the "
+    "observation it cites - nothing else is shown. Values are display-rounded "
+    "(2 decimals); full precision and every provenance field stay in the "
+    "methodology expander and the Country table. Nothing is imputed or "
+    "zero-filled; a missing value is named with its reason, never shown as zero."
+)
+BRIEFING_METHODOLOGY_NOTE = (
+    "Methodology (expandable): per-claim period, source, vintage and "
+    "calculation, every adjudicated claim - including rejected ones with their "
+    "honest status - the deterministic-fallback label when applicable, and the "
+    "full auditable briefing document. Rejected claims are recorded, never "
+    "shown as statements."
+)
+BRIEFING_CONFLICT_NOTE = (
+    "Conflicting signals compare directions only across compatible time "
+    "windows: equal frequency and aligned consecutive periods. Incompatible "
+    "windows are named, never compared. The comparison is descriptive; no "
+    "causal claim is made."
+)
+BRIEFING_PREVIEW_NOTE = (
+    "The Overview preview shows an existing matching verified briefing only. "
+    "It is read-only and makes no generation request. To create one, press "
+    "Generate briefing on the AI briefing tab - each press is one paid "
+    "generation."
+)
+BRIEFING_STALE_NOTE = (
+    "The stored briefing was invalidated: its context (economy / as-of date / "
+    "data version) changed. Press Generate briefing to run the current context."
+)

@@ -1,0 +1,11 @@
+=== scoped ruff check (7 changed/new Python files) ===
+All checks passed!
+RUFF_EXIT=0
+=== ruff format --check ===
+7 files already formatted
+FORMAT_EXIT=0
+=== 0-diff pins vs HEAD (must be empty) ===
+(end 0-diff pins)
+=== labels/summary additions-only ===
+39	0	src/macropulse/views/labels.py
+59	0	src/macropulse/views/summary.py

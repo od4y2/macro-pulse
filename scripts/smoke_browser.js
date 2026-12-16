@@ -4078,6 +4078,126 @@ async function runU10Session(browser, name) {
   };
 }
 
+// U11 changed-flow session on real data: the evidence-linked AI briefing tab is
+// inspected ONLY — "Generate briefing" is NEVER clicked (no paid LLM request).
+// Without a stored briefing the tab shows the honest empty state and the
+// Overview shows NO preview (the preview is a read-only match of an existing
+// verified briefing). The enhanced presentation math (thematic evidence /
+// conflicting signals / methodology audit / preview match / context invalidation
+// / one-action-one-request / rejected-claim isolation) is pinned in
+// tests/test_briefing_lab.py against a MOCKED provider; here we verify the
+// real-data wiring, the AI-boundary disclosure, paid-call neutrality and mobile.
+async function runU11Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  let briefingRequests = 0;
+  let apiRequests = 0;
+  page.on("request", (r) => {
+    if (r.url().includes("/observations")) apiRequests += 1;
+    if (r.url().includes("/briefing") && r.method() === "POST") briefingRequests += 1;
+  });
+
+  log(`session ${name} (u11-briefing): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Step 1: AI briefing tab default — the explicit Generate action exists (NOT
+  // clicked), the data-basis/checks/fallback AI-boundary disclosure renders, the
+  // honest empty state names that nothing is cached/replayed, and the briefing
+  // economy defaults to the headline economy USA (coherent with the Overview).
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing-default`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  const gen = page.getByRole("button", { name: "Generate briefing" });
+  if (!(await gen.isVisible().catch(() => false))) throw new Error("Generate briefing button not visible");
+  const briefCaps = (await visibleCaptions(page)).map(normText).join("\n");
+  if (!briefCaps.includes("No forecasts, no causal claims, no investment advice.")) throw new Error("briefing AI-boundary disclosure missing");
+  if (!briefCaps.includes("validated observations (evidence: real) only")) throw new Error("briefing data-basis disclosure missing");
+  const briefAlerts = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!briefAlerts.includes("No briefing generated yet")) throw new Error("briefing honest empty state missing");
+  const briefCountry = (await page.locator('.st-key-briefing-country [role="combobox"]').first().inputValue()).trim();
+  if (!briefCountry.startsWith("USA")) throw new Error(`briefing economy default "${briefCountry}" != USA (headline economy)`);
+  // No thematic presentation without a generation (nothing fabricated).
+  if ((await page.getByText("Thematic evidence", { exact: true }).count()) !== 0) throw new Error("thematic evidence rendered without a generation");
+  if (briefingRequests !== 0) throw new Error(`briefing tab made ${briefingRequests} POST /briefing without a click`);
+  observations.push({ u11BriefingDefault: { buttonVisible: true, buttonClicked: false, emptyState: true, defaultCountry: briefCountry, briefingRequests } });
+  await fullShot(page, `${name}-step1-briefing-empty-state`, shots);
+  steps.push("briefing-empty-state-generate-visible-not-clicked-usa-default");
+
+  // Step 2: Overview — NO briefing preview without a stored verified briefing
+  // (read-only match only); the navigation guidance names the on-demand Generate
+  // action and that the Overview never requests one. Zero paid calls.
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview-no-preview`, shots, observations);
+  if ((await page.getByText("Briefing preview", { exact: true }).count()) !== 0) throw new Error("Overview preview rendered without a stored briefing");
+  const ovMd = (await page.locator('[data-testid="stMarkdownContainer"]:visible').allInnerTexts()).join("\n");
+  if (!normText(ovMd).includes("this view never requests one")) throw new Error("Overview briefing guidance (never requests one) missing");
+  if (briefingRequests !== 0) throw new Error(`Overview made ${briefingRequests} POST /briefing (preview must be read-only)`);
+  observations.push({ u11OverviewNoPreview: { previewPresent: false, briefingRequests } });
+  await fullShot(page, `${name}-step2-overview-no-preview`, shots);
+  steps.push("overview-no-preview-without-generation-read-only");
+
+  // Step 3: change the briefing economy and back — a context change with no
+  // stored briefing stays in the honest empty state and costs ZERO paid calls
+  // (the invalidation/preview math is pinned in pytest; here no generation).
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing-country`, shots, observations);
+  await selectProvenance(page, "briefing-country", "BRA", "u11-briefing-bra");
+  const braAlerts = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!braAlerts.includes("No briefing generated yet")) throw new Error("briefing empty state lost after economy change");
+  await selectProvenance(page, "briefing-country", "USA", "u11-briefing-usa");
+  if (briefingRequests !== 0) throw new Error(`economy change made ${briefingRequests} POST /briefing (no generation)`);
+  observations.push({ u11BriefingCountryChange: { briefingRequests, emptyStatePersisted: true } });
+  steps.push("briefing-economy-change-no-paid-call-empty-state-persists");
+
+  // Step 4: mobile 390x844 — the briefing tab renders, no horizontal overflow,
+  // no stException; the Generate button stays visible (NOT clicked).
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  await briefingUntouched(page, name, steps);
+  const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u11 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("stException on mobile briefing tab");
+  const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
+  await page.screenshot({ path: mobileShot, fullPage: false });
+  shots.push(mobileShot);
+  observations.push({ u11MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-briefing-no-overflow");
+
+  // Step 5: revisit all tabs; briefing inspected only (NO paid generation).
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison`, shots, observations, { checkSummary: true });
+  await clickTab(page, RESEARCH_TAB, `${name}-research`, shots, observations, { checkSummary: true });
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance`, shots, observations, { checkSummary: true });
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview-final`, shots, observations);
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing-final`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  if (briefingRequests !== 0) throw new Error(`session made ${briefingRequests} POST /briefing (Generate never clicked)`);
+  observations.push({ u11TotalBriefingRequests: briefingRequests, u11TotalApiRequests: apiRequests, briefingGenerationTriggered: false });
+  steps.push("all-tabs-revisited-briefing-inspected-only-zero-paid");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u11-briefing",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // One isolated session. mode: 'cold' | 'warm-switch' | 'asset-block'.
 async function runSession(browser, name, { mode, mobile = false }) {
   const context = await browser.newContext({ viewport: DESKTOP });
@@ -4221,6 +4341,11 @@ function sessionPassed(r) {
     // unavailable history + Overview latest-releases panel; synthetic look-ahead
     // math in pytest).
     results.push(await runU10Session(browser, "u10-replay"));
+    // U11: the evidence-linked AI briefing changed flow on real data (honest
+    // empty state + AI-boundary disclosure + read-only Overview preview absence +
+    // paid-call neutrality + mobile; "Generate briefing" NEVER clicked, enhanced
+    // presentation math pinned in tests/test_briefing_lab.py against a mock).
+    results.push(await runU11Session(browser, "u11-briefing"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -4240,7 +4365,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 14) failed = true; // a session never completed
+  if (results.length < 15) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -4262,6 +4387,7 @@ function sessionPassed(r) {
     u08RegressionFlow: results.some((r) => r.mode === "u08-regression"),
     u09RevisionFlow: results.some((r) => r.mode === "u09-revision"),
     u10ReplayFlow: results.some((r) => r.mode === "u10-replay"),
+    u11BriefingFlow: results.some((r) => r.mode === "u11-briefing"),
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,

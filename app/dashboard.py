@@ -68,6 +68,15 @@ from macropulse.views.assembly import (
     latest_common_period,
     provenance_rows,
 )
+from macropulse.views.briefing_view import (
+    briefing_fingerprint,
+    briefing_is_stale,
+    briefing_preview,
+    briefing_summary,
+    briefing_themes,
+    conflicting_signals,
+    methodology_rows,
+)
 from macropulse.views.charts import (
     COMPARISON_VIEW_LABELS,
     CONNECT_ALL_NOTE,
@@ -102,6 +111,11 @@ from macropulse.views.indexing import (
 )
 from macropulse.views.labels import (
     ASSUMPTIONS_NOTE,
+    BRIEFING_CONFLICT_NOTE,
+    BRIEFING_METHODOLOGY_NOTE,
+    BRIEFING_PREVIEW_NOTE,
+    BRIEFING_STALE_NOTE,
+    BRIEFING_THEMATIC_NOTE,
     CONFLICTING_TIMESTAMP_NOTE,
     COVARIANCE_NOTE,
     CROSS_SECTION_NOTE,
@@ -209,6 +223,7 @@ from macropulse.views.revisions import (
 from macropulse.views.summary import (
     SUMMARY_PREAMBLE,
     bar_text_summary,
+    briefing_text_summary,
     comparison_text_summary,
     country_text_summary,
     empty_comparison_message,
@@ -485,6 +500,45 @@ _BRIEFING_CLAIM_COLUMNS = {
     "claim_text": _CC.TextColumn("Claim", width="large"),
     "validated": _CC.CheckboxColumn("Validated", width="small"),
     "evidence_refs": _CC.NumberColumn("Evidence refs", width="small"),
+}
+
+# U11: the thematic evidence table attaches period/source/vintage/calculation to
+# each presented (validated-claim) observation; the methodology table audits every
+# served claim (validated AND rejected); the conflicting-signals table compares
+# directions only across compatible windows. Display-only headers - the view
+# helper carries the pinned field names and full precision.
+_BRIEFING_THEME_COLUMNS = {
+    "theme": _CC.TextColumn("Theme", width="small"),
+    "indicator": _CC.TextColumn("Indicator", width="medium"),
+    "period": _CC.TextColumn("Period", width="small"),
+    "value": _CC.TextColumn("Value", width="small"),
+    "unit": _CC.TextColumn("Unit", width="small"),
+    "vintage": _CC.TextColumn("Vintage", width="small"),
+    "evidence": _CC.TextColumn("Evidence", width="small"),
+    "quality": _CC.TextColumn("Quality", width="small"),
+    "source": _CC.TextColumn("Source", width="medium"),
+    "source_url": _CC.LinkColumn("Source link", width="medium"),
+    "change": _CC.TextColumn("Change (reproduced)", width="large"),
+}
+_BRIEFING_METHOD_COLUMNS = {
+    "claim_text": _CC.TextColumn("Claim", width="large"),
+    "validated": _CC.CheckboxColumn("Validated", width="small"),
+    "indicator_id": _CC.TextColumn("Indicator", width="medium"),
+    "country_iso3": _CC.TextColumn("Country", width="small"),
+    "period": _CC.TextColumn("Period", width="small"),
+    "vintage": _CC.TextColumn("Vintage", width="small"),
+    "source_label": _CC.TextColumn("Source", width="medium"),
+    "calculation": _CC.TextColumn("Calculation", width="medium"),
+    "rejection_reason": _CC.TextColumn("Rejection reason", width="large"),
+}
+_BRIEFING_CONFLICT_COLUMNS = {
+    "indicator_a": _CC.TextColumn("Indicator A", width="medium"),
+    "indicator_b": _CC.TextColumn("Indicator B", width="medium"),
+    "window": _CC.TextColumn("Window", width="medium"),
+    "direction_a": _CC.TextColumn("Direction A", width="small"),
+    "direction_b": _CC.TextColumn("Direction B", width="small"),
+    "status": _CC.TextColumn("Status", width="small"),
+    "note": _CC.TextColumn("Note (descriptive)", width="large"),
 }
 
 # U07: the matched-pairs table is the text equivalent of the scatter (one row
@@ -793,6 +847,33 @@ with tab_overview:
             "metadata, public availability is reported unavailable - never "
             "inferred from ingestion."
         )
+
+        # U11: a READ-ONLY preview of an EXISTING matching verified briefing for
+        # this economy (never a generation request). Hidden when the stored
+        # briefing's context (as-of / data version) no longer matches; a different
+        # economy simply shows no preview. Each Generate press on the AI briefing
+        # tab is the only paid action.
+        briefing_result = st.session_state.get("briefing_result")
+        if (
+            briefing_result is not None
+            and briefing_result.get("country_iso3") == overview_iso3
+        ):
+            overview_fp = briefing_fingerprint(
+                overview_iso3, as_of.isoformat() if as_of else None, DATA_VERSION
+            )
+            if briefing_is_stale(briefing_result, overview_fp):
+                st.caption(BRIEFING_STALE_NOTE)
+            else:
+                preview = briefing_preview(briefing_result, overview_iso3)
+                if preview is not None:
+                    st.subheader("Briefing preview")
+                    st.caption(BRIEFING_PREVIEW_NOTE)
+                    st.markdown(preview["summary_line"])
+                    st.caption(
+                        f"model: {preview['model']} · status: {preview['status']} "
+                        f"· run #{preview['run_id']} · {preview['n_validated']} "
+                        f"validated / {preview['n_rejected']} rejected"
+                    )
 
         st.markdown(
             "**Where to go next**  \n"
@@ -2154,50 +2235,134 @@ with tab_briefing:
     briefing_iso3 = st.selectbox(
         "Country (briefing)",
         list(country_labels),
+        # Default to the headline economy (USA) when registered, mirroring the
+        # Overview, so a generated briefing matches the read-only Overview
+        # preview by default; else the first registered economy.
+        index=(list(country_labels).index("USA") if "USA" in country_labels else 0),
         format_func=lambda iso3: f"{iso3} — {country_labels[iso3]}",
+        key="briefing-country",
     )
+    # U11: the briefing context is the economy + the sidebar freshness as-of +
+    # the data version. A stored briefing is stamped with this fingerprint at
+    # generation time; any change invalidates it (no stale output is shown).
+    as_of_iso = as_of.isoformat() if as_of else None
     if st.button("Generate briefing", type="primary"):
         try:
             with st.spinner("Generating briefing (LLM call may take a minute)..."):
-                st.session_state["briefing_result"] = QueryServiceClient(
-                    API_URL
-                ).generate_briefing(briefing_iso3)
+                generated = QueryServiceClient(API_URL).generate_briefing(briefing_iso3)
+            # One explicit action -> one POST /briefing (never retried/cached).
+            generated["context_fingerprint"] = briefing_fingerprint(
+                briefing_iso3, as_of_iso, DATA_VERSION
+            )
+            st.session_state["briefing_result"] = generated
         except QueryServiceError as exc:
             st.error(f"Briefing generation failed: {exc}")
 
     result = st.session_state.get("briefing_result")
+    current_fp = briefing_fingerprint(briefing_iso3, as_of_iso, DATA_VERSION)
     if result is None:
         st.info(
             "No briefing generated yet. Choose a country and press "
             "**Generate briefing** - each press is one real generation "
             "(nothing here is cached or replayed)."
         )
+    elif briefing_is_stale(result, current_fp):
+        # U11: invalidate output when its context changes - the stored briefing
+        # is for a different economy / as-of / data version. Nothing stale shown.
+        st.warning(BRIEFING_STALE_NOTE)
     else:
         result_iso3 = result.get("country_iso3")
-        if result_iso3 != briefing_iso3:
-            st.warning(
-                f"Showing the last generated briefing for {result_iso3} - "
-                f"press **Generate briefing** to run {briefing_iso3}."
-            )
+        claims = result.get("claims", [])
         if result.get("warning"):
             st.warning(f"Served by the deterministic fallback - {result['warning']}")
-        st.markdown(result.get("prose", ""))
-        st.caption(
-            f"model: {result.get('model')} · prompt: "
-            f"{result.get('prompt_version')} · status: {result.get('status')} "
-            f"· run #{result.get('id')} · country: {result_iso3}"
-        )
 
-        # Headline tiles + small multiples, from the same latest-vintage
-        # rows the briefing generation used (cached fetch, pure shaping in
-        # views.assembly - no value is computed, converted, or zero-filled).
+        # Latest-vintage rows for the briefing country (cached fetch, pure
+        # shaping in the view helpers - no value computed/converted/zero-filled).
         try:
             tile_obs = fetch_observations(
                 API_URL, None, result_iso3, vintage_mode="latest"
             )
         except QueryServiceError as exc:
             tile_obs = []
-            st.caption(f"Could not load observations for the visuals: {exc}")
+            st.caption(f"Could not load observations for the briefing: {exc}")
+
+        # U11: lead with the component-free thematic summary (U02 fallback FIRST),
+        # built ONLY from observations cited by VALIDATED claims. The preamble is
+        # added exactly once by briefing_text_summary; rendered as st.markdown
+        # (NOT st.caption) so the count-of-4 SUMMARY_PREAMBLE invariant holds.
+        sections = briefing_themes(tile_obs, claims, indicator_by_id)
+        st.markdown(briefing_text_summary(sections, briefing_summary(sections, claims)))
+        st.caption(BRIEFING_THEMATIC_NOTE)
+
+        # Thematic evidence: period/source/vintage/calculation attached to each
+        # presented observation (the reproduced arithmetic, exact Decimal).
+        theme_rows = []
+        for section in sections:
+            for e in section["entries"]:
+                calc = e["calculation"]
+                theme_rows.append(
+                    {
+                        "theme": section["label"],
+                        "indicator": e["title"],
+                        "period": e["period"],
+                        "value": e["value_display"],
+                        "unit": e["unit_display"],
+                        "vintage": e["vintage"],
+                        "evidence": e["evidence_label"],
+                        "quality": quality_badge(e["quality_grade"]),
+                        "source": e["source_label"],
+                        "source_url": e["source_url"],
+                        "change": (
+                            f"{calc['delta_display']} = {calc['formula']} "
+                            f"({calc['direction']})"
+                            if calc
+                            else e["change_reason"]
+                        ),
+                    }
+                )
+        if theme_rows:
+            st.subheader("Thematic evidence")
+            st.dataframe(
+                theme_rows,
+                width="stretch",
+                hide_index=True,
+                column_config=_BRIEFING_THEME_COLUMNS,
+                key="briefing-thematic-evidence",
+            )
+
+        # U11: conflicting signals - directions compared ONLY across compatible
+        # windows (equal frequency, aligned consecutive periods); descriptive,
+        # no causal claim. Incompatible windows are named, never compared.
+        conflicts = conflicting_signals(tile_obs, claims, indicator_by_id)
+        st.subheader("Conflicting signals")
+        st.caption(BRIEFING_CONFLICT_NOTE)
+        conflict_rows = [
+            {
+                "indicator_a": r["label_a"] or "-",
+                "indicator_b": r["label_b"] or "-",
+                "window": (
+                    f"{r['prior_period']} -> {r['period']}"
+                    if r["period"]
+                    else "no compatible window"
+                ),
+                "direction_a": r["direction_a"] or "-",
+                "direction_b": r["direction_b"] or "-",
+                "status": r["status"],
+                "note": r["note"],
+            }
+            for r in conflicts
+        ]
+        if conflict_rows:
+            st.dataframe(
+                conflict_rows,
+                width="stretch",
+                hide_index=True,
+                column_config=_BRIEFING_CONFLICT_COLUMNS,
+                key="briefing-conflicting-signals",
+            )
+
+        # Headline tiles + small multiples (the existing visuals), from the same
+        # latest-vintage rows - no value is computed, converted, or zero-filled.
         highlights = briefing_highlights(tile_obs)
         if highlights:
             st.subheader("Headline figures")
@@ -2276,7 +2441,29 @@ with tab_briefing:
                 "Provenance on hover; documented episodes as neutral bands."
             )
 
-        with st.expander("Adjudicated claims"):
+        # U11: verification details live in an expandable methodology section -
+        # the full auditable document, per-claim period/source/vintage/calculation,
+        # every adjudicated claim (validated AND rejected), and the run identity.
+        with st.expander("Methodology and verification"):
+            st.caption(BRIEFING_METHODOLOGY_NOTE)
+            st.markdown(result.get("prose", ""))
+            st.caption(
+                f"model: {result.get('model')} · prompt: "
+                f"{result.get('prompt_version')} · status: {result.get('status')} "
+                f"· run #{result.get('id')} · country: {result_iso3}"
+            )
+            st.dataframe(
+                methodology_rows(claims, tile_obs),
+                width="stretch",
+                hide_index=True,
+                column_config=_BRIEFING_METHOD_COLUMNS,
+                key="briefing-methodology-rows",
+            )
+            st.caption(
+                "Per-claim period, source, vintage and the reproduced calculation; "
+                "a rejected claim is recorded with its honest status (the specific "
+                "reason lives in the run audit, never invented here)."
+            )
             st.dataframe(
                 [
                     {
@@ -2284,7 +2471,7 @@ with tab_briefing:
                         "validated": c["validated"],
                         "evidence_refs": len(c.get("evidence_refs", [])),
                     }
-                    for c in result.get("claims", [])
+                    for c in claims
                 ],
                 width="stretch",
                 hide_index=True,

@@ -1,0 +1,70 @@
+PASS  BRIEFING_THEMES exact
+PASS  CONFLICT_STATUSES exact
+PASS  INDICATOR_THEME covers all 12 CATALOG ids
+PASS  theme_for_indicator gdp->growth
+PASS  theme_for_indicator unknown->other
+PASS  briefing_view pure (no streamlit/plotly import)
+PASS  gdp 2.1->2.4 delta '+0.3 pp'
+PASS  gdp 2.1->2.4 formula '2.4 - 2.1'
+PASS  gdp 2.1->2.4 direction up
+PASS  gdp 2.1->2.4 comparable
+PASS  exact-Decimal trap 3.9->4.1 '+0.2 pp'
+PASS  identical '0 pp'
+PASS  identical direction unchanged
+PASS  non-finite comparable False
+PASS  non-finite delta named
+PASS  non-finite direction None
+PASS  non-percent unit shows own unit (no pp)
+PASS  growth has 1 entry
+PASS  entry value_display 2.4
+PASS  entry calculation +0.3 pp
+PASS  entry calculation formula 2.4 - 2.1
+PASS  entry calculation direction up
+PASS  entry preserves vintage
+PASS  entry preserves evidence_label real
+PASS  entry source_url world_bank template
+PASS  empty labour theme empty_reason
+PASS  sections in BRIEFING_THEMES order
+PASS  methodology change calculation '+0.3 pp = 2.4 - 2.1'
+PASS  methodology endpoint period 2025-01-01
+PASS  methodology validated reason None
+PASS  rejected claim -> no growth entry
+PASS  mocked cited by validated never presented
+PASS  synthetic cited by validated never presented
+PASS  NULL latest named missing with reason
+PASS  NULL entry calculation None
+PASS  unknown indicator -> other theme
+PASS  level-only change_reason 'no validated change claim'
+PASS  up+up same window -> aligned
+PASS  aligned note check_prose clean
+PASS  up+down same window -> divergent
+PASS  divergent note check_prose clean
+PASS  monthly vs annual -> no_compatible_window
+PASS  no_compatible_window period None
+PASS  misaligned periods -> no_compatible_window
+PASS  one change claim -> insufficient
+PASS  zero claims -> insufficient
+PASS  rejected change claim not counted -> insufficient
+PASS  methodology 2 rows (validated+rejected)
+PASS  rejected reason honest generic
+PASS  rejected validated False
+PASS  summary lead check_prose clean
+PASS  summary lead NO leading preamble
+PASS  composed first line SUMMARY_PREAMBLE
+PASS  composed exactly one preamble
+PASS  composed check_prose clean
+PASS  preview verified USA matches USA -> dict
+PASS  preview BRA overview -> None
+PASS  preview zero validated -> None
+PASS  preview None result -> None
+PASS  preview fallback IS verified
+PASS  preview summary_line check_prose clean
+PASS  preview run_id from id
+PASS  fingerprint USA|latest|s03-v1
+PASS  stamped USA not stale
+PASS  country change -> stale
+PASS  as_of change -> stale
+PASS  data_version change -> stale
+PASS  None result not stale
+
+TOTAL PASSES=68  TOTAL FAILS=0

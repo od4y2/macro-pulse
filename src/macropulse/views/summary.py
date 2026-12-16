@@ -36,6 +36,7 @@ from macropulse.views.assembly import (
 )
 from macropulse.views.labels import (
     ASSUMPTIONS_NOTE,
+    BRIEFING_THEMATIC_NOTE,
     CONFLICTING_TIMESTAMP_NOTE,
     COVARIANCE_NOTE,
     NO_CAUSAL_NOTE,
@@ -778,4 +779,62 @@ def latest_releases_text_summary(rows: list[dict]) -> str:
             + ", ".join(unavailable)
             + "."
         )
+    return "\n".join(lines)
+
+
+# --- U11: thematic AI briefing fallback (component-free, rendered FIRST) ----------
+
+
+def briefing_text_summary(sections: list[dict], summary_lead: str) -> str:
+    """Component-free fallback for the U11 thematic briefing, rendered FIRST (U02).
+
+    Starts with ``SUMMARY_PREAMBLE``, then wraps ``summary_lead`` (the
+    deterministic thematic lead from ``briefing_view.briefing_summary``,
+    rendered VERBATIM - never re-typed or altered) and one bullet per theme
+    section in presentation order: the theme label, its validated-entry count
+    and each entry's title, display value, unit and period exactly as served by
+    the view helper; a theme with no validated entries is named by its own
+    ``empty_reason`` (never a placeholder). Closes with BRIEFING_THEMATIC_NOTE
+    (display rounding; full precision + provenance in the methodology expander
+    and the Country table; nothing imputed or zero-filled).
+
+    ``sections`` are ``briefing_view.briefing_themes`` output dicts (theme,
+    label, entries, empty_reason) - duck-typed so this module never imports the
+    concurrently-built briefing view at module load. Empty sections yield an
+    explicit no-section line and an empty lead an explicit no-lead line, both
+    still preamble-first. The body is a markdown STRING rendered by st.markdown;
+    it renders no standalone preamble line, so the Overview/Country/Comparison/
+    Provenance count-of-4 invariant is preserved. Pure: no component bundle, no
+    I/O, no clock; deterministic.
+    """
+    lines = [
+        SUMMARY_PREAMBLE,
+        (
+            "**Thematic briefing** — component-free text of the evidence-linked "
+            "presentation (validated claims only):"
+        ),
+    ]
+    if summary_lead:
+        lines.append(summary_lead)
+    else:
+        lines.append("- No briefing lead to report.")
+    if not sections:
+        lines.append("- No thematic sections to report.")
+    for section in sections:
+        label = section["label"]
+        entries = section["entries"]
+        if not entries:
+            reason = (
+                section.get("empty_reason")
+                or "no validated observations in this briefing"
+            )
+            lines.append(f"- **{label}**: {reason}")
+            continue
+        entry_word = "observation" if len(entries) == 1 else "observations"
+        detail = "; ".join(
+            f"{e['title']} {e['value_display']} {e['unit_display']} ({e['period']})"
+            for e in entries
+        )
+        lines.append(f"- **{label}**: {len(entries)} validated {entry_word} — {detail}")
+    lines.append(BRIEFING_THEMATIC_NOTE)
     return "\n".join(lines)
