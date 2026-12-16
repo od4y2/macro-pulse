@@ -1,0 +1,210 @@
+=== A. source_catalog columns ===
+ column_name  
+--------------
+ id
+ system
+ code
+ role
+ verified
+ coverage
+ indicator_id
+(7 rows)
+
+=== B. panel totals + frozen-report validation (3620 / 8126) ===
+ total_rows | valid_values | null_values | null_pct 
+------------+--------------+-------------+----------
+       8126 |         4506 |        3620 |    44.55
+(1 row)
+
+  missing_reason  | count 
+------------------+-------
+ wb_missing_value |  3620
+(1 row)
+
+ countries | indicators 
+-----------+------------
+        10 |         12
+(1 row)
+
+  vintage   | count 
+------------+-------
+ 2026-09-01 |   976
+ 2026-09-10 |  7150
+(2 rows)
+
+ release_calendar_rows 
+-----------------------
+                     0
+(1 row)
+
+ rows_release_eq_retrieval 
+---------------------------
+                      8126
+(1 row)
+
+ revised_series_periods 
+------------------------
+                      0
+(1 row)
+
+=== C. per-indicator summary (all stored rows) ===
+        indicator_id         |   system   | frequency |       unit        | countries | rows | valid | source_null |    pmin    |    pmax    | first_valid | last_valid | vintages |     last_retrieval     
+-----------------------------+------------+-----------+-------------------+-----------+------+-------+-------------+------------+------------+-------------+------------+----------+------------------------
+ account_ownership_pct       | world_bank | annual    | percent_of_adults |        10 |  660 |    50 |         610 | 1960-01-01 | 2025-01-01 | 2011-01-01  | 2024-01-01 |        1 | 2026-09-10 00:00:00+00
+ cpi_inflation               | world_bank | annual    | percent_per_year  |        10 |  660 |   611 |          49 | 1960-01-01 | 2025-01-01 | 1960-01-01  | 2025-01-01 |        1 | 2026-09-10 00:00:00+00
+ digital_payments_made_pct   | world_bank | annual    | percent_of_adults |        10 |  660 |    35 |         625 | 1960-01-01 | 2025-01-01 | 2014-01-01  | 2024-01-01 |        1 | 2026-09-10 00:00:00+00
+ gdp_real_growth             | world_bank | annual    | percent_per_year  |        10 |  660 |   650 |          10 | 1960-01-01 | 2025-01-01 | 1961-01-01  | 2025-01-01 |        2 | 2026-09-10 00:00:00+00
+ health_expenditure_pct_gdp  | world_bank | annual    | percent_of_gdp    |        10 |  660 |   243 |         417 | 1960-01-01 | 2025-01-01 | 2000-01-01  | 2024-01-01 |        1 | 2026-09-10 00:00:00+00
+ internet_users_pct          | world_bank | annual    | percent           |        10 |  660 |   349 |         311 | 1960-01-01 | 2025-01-01 | 1990-01-01  | 2025-01-01 |        1 | 2026-09-10 00:00:00+00
+ mobile_subscriptions_per100 | world_bank | annual    | per_100_people    |        10 |  660 |   524 |         136 | 1960-01-01 | 2025-01-01 | 1960-01-01  | 2024-01-01 |        1 | 2026-09-10 00:00:00+00
+ neet_rate                   | world_bank | annual    | percent           |        10 |  660 |   211 |         449 | 1960-01-01 | 2025-01-01 | 1983-01-01  | 2025-01-01 |        1 | 2026-09-10 00:00:00+00
+ policy_rate                 | fred       | monthly   | percent_per_annum |         1 |  866 |   866 |           0 | 1954-07-01 | 2026-08-01 | 1954-07-01  | 2026-08-01 |        1 | 2026-09-10 00:00:00+00
+ tertiary_enrollment         | world_bank | annual    | percent_gross     |        10 |  660 |   267 |         393 | 1960-01-01 | 2025-01-01 | 1970-01-01  | 2025-01-01 |        1 | 2026-09-10 00:00:00+00
+ unemployment_rate           | world_bank | annual    | percent           |        10 |  660 |   350 |         310 | 1960-01-01 | 2025-01-01 | 1991-01-01  | 2025-01-01 |        1 | 2026-09-10 00:00:00+00
+ youth_unemployment_rate     | world_bank | annual    | percent           |        10 |  660 |   350 |         310 | 1960-01-01 | 2025-01-01 | 1991-01-01  | 2025-01-01 |        1 | 2026-09-10 00:00:00+00
+(12 rows)
+
+=== D. per indicator x country: grid, denominators, gap kinds ===
+        indicator_id         | country_iso3 | frequency | rows | distinct_periods | grid_periods | no_record | valid | source_null | span_periods | d1_grid | d2_span | d3_expected_publication 
+-----------------------------+--------------+-----------+------+------------------+--------------+-----------+-------+-------------+--------------+---------+---------+-------------------------
+ account_ownership_pct       | BRA          | annual    |   66 |               66 |           66 |         0 |     5 |          61 |           14 |  0.0758 |  0.3571 | UNKNOWN
+ account_ownership_pct       | CHN          | annual    |   66 |               66 |           66 |         0 |     5 |          61 |           14 |  0.0758 |  0.3571 | UNKNOWN
+ account_ownership_pct       | DEU          | annual    |   66 |               66 |           66 |         0 |     5 |          61 |           14 |  0.0758 |  0.3571 | UNKNOWN
+ account_ownership_pct       | GBR          | annual    |   66 |               66 |           66 |         0 |     5 |          61 |           14 |  0.0758 |  0.3571 | UNKNOWN
+ account_ownership_pct       | IND          | annual    |   66 |               66 |           66 |         0 |     5 |          61 |           14 |  0.0758 |  0.3571 | UNKNOWN
+ account_ownership_pct       | JPN          | annual    |   66 |               66 |           66 |         0 |     5 |          61 |           14 |  0.0758 |  0.3571 | UNKNOWN
+ account_ownership_pct       | KOR          | annual    |   66 |               66 |           66 |         0 |     5 |          61 |           14 |  0.0758 |  0.3571 | UNKNOWN
+ account_ownership_pct       | MEX          | annual    |   66 |               66 |           66 |         0 |     5 |          61 |           14 |  0.0758 |  0.3571 | UNKNOWN
+ account_ownership_pct       | USA          | annual    |   66 |               66 |           66 |         0 |     5 |          61 |           14 |  0.0758 |  0.3571 | UNKNOWN
+ account_ownership_pct       | ZAF          | annual    |   66 |               66 |           66 |         0 |     5 |          61 |           14 |  0.0758 |  0.3571 | UNKNOWN
+ cpi_inflation               | BRA          | annual    |   66 |               66 |           66 |         0 |    45 |          21 |           45 |  0.6818 |  1.0000 | UNKNOWN
+ cpi_inflation               | CHN          | annual    |   66 |               66 |           66 |         0 |    39 |          27 |           39 |  0.5909 |  1.0000 | UNKNOWN
+ cpi_inflation               | DEU          | annual    |   66 |               66 |           66 |         0 |    66 |           0 |           66 |  1.0000 |  1.0000 | UNKNOWN
+ cpi_inflation               | GBR          | annual    |   66 |               66 |           66 |         0 |    66 |           0 |           66 |  1.0000 |  1.0000 | UNKNOWN
+ cpi_inflation               | IND          | annual    |   66 |               66 |           66 |         0 |    66 |           0 |           66 |  1.0000 |  1.0000 | UNKNOWN
+ cpi_inflation               | JPN          | annual    |   66 |               66 |           66 |         0 |    66 |           0 |           66 |  1.0000 |  1.0000 | UNKNOWN
+ cpi_inflation               | KOR          | annual    |   66 |               66 |           66 |         0 |    66 |           0 |           66 |  1.0000 |  1.0000 | UNKNOWN
+ cpi_inflation               | MEX          | annual    |   66 |               66 |           66 |         0 |    66 |           0 |           66 |  1.0000 |  1.0000 | UNKNOWN
+ cpi_inflation               | USA          | annual    |   66 |               66 |           66 |         0 |    65 |           1 |           65 |  0.9848 |  1.0000 | UNKNOWN
+ cpi_inflation               | ZAF          | annual    |   66 |               66 |           66 |         0 |    66 |           0 |           66 |  1.0000 |  1.0000 | UNKNOWN
+ digital_payments_made_pct   | BRA          | annual    |   66 |               66 |           66 |         0 |     4 |          62 |           11 |  0.0606 |  0.3636 | UNKNOWN
+ digital_payments_made_pct   | CHN          | annual    |   66 |               66 |           66 |         0 |     4 |          62 |           11 |  0.0606 |  0.3636 | UNKNOWN
+ digital_payments_made_pct   | DEU          | annual    |   66 |               66 |           66 |         0 |     3 |          63 |            8 |  0.0455 |  0.3750 | UNKNOWN
+ digital_payments_made_pct   | GBR          | annual    |   66 |               66 |           66 |         0 |     3 |          63 |            8 |  0.0455 |  0.3750 | UNKNOWN
+ digital_payments_made_pct   | IND          | annual    |   66 |               66 |           66 |         0 |     4 |          62 |           11 |  0.0606 |  0.3636 | UNKNOWN
+ digital_payments_made_pct   | JPN          | annual    |   66 |               66 |           66 |         0 |     3 |          63 |            8 |  0.0455 |  0.3750 | UNKNOWN
+ digital_payments_made_pct   | KOR          | annual    |   66 |               66 |           66 |         0 |     3 |          63 |            8 |  0.0455 |  0.3750 | UNKNOWN
+ digital_payments_made_pct   | MEX          | annual    |   66 |               66 |           66 |         0 |     4 |          62 |           11 |  0.0606 |  0.3636 | UNKNOWN
+ digital_payments_made_pct   | USA          | annual    |   66 |               66 |           66 |         0 |     3 |          63 |            8 |  0.0455 |  0.3750 | UNKNOWN
+ digital_payments_made_pct   | ZAF          | annual    |   66 |               66 |           66 |         0 |     4 |          62 |           11 |  0.0606 |  0.3636 | UNKNOWN
+ gdp_real_growth             | BRA          | annual    |   66 |               66 |           66 |         0 |    65 |           1 |           65 |  0.9848 |  1.0000 | UNKNOWN
+ gdp_real_growth             | CHN          | annual    |   66 |               66 |           66 |         0 |    65 |           1 |           65 |  0.9848 |  1.0000 | UNKNOWN
+ gdp_real_growth             | DEU          | annual    |   66 |               66 |           66 |         0 |    65 |           1 |           65 |  0.9848 |  1.0000 | UNKNOWN
+ gdp_real_growth             | GBR          | annual    |   66 |               66 |           66 |         0 |    65 |           1 |           65 |  0.9848 |  1.0000 | UNKNOWN
+ gdp_real_growth             | IND          | annual    |   66 |               66 |           66 |         0 |    65 |           1 |           65 |  0.9848 |  1.0000 | UNKNOWN
+ gdp_real_growth             | JPN          | annual    |   66 |               66 |           66 |         0 |    65 |           1 |           65 |  0.9848 |  1.0000 | UNKNOWN
+ gdp_real_growth             | KOR          | annual    |   66 |               66 |           66 |         0 |    65 |           1 |           65 |  0.9848 |  1.0000 | UNKNOWN
+ gdp_real_growth             | MEX          | annual    |   66 |               66 |           66 |         0 |    65 |           1 |           65 |  0.9848 |  1.0000 | UNKNOWN
+ gdp_real_growth             | USA          | annual    |   66 |               66 |           66 |         0 |    65 |           1 |           65 |  0.9848 |  1.0000 | UNKNOWN
+ gdp_real_growth             | ZAF          | annual    |   66 |               66 |           66 |         0 |    65 |           1 |           65 |  0.9848 |  1.0000 | UNKNOWN
+ health_expenditure_pct_gdp  | BRA          | annual    |   66 |               66 |           66 |         0 |    24 |          42 |           24 |  0.3636 |  1.0000 | UNKNOWN
+ health_expenditure_pct_gdp  | CHN          | annual    |   66 |               66 |           66 |         0 |    24 |          42 |           24 |  0.3636 |  1.0000 | UNKNOWN
+ health_expenditure_pct_gdp  | DEU          | annual    |   66 |               66 |           66 |         0 |    25 |          41 |           25 |  0.3788 |  1.0000 | UNKNOWN
+ health_expenditure_pct_gdp  | GBR          | annual    |   66 |               66 |           66 |         0 |    25 |          41 |           25 |  0.3788 |  1.0000 | UNKNOWN
+ health_expenditure_pct_gdp  | IND          | annual    |   66 |               66 |           66 |         0 |    24 |          42 |           24 |  0.3636 |  1.0000 | UNKNOWN
+ health_expenditure_pct_gdp  | JPN          | annual    |   66 |               66 |           66 |         0 |    24 |          42 |           24 |  0.3636 |  1.0000 | UNKNOWN
+ health_expenditure_pct_gdp  | KOR          | annual    |   66 |               66 |           66 |         0 |    25 |          41 |           25 |  0.3788 |  1.0000 | UNKNOWN
+ health_expenditure_pct_gdp  | MEX          | annual    |   66 |               66 |           66 |         0 |    24 |          42 |           24 |  0.3636 |  1.0000 | UNKNOWN
+ health_expenditure_pct_gdp  | USA          | annual    |   66 |               66 |           66 |         0 |    24 |          42 |           24 |  0.3636 |  1.0000 | UNKNOWN
+ health_expenditure_pct_gdp  | ZAF          | annual    |   66 |               66 |           66 |         0 |    24 |          42 |           24 |  0.3636 |  1.0000 | UNKNOWN
+ internet_users_pct          | BRA          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ internet_users_pct          | CHN          | annual    |   66 |               66 |           66 |         0 |    34 |          32 |           36 |  0.5152 |  0.9444 | UNKNOWN
+ internet_users_pct          | DEU          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ internet_users_pct          | GBR          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ internet_users_pct          | IND          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           36 |  0.5303 |  0.9722 | UNKNOWN
+ internet_users_pct          | JPN          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ internet_users_pct          | KOR          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ internet_users_pct          | MEX          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ internet_users_pct          | USA          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ internet_users_pct          | ZAF          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ mobile_subscriptions_per100 | BRA          | annual    |   66 |               66 |           66 |         0 |    53 |          13 |           65 |  0.8030 |  0.8154 | UNKNOWN
+ mobile_subscriptions_per100 | CHN          | annual    |   66 |               66 |           66 |         0 |    53 |          13 |           65 |  0.8030 |  0.8154 | UNKNOWN
+ mobile_subscriptions_per100 | DEU          | annual    |   66 |               66 |           66 |         0 |    53 |          13 |           65 |  0.8030 |  0.8154 | UNKNOWN
+ mobile_subscriptions_per100 | GBR          | annual    |   66 |               66 |           66 |         0 |    53 |          13 |           65 |  0.8030 |  0.8154 | UNKNOWN
+ mobile_subscriptions_per100 | IND          | annual    |   66 |               66 |           66 |         0 |    53 |          13 |           65 |  0.8030 |  0.8154 | UNKNOWN
+ mobile_subscriptions_per100 | JPN          | annual    |   66 |               66 |           66 |         0 |    52 |          14 |           64 |  0.7879 |  0.8125 | UNKNOWN
+ mobile_subscriptions_per100 | KOR          | annual    |   66 |               66 |           66 |         0 |    51 |          15 |           65 |  0.7727 |  0.7846 | UNKNOWN
+ mobile_subscriptions_per100 | MEX          | annual    |   66 |               66 |           66 |         0 |    53 |          13 |           65 |  0.8030 |  0.8154 | UNKNOWN
+ mobile_subscriptions_per100 | USA          | annual    |   66 |               66 |           66 |         0 |    50 |          16 |           65 |  0.7576 |  0.7692 | UNKNOWN
+ mobile_subscriptions_per100 | ZAF          | annual    |   66 |               66 |           66 |         0 |    53 |          13 |           65 |  0.8030 |  0.8154 | UNKNOWN
+ neet_rate                   | BRA          | annual    |   66 |               66 |           66 |         0 |    32 |          34 |           37 |  0.4848 |  0.8649 | UNKNOWN
+ neet_rate                   | CHN          | annual    |   66 |               66 |           66 |         0 |     1 |          65 |            1 |  0.0152 |  1.0000 | UNKNOWN
+ neet_rate                   | DEU          | annual    |   66 |               66 |           66 |         0 |    38 |          28 |           42 |  0.5758 |  0.9048 | UNKNOWN
+ neet_rate                   | GBR          | annual    |   66 |               66 |           66 |         0 |    39 |          27 |           43 |  0.5909 |  0.9070 | UNKNOWN
+ neet_rate                   | IND          | annual    |   66 |               66 |           66 |         0 |    14 |          52 |           32 |  0.2121 |  0.4375 | UNKNOWN
+ neet_rate                   | JPN          | annual    |   66 |               66 |           66 |         0 |    10 |          56 |           11 |  0.1515 |  0.9091 | UNKNOWN
+ neet_rate                   | KOR          | annual    |   66 |               66 |           66 |         0 |     3 |          63 |            3 |  0.0455 |  1.0000 | UNKNOWN
+ neet_rate                   | MEX          | annual    |   66 |               66 |           66 |         0 |    21 |          45 |           21 |  0.3182 |  1.0000 | UNKNOWN
+ neet_rate                   | USA          | annual    |   66 |               66 |           66 |         0 |    32 |          34 |           32 |  0.4848 |  1.0000 | UNKNOWN
+ neet_rate                   | ZAF          | annual    |   66 |               66 |           66 |         0 |    21 |          45 |           25 |  0.3182 |  0.8400 | UNKNOWN
+ policy_rate                 | USA          | monthly   |  866 |              866 |          866 |         0 |   866 |           0 |          866 |  1.0000 |  1.0000 | UNKNOWN
+ tertiary_enrollment         | BRA          | annual    |   66 |               66 |           66 |         0 |    12 |          54 |           13 |  0.1818 |  0.9231 | UNKNOWN
+ tertiary_enrollment         | CHN          | annual    |   66 |               66 |           66 |         0 |    51 |          15 |           55 |  0.7727 |  0.9273 | UNKNOWN
+ tertiary_enrollment         | DEU          | annual    |   66 |               66 |           66 |         0 |    12 |          54 |           12 |  0.1818 |  1.0000 | UNKNOWN
+ tertiary_enrollment         | GBR          | annual    |   66 |               66 |           66 |         0 |    24 |          42 |           24 |  0.3636 |  1.0000 | UNKNOWN
+ tertiary_enrollment         | IND          | annual    |   66 |               66 |           66 |         0 |    47 |          19 |           55 |  0.7121 |  0.8545 | UNKNOWN
+ tertiary_enrollment         | JPN          | annual    |   66 |               66 |           66 |         0 |    11 |          55 |           11 |  0.1667 |  1.0000 | UNKNOWN
+ tertiary_enrollment         | KOR          | annual    |   66 |               66 |           66 |         0 |    25 |          41 |           25 |  0.3788 |  1.0000 | UNKNOWN
+ tertiary_enrollment         | MEX          | annual    |   66 |               66 |           66 |         0 |    25 |          41 |           25 |  0.3788 |  1.0000 | UNKNOWN
+ tertiary_enrollment         | USA          | annual    |   66 |               66 |           66 |         0 |    39 |          27 |           52 |  0.5909 |  0.7500 | UNKNOWN
+ tertiary_enrollment         | ZAF          | annual    |   66 |               66 |           66 |         0 |    21 |          45 |           54 |  0.3182 |  0.3889 | UNKNOWN
+ unemployment_rate           | BRA          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ unemployment_rate           | CHN          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ unemployment_rate           | DEU          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ unemployment_rate           | GBR          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ unemployment_rate           | IND          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ unemployment_rate           | JPN          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ unemployment_rate           | KOR          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ unemployment_rate           | MEX          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ unemployment_rate           | USA          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ unemployment_rate           | ZAF          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ youth_unemployment_rate     | BRA          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ youth_unemployment_rate     | CHN          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ youth_unemployment_rate     | DEU          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ youth_unemployment_rate     | GBR          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ youth_unemployment_rate     | IND          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ youth_unemployment_rate     | JPN          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ youth_unemployment_rate     | KOR          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ youth_unemployment_rate     | MEX          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ youth_unemployment_rate     | USA          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+ youth_unemployment_rate     | ZAF          | annual    |   66 |               66 |           66 |         0 |    35 |          31 |           35 |  0.5303 |  1.0000 | UNKNOWN
+(111 rows)
+
+=== E. per-source last successful sync + refresh history ===
+   system   |       last_sync        | rows 
+------------+------------------------+------
+ fred       | 2026-09-10 00:00:00+00 |  866
+ world_bank | 2026-09-10 00:00:00+00 | 7260
+(2 rows)
+
+ id |          started_at           |          finished_at          | trigger  |  status   | series_total | series_failed 
+----+-------------------------------+-------------------------------+----------+-----------+--------------+---------------
+  1 | 2026-09-10 06:55:33.863692+00 | 2026-09-10 07:02:07.29206+00  | manual   | partial   |          111 |             1
+  2 | 2026-09-10 07:02:37.985507+00 | 2026-09-10 07:02:56.17699+00  | recovery | failed    |            1 |             1
+  3 | 2026-09-10 07:04:07.584209+00 | 2026-09-10 07:04:25.782764+00 | recovery | failed    |            1 |             1
+  4 | 2026-09-10 07:05:01.075644+00 | 2026-09-10 07:05:08.394854+00 | recovery | succeeded |            1 |             0
+(4 rows)
+
+ run_id |  series  | status |    reason    | attempts | new_periods |                     detail                     
+--------+----------+--------+--------------+----------+-------------+------------------------------------------------
+      1 | FEDFUNDS | failed | fetch_failed | 3        | 0           | _ssl.c:1015: The handshake operation timed out
+      2 | FEDFUNDS | failed | fetch_failed | 3        | 0           | _ssl.c:1015: The handshake operation timed out
+      3 | FEDFUNDS | failed | fetch_failed | 3        | 0           | _ssl.c:1015: The handshake operation timed out
+(3 rows)
+
+=== F. fingerprint (no-write verification anchor) ===
+ rows | valid | wb_nulls |  value_sum   |         row_fingerprint          
+------+-------+----------+--------------+----------------------------------
+ 8126 |  4506 |     3620 | 92653.923200 | 3dfa76d23b54c559f3c30236b47c7472
+(1 row)
+

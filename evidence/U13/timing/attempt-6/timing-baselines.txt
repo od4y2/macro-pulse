@@ -1,0 +1,21 @@
+[2026-12-16T05:31:20.772Z] cold-1: cold_ms=677 api_requests=4 pass=true
+[2026-12-16T05:31:21.937Z] cold-2: cold_ms=781 api_requests=1 pass=true
+[2026-12-16T05:31:22.780Z] cold-3: cold_ms=641 api_requests=3 pass=true
+[2026-12-16T05:31:25.124Z] warm-1: current="BRA — Brazil" target="CHN — China" (option 1)
+[2026-12-16T05:31:26.068Z] warm-1: BRA — Brazil -> CHN — China warm_ms=129 api_requests=1 pass=true
+[2026-12-16T05:31:26.106Z] warm-2: current="CHN — China" target="BRA — Brazil" (option 0)
+[2026-12-16T05:31:26.295Z] warm-2: CHN — China -> BRA — Brazil warm_ms=60 api_requests=0 pass=true
+[2026-12-16T05:31:26.387Z] warm-3: current="BRA — Brazil" target="CHN — China" (option 1)
+[2026-12-16T05:31:26.566Z] warm-3: BRA — Brazil -> CHN — China warm_ms=112 api_requests=0 pass=true
+[2026-12-16T05:31:26.713Z] SUMMARY {"cold_n":3,"cold_median_ms":677,"cold_min_ms":641,"cold_max_ms":781,"warm_n":3,"warm_median_ms":112,"warm_min_ms":60,"warm_max_ms":129,"all_pass":true}
+[2026-12-16T05:31:26.713Z] report: evidence/U13/timing/timing-baselines.json
+
+--- fixed conditions measured around the run (read-only) ---
+post-run fingerprint (rows|valid|md5):
+8126|4506|3dfa76d23b54c559f3c30236b47c7472
+pre-run fingerprint was: 8126|4506|3dfa76d23b54c559f3c30236b47c7472 (identical => no DB writes)
+59501 15:42:43
+85353 03:10:52
+uvicorn pid 59501 uptime / streamlit pid 85353 uptime at measurement time (server-side cache warm from prior sessions)
+warm-switch caveat: BRA and CHN observations were already in the server cache (api_requests 1/0/0); a first-ever switch to an uncached country includes the server fetch (~600ms observed during protocol debugging). U20 must record api_requests per switch and the server cache/uptime state alongside the timings.
+failed protocol attempts 1-5 preserved under evidence/U13/timing/attempt-N/ (honest iteration record; lessons: visible-scoped locators, Streamlit 1.68 status-widget testid, raf throttling, pre-open selection read, content-change freshness guard).

@@ -1,0 +1,3 @@
+U12 (previous good / U13 rollback target): 4ddeab4b1c255620d06f8490f8f58fdca1cc965a
+Rollback ONLY via a separately authorized `git revert <U13 commit SHA>` (U13's OWN commit, recorded in evidence/U13/post-push-receipt.txt; reverting it returns the tree to the U12 target above) on a recovery branch; never auto-revert, never force-push, never move existing tags.
+Data recovery point: the panel store is UNCHANGED by U13 (no DB writes) - fingerprint rows=8126 valid=4506 wb_nulls=3620 value_sum=92653.923200 md5=3dfa76d23b54c559f3c30236b47c7472 (evidence/U13/coverage-measurements.sql section F), verified identical before/after all U13 activity. No database dump is placed in evidence (contract: never publish database dumps).

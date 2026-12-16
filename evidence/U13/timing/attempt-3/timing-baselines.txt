@@ -1,0 +1,6 @@
+[2026-12-16T05:27:54.967Z] cold-1: cold_ms=769 api_requests=1 pass=true
+[2026-12-16T05:27:55.765Z] cold-2: cold_ms=510 api_requests=1 pass=true
+[2026-12-16T05:27:56.345Z] cold-3: cold_ms=383 api_requests=1 pass=true
+[2026-12-16T05:28:08.425Z] SESSION ERROR: TimeoutError: page.waitForFunction: Timeout 10000ms exceeded.
+[2026-12-16T05:28:08.675Z] SUMMARY {"cold_n":3,"cold_median_ms":510,"cold_min_ms":383,"cold_max_ms":769,"warm_n":0,"warm_median_ms":null,"warm_min_ms":null,"warm_max_ms":null,"all_pass":false}
+[2026-12-16T05:28:08.675Z] report: evidence/U13/timing/timing-baselines.json

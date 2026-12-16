@@ -1,0 +1,5 @@
+live_fedfunds_since_2026-07_points: 5
+live_fedfunds_periods: ['2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01', '2026-11-01']
+live_fedfunds_last_period: 2026-11-01
+evidence_label: real
+note: stored DB snapshot has 866 FEDFUNDS rows ending 2026-08 (last sync 2026-09-10); live count 869 => upstream newer months, NOT a DB change

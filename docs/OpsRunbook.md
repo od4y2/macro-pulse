@@ -382,3 +382,126 @@ Never move an existing tag; no force-push.
 
 (Grounded in the U11 post-push receipt ROLLBACK section,
 `evidence/U11/post-push-receipt.txt`, and `evidence/U12/contract.md`.)
+
+## Phase 2 (U13–U16): source audit and data expansion — operator notes
+
+(Appended by U13, 2026-12-16. The S17 and U01–U12 content above is unchanged.
+The "stop after U12" boundary line above is HISTORICAL: the user's Extended
+Autonomous Execution Directive — U13 through U16, received 2026-12-16 during
+U13 — supersedes it. Continue sequentially U13 → U14 → U15 → U16,
+auto-proceeding only after each unit's full acceptance + verified remote
+checkpoint, and STOP after U16. U17–U20 remain identified, not started; they
+require a later user decision.)
+
+### Phase-2 boundaries (standing directive)
+
+- No merge to `main`; no production deploy; no production (Neon) writes.
+- U13 is READ-ONLY (no DB writes). From U14, imports of verified public
+  economic observations into the ISOLATED LOCAL development database are
+  authorized, with safeguards: verify the target is local, create a
+  recovery snapshot first, preserve existing observations and historical
+  vintages, verify import idempotency, maintain complete provenance.
+- Never delete existing observations; no destructive migrations; no paid
+  services/subscriptions; no paid AI briefing generation; no credential or
+  auth-configuration changes; never fabricate unavailable historical data.
+- Only the main agent performs Git operations and database imports;
+  U14/U15/U16 may use up to two subagents with non-overlapping file
+  ownership; never run different units concurrently.
+- Existing tags are never moved; no force-push; rollback only via a
+  separately authorized `git revert <unit's OWN commit SHA>` on a recovery
+  branch (the U12 recovery path above applies unchanged).
+- The original iCloud repository `~/Desktop/y11/macro-pulse` stays
+  PRESERVED. `.env.local` stays git-ignored; no credential values in any
+  output, log, URL, trace or screenshot.
+
+### U13 audit deliverable and reproduction
+
+The U13 deliverable is `docs/SourceCoverageAudit.md` (dependency readiness
+matrix with GO/BLOCKED/UNKNOWN + next action per dependency; per-source
+coverage matrix; the three plan denominators; license questions; safe setup
+steps; price-puzzle erratum; cold/warm baselines). Evidence: `evidence/U13/`.
+U13 changed NO src/ or app/ code and made NO DB writes; the panel store is
+unchanged (fingerprint below).
+
+Reproduce the read-only audit (venv `~/venvs/mp-dev`, local docker DB):
+
+```bash
+# 1. Provider probes (FRED key self-loaded from git-ignored .env.local via
+#    the existing scripts/audit_sources.py loader; sent ONLY to
+#    api.stlouisfed.org; WB/BIS keyless; output sanitized - booleans,
+#    HTTP statuses, counts, categories, public metadata; never keys).
+env -u NEON_DATABASE_URL PYTHONPATH=src \
+  ~/venvs/mp-dev/bin/python scripts/u13_source_probe.py
+
+# 2. Existing S05 live source audit (per-source readiness, 18/18 OK).
+env -u NEON_DATABASE_URL PYTHONPATH=src \
+  ~/venvs/mp-dev/bin/python scripts/audit_sources.py
+
+# 3. Coverage measurements + denominators + fingerprint (READ-ONLY SQL).
+docker exec -i macro-pulse-db-1 psql -U macropulse -d macropulse \
+  -v ON_ERROR_STOP=1 < evidence/U13/coverage-measurements.sql
+
+# 4. Cold/warm timing baselines (3 cold + 3 warm, content-available waits;
+#    U20 re-runs the SAME protocol under the same conditions).
+DASH_URL=http://127.0.0.1:8130 API_URL=http://127.0.0.1:8000 \
+  NODE_PATH=/tmp/node_modules EVID_DIR=evidence/U13/timing \
+  UVICORN_LOG=logs/u04-uvicorn.log node scripts/u13_timing.js
+```
+
+Data recovery anchor (no-write verification; re-verified before/after all
+U13 activity and at the checkpoint): `normalized_observations` rows=8126,
+valid=4506, wb_missing_value nulls=3620, value_sum=92653.923200,
+md5(string_agg(id||':'||coalesce(value,'NULL'),',' ORDER BY id)) =
+`3dfa76d23b54c559f3c30236b47c7472` (section F of the SQL above). Code
+recovery point: U12 tag `macropulse/r20261215a/U12` → `4ddeab4b…`.
+
+### Which config source the project actually reads (plan setup step 4)
+
+- Query service / dashboard: `db/base.py::database_url()` resolves
+  `NEON_DATABASE_URL` → `DATABASE_URL` → the committed local docker default
+  (dev-only credential, public in the repo). There is NO automatic
+  `.env.local` loading in `src/` or `app/`; `cloud_runtime.py` bridges
+  secrets only in the cloud path. Locally, processes read `os.environ` at
+  boot/call time — export the variables in the launching shell, or use the
+  scripts' self-loader.
+- FRED connector: `FRED_API_KEY` from `os.environ` at construction.
+  Briefing: `LLM_*` read at CALL time via `LLMSettings.from_env()`.
+- Scripts (`audit_sources.py`, `u13_source_probe.py`): self-load
+  `.env.local` with setdefault semantics (explicit env wins).
+- The running API was verified BEHAVIORALLY to read the local docker DB
+  (X-Total-Count 8126 == DB count; shared pin USA gdp 2025 =
+  2.16138195623856 identical via SQL and API; pg_stat_activity shows the
+  Docker gateway). Process env VALUES are never materialized (`ps eww` is
+  denied on macOS; command lines only).
+
+### Credential hygiene (USER actions — the agent never rotates keys)
+
+The existing valid credentials are in use; U13 required NO replacement and
+changed NO authentication configuration. Rotating the screenshot-exposed
+old values is optional user-side hygiene, performed by the USER in the
+provider consoles (FRED key page; Neon; the LLM provider), then editing
+`.env.local` in an editor (never in chat), verifying
+`git check-ignore .env.local` still ignores it, and confirming which config
+source the running processes read (above). Report boolean presence only.
+Never send a key to a new host or to the browser; never print key values.
+
+### Downstream activation gates (measured by U13)
+
+- U14 (Revision History and Replay): GO for ALFRED vintage-delta work —
+  GDPC1 has 421 vintages (1991-12-04 → 2026-11-25) and a measured 2024
+  revision between the 2025-12-23 and 2026-11-25 snapshots. Confirmed-
+  release replay stays GATED: FRED first-release timestamps are not
+  available on the plain endpoint (`missing_release_evidence`); the U10
+  proxy/UNVERIFIABLE semantics must be preserved — never invent release
+  dates.
+- U15 (GDP Levels and International Rates): GO — WB NY.GDP.MKTP.KN is
+  keyless and complete for USA (66/66, 1960–2025; constant LCU, so levels
+  are NOT comparable across countries — carry the caveat); BIS WS_CBPOL
+  is reachable keyless (49 economies × {D,M}; US monthly sample verified)
+  but NO BIS connector exists yet — U15 builds it. The BIS US policy rate
+  is the Fed target mid-point (COMPILATION attribute), NOT the FEDFUNDS
+  effective rate — never interchangeable.
+- U19 (live AI briefing test): UNKNOWN — no LLM request was issued in U13;
+  the one authorized live test stays U19's scope.
+- A BLOCKED live dependency prevents downstream activation; a completed
+  audit may document a blocked service (common contract).

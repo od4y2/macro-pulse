@@ -1,0 +1,80 @@
+{
+  "conditions": {
+    "timestamp": "2026-12-16T05:24:20.878Z",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "chrome_version": "159.0.8154.59",
+    "headless": true,
+    "dash_url": "http://127.0.0.1:8130",
+    "api_url": "http://127.0.0.1:8000",
+    "uvicorn_log": "logs/u04-uvicorn.log",
+    "protocol": "3 cold (fresh context, Overview content) + 3 warm (Country view switches, busy-guard + content)",
+    "server_side_fetch_note": "dashboard fetches the API server-side; browser request counters see assets/websocket only, api_requests comes from the uvicorn access-log delta"
+  },
+  "sessions": [
+    {
+      "session": "cold-1",
+      "kind": "cold",
+      "cold_ms": 1304,
+      "nav_ms": 366,
+      "app_ms": 929,
+      "content_ms": 9,
+      "browser_requests": 97,
+      "websockets": 0,
+      "failed_requests": 0,
+      "console_errors": 0,
+      "page_errors": 0,
+      "st_exceptions": 0,
+      "api_requests": 6,
+      "api_observations_requests": 3,
+      "pass": true
+    },
+    {
+      "session": "cold-2",
+      "kind": "cold",
+      "cold_ms": 881,
+      "nav_ms": 487,
+      "app_ms": 380,
+      "content_ms": 14,
+      "browser_requests": 133,
+      "websockets": 0,
+      "failed_requests": 0,
+      "console_errors": 0,
+      "page_errors": 0,
+      "st_exceptions": 0,
+      "api_requests": 1,
+      "api_observations_requests": 0,
+      "pass": true
+    },
+    {
+      "session": "cold-3",
+      "kind": "cold",
+      "cold_ms": 567,
+      "nav_ms": 126,
+      "app_ms": 350,
+      "content_ms": 91,
+      "browser_requests": 135,
+      "websockets": 0,
+      "failed_requests": 0,
+      "console_errors": 0,
+      "page_errors": 0,
+      "st_exceptions": 0,
+      "api_requests": 1,
+      "api_observations_requests": 0,
+      "pass": true
+    }
+  ],
+  "summary": {
+    "cold_n": 3,
+    "cold_median_ms": 881,
+    "cold_min_ms": 567,
+    "cold_max_ms": 1304,
+    "warm_n": 0,
+    "warm_median_ms": null,
+    "warm_min_ms": null,
+    "warm_max_ms": null,
+    "all_pass": false
+  }
+}

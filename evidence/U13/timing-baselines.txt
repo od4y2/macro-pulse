@@ -1,0 +1,21 @@
+[2026-12-16T05:33:04.445Z] cold-1: cold_ms=601 api_requests=5 pass=true
+[2026-12-16T05:33:05.411Z] cold-2: cold_ms=637 api_requests=2 pass=true
+[2026-12-16T05:33:06.273Z] cold-3: cold_ms=567 api_requests=2 pass=true
+[2026-12-16T05:33:08.616Z] warm-1: current="BRA — Brazil" target="CHN — China" (option 1)
+[2026-12-16T05:33:09.083Z] warm-1: BRA — Brazil -> CHN — China warm_ms=359 api_requests=1 pass=true
+[2026-12-16T05:33:09.231Z] warm-2: current="CHN — China" target="BRA — Brazil" (option 0)
+[2026-12-16T05:33:09.397Z] warm-2: CHN — China -> BRA — Brazil warm_ms=62 api_requests=0 pass=true
+[2026-12-16T05:33:09.465Z] warm-3: current="BRA — Brazil" target="CHN — China" (option 1)
+[2026-12-16T05:33:10.081Z] warm-3: BRA — Brazil -> CHN — China warm_ms=560 api_requests=1 pass=true
+[2026-12-16T05:33:10.503Z] SUMMARY {"cold_n":3,"cold_median_ms":601,"cold_min_ms":567,"cold_max_ms":637,"warm_n":3,"warm_median_ms":359,"warm_min_ms":62,"warm_max_ms":560,"all_pass":true}
+[2026-12-16T05:33:10.503Z] report: evidence/U13/timing/timing-baselines.json
+
+--- fixed conditions measured around the FINAL run (read-only) ---
+post-run fingerprint (rows|valid|md5):
+8126|4506|3dfa76d23b54c559f3c30236b47c7472
+pre-run fingerprint was: 8126|4506|3dfa76d23b54c559f3c30236b47c7472 (identical => no DB writes)
+59501 15:44:05
+85353 03:12:14
+uvicorn pid 59501 / streamlit pid 85353 uptimes at measurement time; server-side cache warm from prior sessions
+warm-switch caveat: BRA and CHN observations were already in the server cache; a first-ever switch to an uncached country includes the server fetch (~600ms observed during protocol debugging). U20 must record api_requests per switch and the server cache/uptime state alongside the timings.
+failed/superseded protocol attempts 1-6 preserved under evidence/U13/timing/attempt-N/ (honest iteration record; lessons: visible-scoped locators, Streamlit 1.68 status-widget testid, headless raf throttling -> polling:100, pre-open selection read, content-change freshness guard because cached reruns may never show a busy widget).

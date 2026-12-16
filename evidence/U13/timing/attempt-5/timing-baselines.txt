@@ -1,0 +1,7 @@
+[2026-12-16T05:29:36.065Z] cold-1: cold_ms=621 api_requests=4 pass=true
+[2026-12-16T05:29:37.525Z] cold-2: cold_ms=612 api_requests=2 pass=true
+[2026-12-16T05:29:38.225Z] cold-3: cold_ms=503 api_requests=1 pass=true
+[2026-12-16T05:29:40.246Z] warm-1: current="BRA — Brazil" target="CHN — China" (option 1)
+[2026-12-16T05:29:50.305Z] SESSION ERROR: TimeoutError: page.waitForFunction: Timeout 10000ms exceeded.
+[2026-12-16T05:29:50.488Z] SUMMARY {"cold_n":3,"cold_median_ms":612,"cold_min_ms":503,"cold_max_ms":621,"warm_n":0,"warm_median_ms":null,"warm_min_ms":null,"warm_max_ms":null,"all_pass":false}
+[2026-12-16T05:29:50.488Z] report: evidence/U13/timing/timing-baselines.json

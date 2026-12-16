@@ -1,0 +1,72 @@
+U13 prior-state check (measured 2026-12-16, read-only)
+=====================================================
+
+Starting SHA / baseline
+-----------------------
+git rev-parse HEAD            = 4ddeab4b1c255620d06f8490f8f58fdca1cc965a (U12)
+git branch --show-current     = innovationlab-upgrade (reused batch branch, RUN r20261215a, REMOTE origin)
+Remote branch (ls-remote)     = 4ddeab4b1c255620d06f8490f8f58fdca1cc965a  == HEAD  PASS
+Remote main (ls-remote)       = 0d2fbbe9ec3394231bb990376dfd5d8136d10adb  (NOT a push destination; no merge/deploy)
+
+Remote checkpoint verification (git ls-remote origin, peeled ^{} values)
+------------------------------------------------------------------------
+All 13 annotated tags U01-U12 (incl. U04.1) verified UNMOVED, peeled == recorded commit SHA:
+  U01   b344c79d121bd0d654419a63f55a27b36ad8486f  PASS
+  U02   7448445d6b319e2a3a12424e5e8232b6d7b49f13  PASS
+  U03   2a9face89eddf22b8966df65c8b56d53013ba4e5  PASS
+  U04   3f6631d8ac18eea5024114e8b6963a0a3fcf0872  PASS
+  U04.1 809ae92e1ca7a04de00d1f37d278f60b96c1b4c2  PASS
+  U05   03fc920d40b8c4d39256c2b284988183c15b4bac  PASS
+  U06   2a62f5c5260df5577dcc8c70fd105a6faf7bd35a  PASS
+  U07   fc751504f103faa9650eaf21abd3d822b2d60c75  PASS
+  U08   f3ba79c112633eee1d115b3a73cd560494da18e4  PASS
+  U09   6154d1f417c65e11fa1b3a103554156bfe61f7ce  PASS
+  U10   39ae4a3c49c8e4c13a84c51af17f345f7b0e3add  PASS
+  U11   c2fb62844b48c121e81870e9a6b7ffe837b5b787  PASS
+  U12   4ddeab4b1c255620d06f8490f8f58fdca1cc965a  PASS (tag object 9a76439c87afa61c447b633b70f9c11017c3d173)
+U13 rollback target / previous good SHA = 4ddeab4b1c255620d06f8490f8f58fdca1cc965a (U12).
+
+Pre-existing work in the working tree (git status --porcelain)
+--------------------------------------------------------------
+?? evidence/U12/post-push-receipt.txt   -> pre-existing untracked post-push receipt; PRESERVED, never deleted, never staged (kept outside the tested commit by design).
+?? prompts/MacroPulse_Phase2/           -> the Phase-2 prompt folder delivered by the user (00_START.md, MacroPulse_Plan.md, U13-U20 prompts, skills/). Pre-existing untracked work.
+   Precedent: prompts/MacroPulse_Upgrade/ (00_START, U01-U12, skills) IS tracked in git.
+   Decision: include prompts/MacroPulse_Phase2/ in the U13 commit as reviewed documentation, matching the established precedent; full content review + secret scan before staging. Never delete.
+
+Test baseline (pre-edit)
+------------------------
+U12 measured full suite: 1852 passed, 1 warning (third-party StarletteDeprecationWarning), exit 0 (evidence/U12/pytest-full.txt).
+Independent Phase-2 re-run at the SAME HEAD 4ddeab4b with zero tree changes: 1852 passed, 1 warning, 131.27s, PYTEST_EXIT=0 (2026-12-16).
+Command: env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=src ~/venvs/mp-dev/bin/python -m pytest --ignore-glob='tests/* 2.py' -q -p no:cacheprovider
+This is the U13 pre-edit baseline; the full suite is re-run once after U13 changes (no redundant pre-edit re-run at an unchanged HEAD).
+
+Running local stack (read-only health checks)
+---------------------------------------------
+GET http://127.0.0.1:8000/health -> {"status":"ok","data_mode":"database"}  HTTP 200
+GET http://127.0.0.1:8130/       -> HTTP 200 (Streamlit dashboard)
+docker ps: macro-pulse-db-1  postgres:16-alpine  Up 24 hours (healthy)  0.0.0.0:5432->5432/tcp
+Processes (command lines only, no env values):
+  pid 59501: ~/venvs/mp-dev/bin/python -m uvicorn macropulse.api.main:app --host 127.0.0.1 --port 8000
+  pid 85353: ~/venvs/mp-dev/bin/python .../streamlit run app/dashboard.py --server.port 8130 --server.headless true
+             (launched with MACROPULSE_API_URL=http://127.0.0.1:8000 PYTHONPATH=src; log redirect target evidence/U11/streamlit-8130.log is COMMITTED U11 evidence - if this Streamlit is killed, "Stopping..." churn must be restored via git checkout before committing, per U09-U12 practice)
+
+Local DB identity (read-only; docker exec psql, no connection string exposed)
+-----------------------------------------------------------------------------
+current_database=macropulse  current_user=macropulse
+version=PostgreSQL 16.15 on aarch64-unknown-linux-musl (Alpine 15.2.0) -> the local docker container, NOT Neon cloud
+inet_server_addr/port: empty (unix socket inside container)
+normalized_observations=8126  raw_observations=8126  release_calendar=0  countries=10  indicators=12
+API GET /observations?latest_vintage=true&limit=1 -> HTTP 200, X-Total-Count: 8126
+=> API total == local docker DB total (8126 == 8126): the running query service reads THIS local docker DB. Neon untouched. No DB writes in U13.
+
+Credential availability (NAMES / booleans only; no values printed or logged)
+----------------------------------------------------------------------------
+.env.local present, git-ignored (.gitignore:2:.env.local), git ls-files count = 0 (never tracked).
+Variable NAMES present in .env.local: DATABASE_URL, FRED_API_KEY, LLM_API_KEY, LLM_BASE_URL, LLM_EXTRA_BODY, LLM_MODEL, LLM_PROVIDER, NEON_BRANCH, NEON_DATABASE_URL, NEON_DATABASE_URL_UNPOOLED.
+Audit shell: NEON_DATABASE_URL_set=False, DATABASE_URL_set=False, FRED_API_KEY_set=False (pytest/probe env starts clean; keys are loaded explicitly only where the existing ingestion path requires them, never printed).
+.env.example present (template). No .env file present.
+
+Read-first completion
+---------------------
+Read in full this session: prompts/MacroPulse_Phase2/00_START.md, U13_Source_and_Coverage_Audit.md, MacroPulse_Plan.md (Chinese plan, U13 detailed scope incl. three denominators / price-puzzle erratum / cold-warm timing / GO-BLOCKED-UNKNOWN), skills checkpoint+data+smoke, prompts/GlobalEngineeringContract.md, README.md, TASKS.md (all 64 lines), STATUS.md (all 32 lines), SESSION_STATE.md (27 lines; sensitive identifiers NOT reproduced here), docs/AuthoritativePlan.md, docs/Architecture.md, docs/DataGovernance.md, docs/decisions.md (60 lines), docs/CoBuildLog.md (latest entries through U12).
+Execution mode: U13 SINGLE-AGENT per the common contract ("Keep U13 single-agent"). No subagents dispatched.

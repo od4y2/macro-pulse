@@ -1,0 +1,43 @@
+# U13 gate log — 2026-12-16T05:42:31Z
+# venv: ~/venvs/mp-dev; full pytest (baseline 1852 + 41 new U13 tests expected)
+  /Users/henryliu/venvs/mp-dev/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1893 passed, 1 warning in 121.40s (0:02:01)
+PYTEST_EXIT=0
+
+# scoped ruff (changed Python files) — after import-order/format fixes:
+All checks passed!
+RUFF_CHECK_EXIT=0
+2 files already formatted
+RUFF_FORMAT_EXIT=0
+
+# CLI smoke (module):
+/Users/henryliu/venvs/mp-dev/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+MacroPulse query service smoke test passed: {'status': 'ok', 'data_mode': 'database'}
+SMOKE_EXIT=0
+
+# browser smoke (16 sessions, desktop 1440x900 + mobile 390x844) — 2026-12-16T05:44:55Z
+# NOTE: first browser-smoke attempt (started 05:44:55Z) was killed by the
+# execution tool's 10-minute cap after 13/16 sessions (u10 in progress) —
+# a tooling timeout, NOT a harness failure. Partial report + screenshots
+# preserved at /tmp/u13_browser_attempt1/ (not committed). Full re-run below
+# launched in background (no tool timeout).
+
+# browser smoke re-run (background task) — started 2026-12-16T05:56:07Z, finished 06:08:22Z
+# command: DASH_URL=http://127.0.0.1:8130 API_URL=http://127.0.0.1:8000 NODE_PATH=/tmp/node_modules
+#          EVID_DIR=evidence/U13/browser node scripts/smoke_browser.js
+# run log: evidence/U13/browser/run-2026-12-16T05-56-07-708Z.log
+# report:  evidence/U13/browser/smoke-report.json (generatedAt 2026-12-16T06:08:22.554Z)
+# sessions: 16/16 passed — cold-1, cold-2, cold-3, warm-switch, asset-block, u03-coverage,
+#   u04-overview, u041-display-modes, u05-comparison, u06-indexed, u07-research-lab,
+#   u08-regression, u09-revision, u10-replay, u11-briefing, u12-integration
+# viewports: desktop 1440x900 + mobile 390x844; entryTab Overview
+# briefingGenerationTriggered: false ("Generate briefing" visible in u11/u12 sessions, NEVER clicked)
+# non-asset-block totals: consoleErrors=0 pageErrors=0 failedRequests=0 (all 15 sessions)
+# asset-block: 27 console errors / 1 failed request = INTENTIONAL Plotly-bundle block
+#   (plotlyMentioned=true proves detection; session passed)
+SMOKE RESULT: PASS
+BROWSER_SMOKE_EXIT=0

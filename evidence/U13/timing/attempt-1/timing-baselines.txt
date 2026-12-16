@@ -1,0 +1,10 @@
+[2026-12-16T05:24:22.888Z] cold-1: cold_ms=1304 api_requests=6 pass=true
+[2026-12-16T05:24:24.224Z] cold-2: cold_ms=881 api_requests=1 pass=true
+[2026-12-16T05:24:25.564Z] cold-3: cold_ms=567 api_requests=1 pass=true
+[2026-12-16T05:25:26.282Z] SESSION ERROR: TimeoutError: locator.waitFor: Timeout 60000ms exceeded.
+Call log:
+[2m  - waiting for getByText('Plain-text summary').first() to be visible[22m
+[2m    115 × locator resolved to hidden <p>Plain-text summary — renders even if the charts o…</p>[22m
+
+[2026-12-16T05:25:26.659Z] SUMMARY {"cold_n":3,"cold_median_ms":881,"cold_min_ms":567,"cold_max_ms":1304,"warm_n":0,"warm_median_ms":null,"warm_min_ms":null,"warm_max_ms":null,"all_pass":false}
+[2026-12-16T05:25:26.659Z] report: evidence/U13/timing/timing-baselines.json

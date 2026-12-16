@@ -1,0 +1,110 @@
+# U13 source probe 2026-12-16T05:41:54.071408+00:00
+# read-only GETs only; FRED key sent only to api.stlouisfed.org; WB/BIS keyless
+# output sanitized: booleans / HTTP statuses / counts / categories / public metadata
+== FRED / ALFRED (GDPC1) ==
+fred_api_key_present: True
+fred_connector_live: True
+metadata_http_status: 200
+metadata_category: ok
+metadata_id: GDPC1
+metadata_title: Real Gross Domestic Product
+metadata_frequency: Quarterly
+metadata_units: Billions of Chained 2017 Dollars
+metadata_seasonal_adjustment: Seasonally Adjusted Annual Rate
+metadata_observation_start: 1947-01-01
+metadata_observation_end: 2026-07-01
+vintagedates_http_status: 200
+vintagedates_category: ok
+vintage_count: 421
+vintage_first: 1991-12-04
+vintage_last: 2026-11-25
+vintage_sample_head: ['1991-12-04', '1991-12-20', '1992-01-29']
+vintage_sample_tail: ['2026-09-30', '2026-10-29', '2026-11-25']
+snapshot_vintage_new: 2026-11-25
+snapshot_vintage_old: 2025-12-23
+snapshot_old_ok: true
+snapshot_old_evidence_label: real
+snapshot_old_points: 4
+snapshot_old_non_null: 4
+snapshot_old_realtime_start: 2025-12-23
+snapshot_old_realtime_end: 2025-12-23
+snapshot_old_values: {'2024-01-01': 23082.119, '2024-04-01': 23286.508, '2024-07-01': 23478.57, '2024-10-01': 23586.542}
+snapshot_new_ok: true
+snapshot_new_evidence_label: real
+snapshot_new_points: 4
+snapshot_new_non_null: 4
+snapshot_new_realtime_start: 2026-11-25
+snapshot_new_realtime_end: 2026-11-25
+snapshot_new_values: {'2024-01-01': 23115.975, '2024-04-01': 23320.074, '2024-07-01': 23501.76, '2024-10-01': 23641.759}
+same_quarters_compared: 4
+revision_observed: True
+revision_deltas_new_minus_old: {'2024-01-01': 33.85599999999977, '2024-04-01': 33.565999999998894, '2024-07-01': 23.18999999999869, '2024-10-01': 55.216999999996915}
+release_evidence_category: missing_release_evidence
+release_basis_note: vintage=provider realtime_start; release_time=retrieval_time proxy; no confirmed first-release timestamps from this endpoint
+== World Bank (NY.GDP.MKTP.KN, keyless) ==
+connector_fetch_ok: true
+connector_evidence_label: real
+points: 66
+non_null: 66
+null_missing_reason: wb_missing_value count=0
+year_min: 1960
+year_max: 2025
+vintage_basis: retrieval date (2026-12-16); WB serves the current snapshot only
+pagination_meta: {'page': 1, 'pages': 1, 'per_page': 20000, 'total': 66, 'lastupdated': '2026-11-11'}
+single_page_covers_total: True
+indicator_meta_http_status: 200
+indicator_meta_category: ok
+indicator_name: GDP (constant LCU)
+indicator_source_note_excerpt: Gross domestic product is the total income earned through the production of goods and services in an economic territory during an accounting period. It can be measured in three different ways: using either the expenditure approach, the income approach, or the production approach. This indicator is e
+page1_http_status: 200
+page1_category: ok
+page1_meta: {'page': 1, 'pages': 7, 'per_page': 10, 'total': 66, 'lastupdated': '2026-11-11'}
+page1_years: [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016]
+page2_http_status: 200
+page2_category: ok
+page2_meta: {'page': 2, 'pages': 7, 'per_page': 10, 'total': 66, 'lastupdated': '2026-11-11'}
+page2_years: [2015, 2014, 2013, 2012, 2011, 2010, 2009, 2008, 2007, 2006]
+pages_disjoint: True
+page2_continues_after_page1: True
+pages_identity_ok: True
+== BIS (WS_CBPOL, keyless, no key sent) ==
+dataflow_http_status: 200
+dataflow_category: ok
+dataflow_id: WS_CBPOL
+dataflow_version: 1.0
+dataflow_name: Central bank policy rates
+dataflow_description: The interest rate which best captures the monetary authorities' policy intentions.
+dataflow_structure: urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=BIS:BIS_CBPOL(1.0)
+dsd_http_status: 200
+dsd_category: ok
+dsd_dimension: FREQ codelist=urn:sdmx:org.sdmx.infomodel.codelist.Codelist=BIS:CL_FREQ(1.0)
+dsd_dimension: REF_AREA codelist=urn:sdmx:org.sdmx.infomodel.codelist.Codelist=BIS:CL_BIS_GL_REF_AREA(1.0)
+dsd_attributes: ['TIME_FORMAT', 'OBS_STATUS', 'OBS_CONF', 'OBS_PRE_BREAK', 'COMPILATION', 'DECIMALS', 'SOURCE_REF', 'SUPP_INFO_BREAKS', 'TITLE', 'UNIT_MEASURE', 'UNIT_MULT']
+codelist_http_status: 200
+codelist_category: ok
+ref_area_codelist_count: 239
+ref_area_codelist_codes: ['00', '0A', '0N', '1X', '2B', '2R', '3C', '3P', '4F', '4K', '4T', '4U', '4W', '4Y', '4Z', '5A', '5R', '6O', 'A2', 'A3', 'A6', 'A9', 'AE', 'AF', 'AG', 'AI', 'AL', 'AM', 'AN', 'AO', 'AR', 'AT', 'AU', 'AW', 'AZ', 'B1', 'B2', 'BA', 'BB', 'BD', 'BE', 'BF', 'BG', 'BH', 'BI', 'BJ', 'BM', 'BN', 'BO', 'BR', 'BS', 'BT', 'BW', 'BY', 'BZ', 'CA', 'CD', 'CF', 'CG', 'CH', 'CI', 'CL', 'CM', 'CN', 'CO', 'CR', 'CS', 'CU', 'CV', 'CW', 'CY', 'CZ', 'DE', 'DJ', 'DK', 'DM', 'DO', 'DZ', 'EC', 'EE', 'EG', 'ER', 'ES', 'ET', 'FI', 'FJ', 'FM', 'FR', 'G2', 'GA', 'GB', 'GD', 'GE', 'GH', 'GM', 'GN', 'GQ', 'GR', 'GT', 'GW', 'GY', 'HK', 'HN', 'HR', 'HT', 'HU', 'ID', 'IE', 'IL', 'IN', 'IQ', 'IR', 'IS', 'IT', 'JM', 'JO', 'JP', 'KE', 'KG', 'KH', 'KI', 'KM', 'KN', 'KP', 'KR', 'KW', 'KY', 'KZ', 'LA', 'LB', 'LC', 'LK', 'LR', 'LS', 'LT', 'LU', 'LV', 'LY', 'MA', 'MD', 'ME', 'MG', 'MK', 'ML', 'MM', 'MN', 'MO', 'MR', 'MS', 'MT', 'MU', 'MV', 'MW', 'MX', 'MY', 'MZ', 'NA', 'NE', 'NG', 'NI', 'NL', 'NO', 'NP', 'NW', 'NZ', 'OM', 'OS', 'PA', 'PE', 'PG', 'PH', 'PK', 'PL', 'PT', 'PY', 'QA', 'RO', 'RS', 'RU', 'RW', 'SA', 'SB', 'SC', 'SD', 'SE', 'SG', 'SI', 'SK', 'SL', 'SM', 'SN', 'SO', 'SR', 'SS', 'ST', 'SV', 'SY', 'SZ', 'TD', 'TG', 'TH', 'TJ', 'TM', 'TN', 'TO', 'TR', 'TT', 'TW', 'TZ', 'UA', 'UG', 'US', 'UY', 'UZ', 'VC', 'VE', 'VN', 'VU', 'W1', 'WA', 'WF', 'WK', 'WS', 'XA', 'XD', 'XE', 'XM', 'XN', 'XW', 'YE', 'YU', 'Z1', 'Z2', 'Z3', 'Z8', 'Z9', 'ZA', 'ZM', 'ZW']
+coverage_http_status: 200
+coverage_category: ok
+dataflow_series_count: 98
+dataflow_freq_values: ['D', 'M']
+covered_economies_count: 49
+covered_economies: [('AR', 'Argentina'), ('AT', 'Austria'), ('AU', 'Australia'), ('BE', 'Belgium'), ('BR', 'Brazil'), ('CA', 'Canada'), ('CH', 'Switzerland'), ('CL', 'Chile'), ('CN', 'China'), ('CO', 'Colombia'), ('CZ', 'Czechia'), ('DE', 'Germany'), ('DK', 'Denmark'), ('ES', 'Spain'), ('FR', 'France'), ('GB', 'United Kingdom'), ('GR', 'Greece'), ('HK', 'Hong Kong SAR'), ('HR', 'Croatia'), ('HU', 'Hungary'), ('ID', 'Indonesia'), ('IL', 'Israel'), ('IN', 'India'), ('IS', 'Iceland'), ('IT', 'Italy'), ('JP', 'Japan'), ('KR', 'Korea'), ('KW', 'Kuwait'), ('MA', 'Morocco'), ('MK', 'North Macedonia'), ('MX', 'Mexico'), ('MY', 'Malaysia'), ('NL', 'Netherlands'), ('NO', 'Norway'), ('NZ', 'New Zealand'), ('PE', 'Peru'), ('PH', 'Philippines'), ('PL', 'Poland'), ('PT', 'Portugal'), ('RO', 'Romania'), ('RS', 'Serbia'), ('RU', 'Russia'), ('SA', 'Saudi Arabia'), ('SE', 'Sweden'), ('TH', 'Thailand'), ('TR', 'Türkiye'), ('US', 'United States'), ('XM', 'Euro area'), ('ZA', 'South Africa')]
+sample_http_status: 200
+sample_category: ok
+sample_n_series: 1
+sample_series_dims: {'FREQ': 'M', 'REF_AREA': 'US'}
+sample_obs: {'2024-01': '5.375', '2024-02': '5.375', '2024-03': '5.375'}
+sample_attr_TITLE:  Central bank policy rates - United States - Monthly - End of period
+sample_attr_COMPILATION: From 19 Dec 1985 onwards: mid-point of the Federal Reserve target rate; from 1 Jul 1954 to 18 Dec 1985: US Fed Funds effective rate.
+sample_attr_SOURCE_REF: US Federal Reserve System
+sample_attr_DECIMALS: 4
+comparability_note: BIS US policy rate = mid-point of the Federal Reserve target range (from 19 Dec 1985); MacroPulse policy_rate = FEDFUNDS effective rate - DIFFERENT measures, never interchangeable
+bulkdownload_url: https://data.bis.org/bulkdownload
+terms_url: https://data.bis.org/help/legal#terms-of-permitted-use-of-bis-statistics
+# audit completed (blocked dependencies, if any, are reported by category above)
+
+# NOTE: re-run after ruff import-order/format fixes to scripts/u13_source_probe.py
+# (2026-12-16, post-lint). Output verified byte-identical to the original run
+# except this timestamp line; all categories, counts and values unchanged.
+# PROBE_EXIT=0. Read-only GETs only; no DB writes.
