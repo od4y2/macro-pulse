@@ -1,0 +1,4766 @@
+{
+ "checks": [
+  {
+   "check": "local_only_identities",
+   "match": true,
+   "now": 7645,
+   "u16_1": 7645
+  },
+  {
+   "check": "neon_only_identities",
+   "match": true,
+   "now": 294,
+   "u16_1": 294
+  },
+  {
+   "check": "shared_value_conflicts",
+   "match": true,
+   "now": 0,
+   "u16_1": 0
+  },
+  {
+   "check": "local_alembic",
+   "match": true,
+   "now": "b7e3f1a9c2d4",
+   "u16_1": "b7e3f1a9c2d4"
+  },
+  {
+   "check": "local_normalized_total",
+   "match": true,
+   "now": 15771,
+   "u16_1": 15771
+  },
+  {
+   "check": "local_preserved_md5",
+   "match": true,
+   "now": "f1690d1101d2ca5321f290d0af022137",
+   "u16_1": "f1690d1101d2ca5321f290d0af022137"
+  },
+  {
+   "check": "local_tables",
+   "match": true,
+   "now": {
+    "alembic_version": 1,
+    "briefing_claims": 7058,
+    "briefing_runs": 20,
+    "countries": 10,
+    "data_quality_flags": 0,
+    "derived_metrics": 9,
+    "indicators": 15,
+    "metric_versions": 9,
+    "normalized_observations": 15771,
+    "raw_observations": 23446,
+    "refresh_runs": 4,
+    "release_calendar": 15,
+    "source_catalog": 15,
+    "vintage_import_batches": 42
+   },
+   "u16_1": {
+    "alembic_version": 1,
+    "briefing_claims": 7058,
+    "briefing_runs": 20,
+    "countries": 10,
+    "data_quality_flags": 0,
+    "derived_metrics": 9,
+    "indicators": 15,
+    "metric_versions": 9,
+    "normalized_observations": 15771,
+    "raw_observations": 23446,
+    "refresh_runs": 4,
+    "release_calendar": 15,
+    "source_catalog": 15,
+    "vintage_import_batches": 42
+   }
+  },
+  {
+   "check": "local_usa_policy_2026_months",
+   "match": true,
+   "now": 8,
+   "u16_1": 8
+  },
+  {
+   "check": "neon_alembic",
+   "match": true,
+   "now": "c9af6b543047",
+   "u16_1": "c9af6b543047"
+  },
+  {
+   "check": "neon_normalized_total",
+   "match": true,
+   "now": 8420,
+   "u16_1": 8420
+  },
+  {
+   "check": "neon_preserved_md5",
+   "match": true,
+   "now": "e0598b21333af5062a36ecbf6aaf8af6",
+   "u16_1": "e0598b21333af5062a36ecbf6aaf8af6"
+  },
+  {
+   "check": "neon_tables",
+   "match": true,
+   "now": {
+    "alembic_version": 1,
+    "briefing_claims": 5532,
+    "briefing_runs": 16,
+    "countries": 10,
+    "data_quality_flags": 0,
+    "derived_metrics": 3534,
+    "indicators": 12,
+    "metric_versions": 3534,
+    "normalized_observations": 8420,
+    "raw_observations": 16517,
+    "refresh_runs": 6,
+    "release_calendar": 0,
+    "source_catalog": 12
+   },
+   "u16_1": {
+    "alembic_version": 1,
+    "briefing_claims": 5532,
+    "briefing_runs": 16,
+    "countries": 10,
+    "data_quality_flags": 0,
+    "derived_metrics": 3534,
+    "indicators": 12,
+    "metric_versions": 3534,
+    "normalized_observations": 8420,
+    "raw_observations": 16517,
+    "refresh_runs": 6,
+    "release_calendar": 0,
+    "source_catalog": 12
+   }
+  },
+  {
+   "check": "neon_usa_policy_2026_months",
+   "match": true,
+   "now": 9,
+   "u16_1": 9
+  }
+ ],
+ "drift_free": true,
+ "key_diff": {
+  "conflict_sample": [],
+  "local_only": 7645,
+  "local_only_by_indicator": {
+   "gdp_real_level": 660,
+   "gdp_real_level_usa": 638,
+   "policy_rate_international": 6347
+  },
+  "neon_only": 294,
+  "neon_only_by_indicator": {
+   "cpi_inflation": 281,
+   "neet_rate": 12,
+   "policy_rate": 1
+  },
+  "value_conflicts": 0
+ },
+ "local": {
+  "alembic": "b7e3f1a9c2d4",
+  "bis_per_country": [
+   {
+    "country_iso3": "BRA",
+    "n": 486,
+    "pmax": "2026-11-01",
+    "pmin": "1986-06-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "n": 371,
+    "pmax": "2026-11-01",
+    "pmin": "1996-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "n": 606,
+    "pmax": "1998-12-01",
+    "pmin": "1948-07-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "n": 971,
+    "pmax": "2026-11-01",
+    "pmin": "1946-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "n": 969,
+    "pmax": "2026-09-01",
+    "pmin": "1946-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "n": 855,
+    "pmax": "2026-11-01",
+    "pmin": "1946-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "n": 331,
+    "pmax": "2026-11-01",
+    "pmin": "1999-05-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "n": 337,
+    "pmax": "2026-11-01",
+    "pmin": "1998-11-01"
+   },
+   {
+    "country_iso3": "USA",
+    "n": 869,
+    "pmax": "2026-11-01",
+    "pmin": "1954-07-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "n": 552,
+    "pmax": "2026-11-01",
+    "pmin": "1980-12-01"
+   }
+  ],
+  "briefing_runs_summary": [
+   {
+    "last_run": "2026-10-29T07:03:04.859882+00:00",
+    "model": "deterministic-template",
+    "n": 9,
+    "status": "fallback"
+   },
+   {
+    "last_run": "2026-11-01T15:27:22.123270+00:00",
+    "model": "qwen3.8-max",
+    "n": 9,
+    "status": "completed"
+   },
+   {
+    "last_run": "2026-09-03T06:39:40.483290+00:00",
+    "model": "deterministic-template",
+    "n": 2,
+    "status": "completed"
+   }
+  ],
+  "countries": [
+   "BRA",
+   "CHN",
+   "DEU",
+   "GBR",
+   "IND",
+   "JPN",
+   "KOR",
+   "MEX",
+   "USA",
+   "ZAF"
+  ],
+  "derived_metric_keys": [
+   {
+    "metric_key": "gdp_real_growth.robust_z",
+    "n": 9
+   }
+  ],
+  "enums": {
+   "evidence_label": [
+    "cached",
+    "external",
+    "mocked",
+    "real",
+    "synthetic"
+   ],
+   "frequency": [
+    "annual",
+    "monthly",
+    "quarterly"
+   ],
+   "seasonal_adjustment": [
+    "not_seasonally_adjusted",
+    "seasonally_adjusted",
+    "varies"
+   ],
+   "source_system": [
+    "bis",
+    "fred",
+    "ilostat",
+    "world_bank"
+   ],
+   "verification_status": [
+    "confirmed",
+    "unverified"
+   ]
+  },
+  "gdpc1_chains": [
+   {
+    "n_vintages": 43,
+    "period": "2023-01-01",
+    "vintages": [
+     "2023-04-27",
+     "2023-05-25",
+     "2023-06-29",
+     "2023-07-27",
+     "2023-08-30",
+     "2023-09-28",
+     "2023-10-26",
+     "2023-11-29",
+     "2023-12-21",
+     "2024-01-25",
+     "2024-02-28",
+     "2024-03-28",
+     "2024-04-25",
+     "2024-05-30",
+     "2024-06-27",
+     "2024-07-25",
+     "2024-08-29",
+     "2024-09-26",
+     "2024-10-30",
+     "2024-11-27",
+     "2024-12-19",
+     "2025-01-30",
+     "2025-02-27",
+     "2025-03-27",
+     "2025-04-30",
+     "2025-05-29",
+     "2025-06-26",
+     "2025-07-30",
+     "2025-08-28",
+     "2025-09-25",
+     "2025-12-23",
+     "2026-01-22",
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 40,
+    "period": "2023-04-01",
+    "vintages": [
+     "2023-07-27",
+     "2023-08-30",
+     "2023-09-28",
+     "2023-10-26",
+     "2023-11-29",
+     "2023-12-21",
+     "2024-01-25",
+     "2024-02-28",
+     "2024-03-28",
+     "2024-04-25",
+     "2024-05-30",
+     "2024-06-27",
+     "2024-07-25",
+     "2024-08-29",
+     "2024-09-26",
+     "2024-10-30",
+     "2024-11-27",
+     "2024-12-19",
+     "2025-01-30",
+     "2025-02-27",
+     "2025-03-27",
+     "2025-04-30",
+     "2025-05-29",
+     "2025-06-26",
+     "2025-07-30",
+     "2025-08-28",
+     "2025-09-25",
+     "2025-12-23",
+     "2026-01-22",
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 37,
+    "period": "2023-07-01",
+    "vintages": [
+     "2023-10-26",
+     "2023-11-29",
+     "2023-12-21",
+     "2024-01-25",
+     "2024-02-28",
+     "2024-03-28",
+     "2024-04-25",
+     "2024-05-30",
+     "2024-06-27",
+     "2024-07-25",
+     "2024-08-29",
+     "2024-09-26",
+     "2024-10-30",
+     "2024-11-27",
+     "2024-12-19",
+     "2025-01-30",
+     "2025-02-27",
+     "2025-03-27",
+     "2025-04-30",
+     "2025-05-29",
+     "2025-06-26",
+     "2025-07-30",
+     "2025-08-28",
+     "2025-09-25",
+     "2025-12-23",
+     "2026-01-22",
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 34,
+    "period": "2023-10-01",
+    "vintages": [
+     "2024-01-25",
+     "2024-02-28",
+     "2024-03-28",
+     "2024-04-25",
+     "2024-05-30",
+     "2024-06-27",
+     "2024-07-25",
+     "2024-08-29",
+     "2024-09-26",
+     "2024-10-30",
+     "2024-11-27",
+     "2024-12-19",
+     "2025-01-30",
+     "2025-02-27",
+     "2025-03-27",
+     "2025-04-30",
+     "2025-05-29",
+     "2025-06-26",
+     "2025-07-30",
+     "2025-08-28",
+     "2025-09-25",
+     "2025-12-23",
+     "2026-01-22",
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 31,
+    "period": "2024-01-01",
+    "vintages": [
+     "2024-04-25",
+     "2024-05-30",
+     "2024-06-27",
+     "2024-07-25",
+     "2024-08-29",
+     "2024-09-26",
+     "2024-10-30",
+     "2024-11-27",
+     "2024-12-19",
+     "2025-01-30",
+     "2025-02-27",
+     "2025-03-27",
+     "2025-04-30",
+     "2025-05-29",
+     "2025-06-26",
+     "2025-07-30",
+     "2025-08-28",
+     "2025-09-25",
+     "2025-12-23",
+     "2026-01-22",
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 28,
+    "period": "2024-04-01",
+    "vintages": [
+     "2024-07-25",
+     "2024-08-29",
+     "2024-09-26",
+     "2024-10-30",
+     "2024-11-27",
+     "2024-12-19",
+     "2025-01-30",
+     "2025-02-27",
+     "2025-03-27",
+     "2025-04-30",
+     "2025-05-29",
+     "2025-06-26",
+     "2025-07-30",
+     "2025-08-28",
+     "2025-09-25",
+     "2025-12-23",
+     "2026-01-22",
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 25,
+    "period": "2024-07-01",
+    "vintages": [
+     "2024-10-30",
+     "2024-11-27",
+     "2024-12-19",
+     "2025-01-30",
+     "2025-02-27",
+     "2025-03-27",
+     "2025-04-30",
+     "2025-05-29",
+     "2025-06-26",
+     "2025-07-30",
+     "2025-08-28",
+     "2025-09-25",
+     "2025-12-23",
+     "2026-01-22",
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 22,
+    "period": "2024-10-01",
+    "vintages": [
+     "2025-01-30",
+     "2025-02-27",
+     "2025-03-27",
+     "2025-04-30",
+     "2025-05-29",
+     "2025-06-26",
+     "2025-07-30",
+     "2025-08-28",
+     "2025-09-25",
+     "2025-12-23",
+     "2026-01-22",
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 19,
+    "period": "2025-01-01",
+    "vintages": [
+     "2025-04-30",
+     "2025-05-29",
+     "2025-06-26",
+     "2025-07-30",
+     "2025-08-28",
+     "2025-09-25",
+     "2025-12-23",
+     "2026-01-22",
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 16,
+    "period": "2025-04-01",
+    "vintages": [
+     "2025-07-30",
+     "2025-08-28",
+     "2025-09-25",
+     "2025-12-23",
+     "2026-01-22",
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 13,
+    "period": "2025-07-01",
+    "vintages": [
+     "2025-12-23",
+     "2026-01-22",
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 11,
+    "period": "2025-10-01",
+    "vintages": [
+     "2026-02-20",
+     "2026-03-13",
+     "2026-04-09",
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 8,
+    "period": "2026-01-01",
+    "vintages": [
+     "2026-04-30",
+     "2026-05-28",
+     "2026-06-25",
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 5,
+    "period": "2026-04-01",
+    "vintages": [
+     "2026-07-30",
+     "2026-08-26",
+     "2026-09-30",
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   },
+   {
+    "n_vintages": 2,
+    "period": "2026-07-01",
+    "vintages": [
+     "2026-10-29",
+     "2026-11-25"
+    ]
+   }
+  ],
+  "gdpc1_release_map": [
+   {
+    "actual_release": "2023-04-27T00:00:00+00:00",
+    "reference_period": "2023-01-01",
+    "scheduled_release": "2023-04-27T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2023-07-27T00:00:00+00:00",
+    "reference_period": "2023-04-01",
+    "scheduled_release": "2023-07-27T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2023-10-26T00:00:00+00:00",
+    "reference_period": "2023-07-01",
+    "scheduled_release": "2023-10-26T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2024-01-25T00:00:00+00:00",
+    "reference_period": "2023-10-01",
+    "scheduled_release": "2024-01-25T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2024-04-25T00:00:00+00:00",
+    "reference_period": "2024-01-01",
+    "scheduled_release": "2024-04-25T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2024-07-25T00:00:00+00:00",
+    "reference_period": "2024-04-01",
+    "scheduled_release": "2024-07-25T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2024-10-30T00:00:00+00:00",
+    "reference_period": "2024-07-01",
+    "scheduled_release": "2024-10-30T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2025-01-30T00:00:00+00:00",
+    "reference_period": "2024-10-01",
+    "scheduled_release": "2025-01-30T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2025-04-30T00:00:00+00:00",
+    "reference_period": "2025-01-01",
+    "scheduled_release": "2025-04-30T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2025-07-30T00:00:00+00:00",
+    "reference_period": "2025-04-01",
+    "scheduled_release": "2025-07-30T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2025-12-23T00:00:00+00:00",
+    "reference_period": "2025-07-01",
+    "scheduled_release": "2025-12-23T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2026-02-20T00:00:00+00:00",
+    "reference_period": "2025-10-01",
+    "scheduled_release": "2026-02-20T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2026-04-30T00:00:00+00:00",
+    "reference_period": "2026-01-01",
+    "scheduled_release": "2026-04-30T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2026-07-30T00:00:00+00:00",
+    "reference_period": "2026-04-01",
+    "scheduled_release": "2026-07-30T00:00:00+00:00"
+   },
+   {
+    "actual_release": "2026-10-29T00:00:00+00:00",
+    "reference_period": "2026-07-01",
+    "scheduled_release": "2026-10-29T00:00:00+00:00"
+   }
+  ],
+  "gdpc1_vintages": [
+   {
+    "n": 1,
+    "vintage": "2023-04-27"
+   },
+   {
+    "n": 1,
+    "vintage": "2023-05-25"
+   },
+   {
+    "n": 1,
+    "vintage": "2023-06-29"
+   },
+   {
+    "n": 2,
+    "vintage": "2023-07-27"
+   },
+   {
+    "n": 2,
+    "vintage": "2023-08-30"
+   },
+   {
+    "n": 2,
+    "vintage": "2023-09-28"
+   },
+   {
+    "n": 3,
+    "vintage": "2023-10-26"
+   },
+   {
+    "n": 3,
+    "vintage": "2023-11-29"
+   },
+   {
+    "n": 3,
+    "vintage": "2023-12-21"
+   },
+   {
+    "n": 4,
+    "vintage": "2024-01-25"
+   },
+   {
+    "n": 4,
+    "vintage": "2024-02-28"
+   },
+   {
+    "n": 4,
+    "vintage": "2024-03-28"
+   },
+   {
+    "n": 5,
+    "vintage": "2024-04-25"
+   },
+   {
+    "n": 5,
+    "vintage": "2024-05-30"
+   },
+   {
+    "n": 5,
+    "vintage": "2024-06-27"
+   },
+   {
+    "n": 6,
+    "vintage": "2024-07-25"
+   },
+   {
+    "n": 6,
+    "vintage": "2024-08-29"
+   },
+   {
+    "n": 6,
+    "vintage": "2024-09-26"
+   },
+   {
+    "n": 7,
+    "vintage": "2024-10-30"
+   },
+   {
+    "n": 7,
+    "vintage": "2024-11-27"
+   },
+   {
+    "n": 7,
+    "vintage": "2024-12-19"
+   },
+   {
+    "n": 8,
+    "vintage": "2025-01-30"
+   },
+   {
+    "n": 8,
+    "vintage": "2025-02-27"
+   },
+   {
+    "n": 8,
+    "vintage": "2025-03-27"
+   },
+   {
+    "n": 9,
+    "vintage": "2025-04-30"
+   },
+   {
+    "n": 9,
+    "vintage": "2025-05-29"
+   },
+   {
+    "n": 9,
+    "vintage": "2025-06-26"
+   },
+   {
+    "n": 10,
+    "vintage": "2025-07-30"
+   },
+   {
+    "n": 10,
+    "vintage": "2025-08-28"
+   },
+   {
+    "n": 10,
+    "vintage": "2025-09-25"
+   },
+   {
+    "n": 11,
+    "vintage": "2025-12-23"
+   },
+   {
+    "n": 11,
+    "vintage": "2026-01-22"
+   },
+   {
+    "n": 12,
+    "vintage": "2026-02-20"
+   },
+   {
+    "n": 12,
+    "vintage": "2026-03-13"
+   },
+   {
+    "n": 12,
+    "vintage": "2026-04-09"
+   },
+   {
+    "n": 13,
+    "vintage": "2026-04-30"
+   },
+   {
+    "n": 13,
+    "vintage": "2026-05-28"
+   },
+   {
+    "n": 13,
+    "vintage": "2026-06-25"
+   },
+   {
+    "n": 14,
+    "vintage": "2026-07-30"
+   },
+   {
+    "n": 14,
+    "vintage": "2026-08-26"
+   },
+   {
+    "n": 14,
+    "vintage": "2026-09-30"
+   },
+   {
+    "n": 15,
+    "vintage": "2026-10-29"
+   },
+   {
+    "n": 319,
+    "vintage": "2026-11-25"
+   }
+  ],
+  "indicators": [
+   {
+    "frequency": "annual",
+    "indicator_id": "account_ownership_pct",
+    "name": "Account ownership at a financial institution or mobile-money provider (% of adults)",
+    "unit": "percent_of_adults"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "cpi_inflation",
+    "name": "Consumer price inflation (annual %)",
+    "unit": "percent_per_year"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "digital_payments_made_pct",
+    "name": "Made or received digital payments in the past year (% of adults)",
+    "unit": "percent_of_adults"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "gdp_real_growth",
+    "name": "Real GDP growth (annual %)",
+    "unit": "percent_per_year"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "gdp_real_level",
+    "name": "Real GDP level (constant local currency)",
+    "unit": "constant_local_currency"
+   },
+   {
+    "frequency": "quarterly",
+    "indicator_id": "gdp_real_level_usa",
+    "name": "Real GDP level (quarterly, chained 2017 dollars)",
+    "unit": "billions_chained_2017_usd_saar"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "name": "Current health expenditure (% of GDP)",
+    "unit": "percent_of_gdp"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "internet_users_pct",
+    "name": "Individuals using the Internet (% of population)",
+    "unit": "percent"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "mobile_subscriptions_per100",
+    "name": "Mobile cellular subscriptions (per 100 people)",
+    "unit": "per_100_people"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "neet_rate",
+    "name": "Youth not in education, employment or training (NEET, % of youth)",
+    "unit": "percent"
+   },
+   {
+    "frequency": "monthly",
+    "indicator_id": "policy_rate",
+    "name": "Short-term policy/interest rate (%, end-of-period or daily)",
+    "unit": "percent_per_annum"
+   },
+   {
+    "frequency": "monthly",
+    "indicator_id": "policy_rate_international",
+    "name": "Central bank policy rate (international, % per annum)",
+    "unit": "percent_per_annum"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "tertiary_enrollment",
+    "name": "School enrollment, tertiary (% gross)",
+    "unit": "percent_gross"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "unemployment_rate",
+    "name": "Unemployment rate, total (% of labor force)",
+    "unit": "percent"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "youth_unemployment_rate",
+    "name": "Youth unemployment rate, ages 15-24 (% of labor force)",
+    "unit": "percent"
+   }
+  ],
+  "kn_indicator": "gdp_real_level",
+  "kn_per_country": [
+   {
+    "country_iso3": "BRA",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01"
+   }
+  ],
+  "kn_usa_chn_common_positive_years": 66,
+  "label": "local",
+  "norm_per_country": [
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "cpi_inflation",
+    "n": 66,
+    "observed": 45,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "cpi_inflation",
+    "n": 66,
+    "observed": 39,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "cpi_inflation",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "cpi_inflation",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "cpi_inflation",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "cpi_inflation",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "cpi_inflation",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "cpi_inflation",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "cpi_inflation",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "cpi_inflation",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 4,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 4,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 4,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 4,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 4,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "gdp_real_level",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "gdp_real_level",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "gdp_real_level",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "gdp_real_level",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "gdp_real_level",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "gdp_real_level",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "gdp_real_level",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "gdp_real_level",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "gdp_real_level",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "gdp_real_level",
+    "n": 66,
+    "observed": 66,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "gdp_real_level_usa",
+    "n": 638,
+    "observed": 638,
+    "pmax": "2026-07-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 25,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 25,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 25,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 34,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 52,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 51,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 50,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 32,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 1,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 38,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 39,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 14,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 10,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 21,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 32,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 21,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "policy_rate",
+    "n": 866,
+    "observed": 866,
+    "pmax": "2026-08-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "policy_rate_international",
+    "n": 486,
+    "observed": 486,
+    "pmax": "2026-11-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "policy_rate_international",
+    "n": 371,
+    "observed": 371,
+    "pmax": "2026-11-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "policy_rate_international",
+    "n": 606,
+    "observed": 606,
+    "pmax": "1998-12-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "policy_rate_international",
+    "n": 971,
+    "observed": 971,
+    "pmax": "2026-11-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "policy_rate_international",
+    "n": 969,
+    "observed": 969,
+    "pmax": "2026-09-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "policy_rate_international",
+    "n": 855,
+    "observed": 855,
+    "pmax": "2026-11-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "policy_rate_international",
+    "n": 331,
+    "observed": 331,
+    "pmax": "2026-11-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "policy_rate_international",
+    "n": 337,
+    "observed": 337,
+    "pmax": "2026-11-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "policy_rate_international",
+    "n": 869,
+    "observed": 869,
+    "pmax": "2026-11-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "policy_rate_international",
+    "n": 552,
+    "observed": 552,
+    "pmax": "2026-11-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 12,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 51,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 12,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 47,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 11,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 25,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 25,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 39,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 21,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   }
+  ],
+  "norm_per_indicator": [
+   {
+    "countries": 10,
+    "indicator_id": "account_ownership_pct",
+    "n": 660,
+    "nulls": 610,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "cpi_inflation",
+    "n": 660,
+    "nulls": 49,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "digital_payments_made_pct",
+    "n": 660,
+    "nulls": 625,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "gdp_real_growth",
+    "n": 660,
+    "nulls": 10,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 2,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-01"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "gdp_real_level",
+    "n": 660,
+    "nulls": 0,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-12-16T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-12-16",
+    "vmin": "2026-12-16"
+   },
+   {
+    "countries": 1,
+    "indicator_id": "gdp_real_level_usa",
+    "n": 638,
+    "nulls": 0,
+    "pmax": "2026-07-01",
+    "pmin": "1947-01-01",
+    "rmax": "2026-12-16T00:00:00+00:00",
+    "vintages": 43,
+    "vmax": "2026-11-25",
+    "vmin": "2023-04-27"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 660,
+    "nulls": 417,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "internet_users_pct",
+    "n": 660,
+    "nulls": 311,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 660,
+    "nulls": 136,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "neet_rate",
+    "n": 660,
+    "nulls": 449,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 1,
+    "indicator_id": "policy_rate",
+    "n": 866,
+    "nulls": 0,
+    "pmax": "2026-08-01",
+    "pmin": "1954-07-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-01",
+    "vmin": "2026-09-01"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "policy_rate_international",
+    "n": 6347,
+    "nulls": 0,
+    "pmax": "2026-11-01",
+    "pmin": "1946-01-01",
+    "rmax": "2026-12-16T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-12-16",
+    "vmin": "2026-12-16"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "tertiary_enrollment",
+    "n": 660,
+    "nulls": 393,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "unemployment_rate",
+    "n": 660,
+    "nulls": 310,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "youth_unemployment_rate",
+    "n": 660,
+    "nulls": 310,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   }
+  ],
+  "preserved_md5": "f1690d1101d2ca5321f290d0af022137",
+  "preserved_n": 8764,
+  "raw_per_indicator": [
+   {
+    "indicator_id": "account_ownership_pct",
+    "n": 660
+   },
+   {
+    "indicator_id": "cpi_inflation",
+    "n": 660
+   },
+   {
+    "indicator_id": "digital_payments_made_pct",
+    "n": 660
+   },
+   {
+    "indicator_id": "gdp_real_growth",
+    "n": 660
+   },
+   {
+    "indicator_id": "gdp_real_level",
+    "n": 1320
+   },
+   {
+    "indicator_id": "gdp_real_level_usa",
+    "n": 1306
+   },
+   {
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 660
+   },
+   {
+    "indicator_id": "internet_users_pct",
+    "n": 660
+   },
+   {
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 660
+   },
+   {
+    "indicator_id": "neet_rate",
+    "n": 660
+   },
+   {
+    "indicator_id": "policy_rate",
+    "n": 866
+   },
+   {
+    "indicator_id": "policy_rate_international",
+    "n": 12694
+   },
+   {
+    "indicator_id": "tertiary_enrollment",
+    "n": 660
+   },
+   {
+    "indicator_id": "unemployment_rate",
+    "n": 660
+   },
+   {
+    "indicator_id": "youth_unemployment_rate",
+    "n": 660
+   }
+  ],
+  "refresh_recent": [
+   {
+    "finished_at": "2026-09-10T07:05:08.394854+00:00",
+    "id": 4,
+    "series_failed": 0,
+    "series_total": 1,
+    "started_at": "2026-09-10T07:05:01.075644+00:00",
+    "status": "succeeded",
+    "trigger": "recovery"
+   },
+   {
+    "finished_at": "2026-09-10T07:04:25.782764+00:00",
+    "id": 3,
+    "series_failed": 1,
+    "series_total": 1,
+    "started_at": "2026-09-10T07:04:07.584209+00:00",
+    "status": "failed",
+    "trigger": "recovery"
+   },
+   {
+    "finished_at": "2026-09-10T07:02:56.176990+00:00",
+    "id": 2,
+    "series_failed": 1,
+    "series_total": 1,
+    "started_at": "2026-09-10T07:02:37.985507+00:00",
+    "status": "failed",
+    "trigger": "recovery"
+   },
+   {
+    "finished_at": "2026-09-10T07:02:07.292060+00:00",
+    "id": 1,
+    "series_failed": 1,
+    "series_total": 111,
+    "started_at": "2026-09-10T06:55:33.863692+00:00",
+    "status": "partial",
+    "trigger": "manual"
+   }
+  ],
+  "refresh_runs": [
+   {
+    "last_finish": "2026-09-10T07:04:25.782764+00:00",
+    "last_start": "2026-09-10T07:04:07.584209+00:00",
+    "n": 2,
+    "status": "failed"
+   },
+   {
+    "last_finish": "2026-09-10T07:02:07.292060+00:00",
+    "last_start": "2026-09-10T06:55:33.863692+00:00",
+    "n": 1,
+    "status": "partial"
+   },
+   {
+    "last_finish": "2026-09-10T07:05:08.394854+00:00",
+    "last_start": "2026-09-10T07:05:01.075644+00:00",
+    "n": 1,
+    "status": "succeeded"
+   }
+  ],
+  "release_calendar": [
+   {
+    "confirmed": 15,
+    "indicator_id": "gdp_real_level_usa",
+    "n": 15,
+    "pmax": "2026-07-01",
+    "pmin": "2023-01-01"
+   }
+  ],
+  "revision_delta": [
+   {
+    "indicator_id": "gdp_real_level_usa",
+    "republished_same": 263,
+    "revised_points": 319,
+    "value_changed": 56
+   }
+  ],
+  "source_catalog": [
+   {
+    "code": "FX.OWN.TOTL.ZS",
+    "indicator_id": "account_ownership_pct",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "FP.CPI.TOTL.ZG",
+    "indicator_id": "cpi_inflation",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "g20.any",
+    "indicator_id": "digital_payments_made_pct",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "NY.GDP.MKTP.KD.ZG",
+    "indicator_id": "gdp_real_growth",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "NY.GDP.MKTP.KN",
+    "indicator_id": "gdp_real_level",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "GDPC1",
+    "indicator_id": "gdp_real_level_usa",
+    "role": "primary",
+    "system": "fred",
+    "verified": "confirmed"
+   },
+   {
+    "code": "SH.XPD.CHEX.GD.ZS",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "IT.NET.USER.ZS",
+    "indicator_id": "internet_users_pct",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "IT.CEL.SETS.P2",
+    "indicator_id": "mobile_subscriptions_per100",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "SL.UEM.NEET.ZS",
+    "indicator_id": "neet_rate",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "FEDFUNDS",
+    "indicator_id": "policy_rate",
+    "role": "primary",
+    "system": "fred",
+    "verified": "confirmed"
+   },
+   {
+    "code": "WS_CBPOL",
+    "indicator_id": "policy_rate_international",
+    "role": "primary",
+    "system": "bis",
+    "verified": "confirmed"
+   },
+   {
+    "code": "SE.TER.ENRR",
+    "indicator_id": "tertiary_enrollment",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "SL.UEM.TOTL.ZS",
+    "indicator_id": "unemployment_rate",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "SL.UEM.1524.ZS",
+    "indicator_id": "youth_unemployment_rate",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   }
+  ],
+  "tables": {
+   "alembic_version": 1,
+   "briefing_claims": 7058,
+   "briefing_runs": 20,
+   "countries": 10,
+   "data_quality_flags": 0,
+   "derived_metrics": 9,
+   "indicators": 15,
+   "metric_versions": 9,
+   "normalized_observations": 15771,
+   "raw_observations": 23446,
+   "refresh_runs": 4,
+   "release_calendar": 15,
+   "source_catalog": 15,
+   "vintage_import_batches": 42
+  },
+  "total_n": 15771,
+  "usa_policy_2026": [
+   {
+    "period": "2026-01-01",
+    "value": 3.64,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-02-01",
+    "value": 3.64,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-03-01",
+    "value": 3.64,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-04-01",
+    "value": 3.64,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-05-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-06-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-07-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-08-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   }
+  ],
+  "usa_policy_latest": [
+   {
+    "period": "2026-08-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-07-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-06-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   }
+  ],
+  "vintage_batches": [
+   {
+    "batch_key": "u14-gdpc1-20261216a",
+    "country_iso3": "USA",
+    "indicator_id": "gdp_real_level_usa",
+    "manifest_entries": 48,
+    "n_points_fetched": 653,
+    "n_raw_archived": 653,
+    "n_release_calendar_entries": 15,
+    "n_rows_inserted": 638,
+    "n_rows_skipped_duplicate": 15,
+    "n_vintages_fetched": 47,
+    "observation_end": null,
+    "observation_start": "2023-01-01",
+    "source_code": "GDPC1",
+    "source_system": "fred",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2023-01-01"
+   },
+   {
+    "batch_key": "u14-gdpc1-20261216a-rerun",
+    "country_iso3": "USA",
+    "indicator_id": "gdp_real_level_usa",
+    "manifest_entries": 48,
+    "n_points_fetched": 653,
+    "n_raw_archived": 653,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 653,
+    "n_vintages_fetched": 47,
+    "observation_end": null,
+    "observation_start": "2023-01-01",
+    "source_code": "GDPC1",
+    "source_system": "fred",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2023-01-01"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-USA-20261216a",
+    "country_iso3": "USA",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 66,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-CHN-20261216a",
+    "country_iso3": "CHN",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 66,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-JPN-20261216a",
+    "country_iso3": "JPN",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 66,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-DEU-20261216a",
+    "country_iso3": "DEU",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 66,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-GBR-20261216a",
+    "country_iso3": "GBR",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 66,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-IND-20261216a",
+    "country_iso3": "IND",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 66,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-BRA-20261216a",
+    "country_iso3": "BRA",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 66,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-KOR-20261216a",
+    "country_iso3": "KOR",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 66,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-ZAF-20261216a",
+    "country_iso3": "ZAF",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 66,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-MEX-20261216a",
+    "country_iso3": "MEX",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 66,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-USA-20261216a",
+    "country_iso3": "USA",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 869,
+    "n_raw_archived": 869,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 869,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-CHN-20261216a",
+    "country_iso3": "CHN",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 371,
+    "n_raw_archived": 371,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 371,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-JPN-20261216a",
+    "country_iso3": "JPN",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 855,
+    "n_raw_archived": 855,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 855,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-DEU-20261216a",
+    "country_iso3": "DEU",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 606,
+    "n_raw_archived": 606,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 606,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-GBR-20261216a",
+    "country_iso3": "GBR",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 971,
+    "n_raw_archived": 971,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 971,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-IND-20261216a",
+    "country_iso3": "IND",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 969,
+    "n_raw_archived": 969,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 969,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-BRA-20261216a",
+    "country_iso3": "BRA",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 486,
+    "n_raw_archived": 486,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 486,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-KOR-20261216a",
+    "country_iso3": "KOR",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 331,
+    "n_raw_archived": 331,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 331,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-ZAF-20261216a",
+    "country_iso3": "ZAF",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 552,
+    "n_raw_archived": 552,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 552,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-MEX-20261216a",
+    "country_iso3": "MEX",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 337,
+    "n_raw_archived": 337,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 337,
+    "n_rows_skipped_duplicate": 0,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-USA-20261216b",
+    "country_iso3": "USA",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 66,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-CHN-20261216b",
+    "country_iso3": "CHN",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 66,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-JPN-20261216b",
+    "country_iso3": "JPN",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 66,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-DEU-20261216b",
+    "country_iso3": "DEU",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 66,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-GBR-20261216b",
+    "country_iso3": "GBR",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 66,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-IND-20261216b",
+    "country_iso3": "IND",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 66,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-BRA-20261216b",
+    "country_iso3": "BRA",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 66,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-KOR-20261216b",
+    "country_iso3": "KOR",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 66,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-ZAF-20261216b",
+    "country_iso3": "ZAF",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 66,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-gdp_real_level-MEX-20261216b",
+    "country_iso3": "MEX",
+    "indicator_id": "gdp_real_level",
+    "manifest_entries": 1,
+    "n_points_fetched": 66,
+    "n_raw_archived": 66,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 66,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "NY.GDP.MKTP.KN",
+    "source_system": "world_bank",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-USA-20261216b",
+    "country_iso3": "USA",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 869,
+    "n_raw_archived": 869,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 869,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-CHN-20261216b",
+    "country_iso3": "CHN",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 371,
+    "n_raw_archived": 371,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 371,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-JPN-20261216b",
+    "country_iso3": "JPN",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 855,
+    "n_raw_archived": 855,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 855,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-DEU-20261216b",
+    "country_iso3": "DEU",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 606,
+    "n_raw_archived": 606,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 606,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-GBR-20261216b",
+    "country_iso3": "GBR",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 971,
+    "n_raw_archived": 971,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 971,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-IND-20261216b",
+    "country_iso3": "IND",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 969,
+    "n_raw_archived": 969,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 969,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-BRA-20261216b",
+    "country_iso3": "BRA",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 486,
+    "n_raw_archived": 486,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 486,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-KOR-20261216b",
+    "country_iso3": "KOR",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 331,
+    "n_raw_archived": 331,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 331,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-ZAF-20261216b",
+    "country_iso3": "ZAF",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 552,
+    "n_raw_archived": 552,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 552,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   },
+   {
+    "batch_key": "u15-policy_rate_international-MEX-20261216b",
+    "country_iso3": "MEX",
+    "indicator_id": "policy_rate_international",
+    "manifest_entries": 1,
+    "n_points_fetched": 337,
+    "n_raw_archived": 337,
+    "n_release_calendar_entries": 0,
+    "n_rows_inserted": 0,
+    "n_rows_skipped_duplicate": 337,
+    "n_vintages_fetched": 1,
+    "observation_end": null,
+    "observation_start": null,
+    "source_code": "WS_CBPOL",
+    "source_system": "bis",
+    "status": "succeeded",
+    "vintage_end": "2026-12-16",
+    "vintage_start": "2026-12-16"
+   }
+  ]
+ },
+ "neon": {
+  "alembic": "c9af6b543047",
+  "bis_per_country": [],
+  "briefing_runs_summary": [
+   {
+    "last_run": "2026-11-29T04:15:03.338335+00:00",
+    "model": "deterministic-template",
+    "n": 9,
+    "status": "fallback"
+   },
+   {
+    "last_run": "2026-11-01T10:09:40.619131+00:00",
+    "model": "qwen3.8-max",
+    "n": 5,
+    "status": "completed"
+   },
+   {
+    "last_run": "2026-09-03T06:39:40.483290+00:00",
+    "model": "deterministic-template",
+    "n": 2,
+    "status": "completed"
+   }
+  ],
+  "countries": [
+   "BRA",
+   "CHN",
+   "DEU",
+   "GBR",
+   "IND",
+   "JPN",
+   "KOR",
+   "MEX",
+   "USA",
+   "ZAF"
+  ],
+  "derived_metric_keys": [
+   {
+    "metric_key": "policy_rate.robust_z5",
+    "n": 755
+   },
+   {
+    "metric_key": "gdp_real_growth.robust_z5",
+    "n": 630
+   },
+   {
+    "metric_key": "cpi_inflation.robust_z5",
+    "n": 591
+   },
+   {
+    "metric_key": "mobile_subscriptions_per100.robust_z5",
+    "n": 360
+   },
+   {
+    "metric_key": "youth_unemployment_rate.robust_z5",
+    "n": 330
+   },
+   {
+    "metric_key": "internet_users_pct.robust_z5",
+    "n": 329
+   },
+   {
+    "metric_key": "unemployment_rate.robust_z5",
+    "n": 329
+   },
+   {
+    "metric_key": "tertiary_enrollment.robust_z5",
+    "n": 125
+   },
+   {
+    "metric_key": "neet_rate.robust_z5",
+    "n": 76
+   },
+   {
+    "metric_key": "gdp_real_growth.robust_z",
+    "n": 9
+   }
+  ],
+  "enums": {
+   "evidence_label": [
+    "cached",
+    "external",
+    "mocked",
+    "real",
+    "synthetic"
+   ],
+   "frequency": [
+    "annual",
+    "monthly",
+    "quarterly"
+   ],
+   "seasonal_adjustment": [
+    "not_seasonally_adjusted",
+    "seasonally_adjusted",
+    "varies"
+   ],
+   "source_system": [
+    "fred",
+    "ilostat",
+    "world_bank"
+   ],
+   "verification_status": [
+    "confirmed",
+    "unverified"
+   ]
+  },
+  "gdpc1_chains": [],
+  "gdpc1_release_map": [],
+  "gdpc1_vintages": [],
+  "indicators": [
+   {
+    "frequency": "annual",
+    "indicator_id": "account_ownership_pct",
+    "name": "Account ownership at a financial institution or mobile-money provider (% of adults)",
+    "unit": "percent_of_adults"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "cpi_inflation",
+    "name": "Consumer price inflation (annual %)",
+    "unit": "percent_per_year"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "digital_payments_made_pct",
+    "name": "Made or received digital payments in the past year (% of adults)",
+    "unit": "percent_of_adults"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "gdp_real_growth",
+    "name": "Real GDP growth (annual %)",
+    "unit": "percent_per_year"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "name": "Current health expenditure (% of GDP)",
+    "unit": "percent_of_gdp"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "internet_users_pct",
+    "name": "Individuals using the Internet (% of population)",
+    "unit": "percent"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "mobile_subscriptions_per100",
+    "name": "Mobile cellular subscriptions (per 100 people)",
+    "unit": "per_100_people"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "neet_rate",
+    "name": "Youth not in education, employment or training (NEET, % of youth)",
+    "unit": "percent"
+   },
+   {
+    "frequency": "monthly",
+    "indicator_id": "policy_rate",
+    "name": "Short-term policy/interest rate (%, end-of-period or daily)",
+    "unit": "percent_per_annum"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "tertiary_enrollment",
+    "name": "School enrollment, tertiary (% gross)",
+    "unit": "percent_gross"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "unemployment_rate",
+    "name": "Unemployment rate, total (% of labor force)",
+    "unit": "percent"
+   },
+   {
+    "frequency": "annual",
+    "indicator_id": "youth_unemployment_rate",
+    "name": "Youth unemployment rate, ages 15-24 (% of labor force)",
+    "unit": "percent"
+   }
+  ],
+  "kn_indicator": null,
+  "label": "neon",
+  "norm_per_country": [
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "account_ownership_pct",
+    "n": 66,
+    "observed": 5,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "cpi_inflation",
+    "n": 84,
+    "observed": 63,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "cpi_inflation",
+    "n": 89,
+    "observed": 62,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "cpi_inflation",
+    "n": 87,
+    "observed": 87,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "cpi_inflation",
+    "n": 96,
+    "observed": 96,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "cpi_inflation",
+    "n": 95,
+    "observed": 95,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "cpi_inflation",
+    "n": 102,
+    "observed": 102,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "cpi_inflation",
+    "n": 95,
+    "observed": 95,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "cpi_inflation",
+    "n": 99,
+    "observed": 99,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "cpi_inflation",
+    "n": 97,
+    "observed": 96,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "cpi_inflation",
+    "n": 97,
+    "observed": 97,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 4,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 4,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 4,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 4,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "digital_payments_made_pct",
+    "n": 66,
+    "observed": 4,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "gdp_real_growth",
+    "n": 66,
+    "observed": 65,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 25,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 25,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 25,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 34,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "internet_users_pct",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 52,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 51,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 50,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 66,
+    "observed": 53,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 32,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 1,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "neet_rate",
+    "n": 67,
+    "observed": 39,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "neet_rate",
+    "n": 77,
+    "observed": 50,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 14,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 10,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 3,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 21,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 32,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "neet_rate",
+    "n": 66,
+    "observed": 21,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "policy_rate",
+    "n": 867,
+    "observed": 867,
+    "pmax": "2026-09-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 12,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 51,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 12,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 24,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 47,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 11,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 25,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 25,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 39,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "tertiary_enrollment",
+    "n": 66,
+    "observed": 21,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "BRA",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "CHN",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "DEU",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "GBR",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "IND",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "JPN",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "KOR",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "MEX",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "USA",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   },
+   {
+    "country_iso3": "ZAF",
+    "indicator_id": "youth_unemployment_rate",
+    "n": 66,
+    "observed": 35,
+    "pmax": "2025-01-01"
+   }
+  ],
+  "norm_per_indicator": [
+   {
+    "countries": 10,
+    "indicator_id": "account_ownership_pct",
+    "n": 660,
+    "nulls": 610,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "cpi_inflation",
+    "n": 941,
+    "nulls": 49,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-10-11T00:00:00+00:00",
+    "vintages": 2,
+    "vmax": "2026-10-11",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "digital_payments_made_pct",
+    "n": 660,
+    "nulls": 625,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "gdp_real_growth",
+    "n": 660,
+    "nulls": 10,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 2,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-01"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 660,
+    "nulls": 417,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "internet_users_pct",
+    "n": 660,
+    "nulls": 311,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 660,
+    "nulls": 136,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "neet_rate",
+    "n": 672,
+    "nulls": 449,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-10-11T00:00:00+00:00",
+    "vintages": 2,
+    "vmax": "2026-10-11",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 1,
+    "indicator_id": "policy_rate",
+    "n": 867,
+    "nulls": 0,
+    "pmax": "2026-09-01",
+    "pmin": "1954-07-01",
+    "rmax": "2026-10-11T00:00:00+00:00",
+    "vintages": 2,
+    "vmax": "2026-10-01",
+    "vmin": "2026-09-01"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "tertiary_enrollment",
+    "n": 660,
+    "nulls": 393,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "unemployment_rate",
+    "n": 660,
+    "nulls": 310,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   },
+   {
+    "countries": 10,
+    "indicator_id": "youth_unemployment_rate",
+    "n": 660,
+    "nulls": 310,
+    "pmax": "2025-01-01",
+    "pmin": "1960-01-01",
+    "rmax": "2026-09-10T00:00:00+00:00",
+    "vintages": 1,
+    "vmax": "2026-09-10",
+    "vmin": "2026-09-10"
+   }
+  ],
+  "preserved_md5": "e0598b21333af5062a36ecbf6aaf8af6",
+  "preserved_n": 8420,
+  "raw_per_indicator": [
+   {
+    "indicator_id": "account_ownership_pct",
+    "n": 1452
+   },
+   {
+    "indicator_id": "cpi_inflation",
+    "n": 1320
+   },
+   {
+    "indicator_id": "digital_payments_made_pct",
+    "n": 1320
+   },
+   {
+    "indicator_id": "gdp_real_growth",
+    "n": 1320
+   },
+   {
+    "indicator_id": "health_expenditure_pct_gdp",
+    "n": 1452
+   },
+   {
+    "indicator_id": "internet_users_pct",
+    "n": 1320
+   },
+   {
+    "indicator_id": "mobile_subscriptions_per100",
+    "n": 1320
+   },
+   {
+    "indicator_id": "neet_rate",
+    "n": 1320
+   },
+   {
+    "indicator_id": "policy_rate",
+    "n": 1733
+   },
+   {
+    "indicator_id": "tertiary_enrollment",
+    "n": 1320
+   },
+   {
+    "indicator_id": "unemployment_rate",
+    "n": 1320
+   },
+   {
+    "indicator_id": "youth_unemployment_rate",
+    "n": 1320
+   }
+  ],
+  "refresh_recent": [
+   {
+    "finished_at": "2026-10-11T17:01:12.002129+00:00",
+    "id": 6,
+    "series_failed": 0,
+    "series_total": 8,
+    "started_at": "2026-10-11T17:00:38.116815+00:00",
+    "status": "succeeded",
+    "trigger": "recovery"
+   },
+   {
+    "finished_at": "2026-10-11T16:58:21.051309+00:00",
+    "id": 5,
+    "series_failed": 4,
+    "series_total": 111,
+    "started_at": "2026-10-11T15:42:38.540717+00:00",
+    "status": "partial",
+    "trigger": "manual"
+   },
+   {
+    "finished_at": "2026-09-10T07:05:08.394854+00:00",
+    "id": 4,
+    "series_failed": 0,
+    "series_total": 1,
+    "started_at": "2026-09-10T07:05:01.075644+00:00",
+    "status": "succeeded",
+    "trigger": "recovery"
+   },
+   {
+    "finished_at": "2026-09-10T07:04:25.782764+00:00",
+    "id": 3,
+    "series_failed": 1,
+    "series_total": 1,
+    "started_at": "2026-09-10T07:04:07.584209+00:00",
+    "status": "failed",
+    "trigger": "recovery"
+   }
+  ],
+  "refresh_runs": [
+   {
+    "last_finish": "2026-09-10T07:04:25.782764+00:00",
+    "last_start": "2026-09-10T07:04:07.584209+00:00",
+    "n": 2,
+    "status": "failed"
+   },
+   {
+    "last_finish": "2026-10-11T16:58:21.051309+00:00",
+    "last_start": "2026-10-11T15:42:38.540717+00:00",
+    "n": 2,
+    "status": "partial"
+   },
+   {
+    "last_finish": "2026-10-11T17:01:12.002129+00:00",
+    "last_start": "2026-10-11T17:00:38.116815+00:00",
+    "n": 2,
+    "status": "succeeded"
+   }
+  ],
+  "release_calendar": [],
+  "revision_delta": [
+   {
+    "indicator_id": "cpi_inflation",
+    "republished_same": 0,
+    "revised_points": 281,
+    "value_changed": 281
+   },
+   {
+    "indicator_id": "neet_rate",
+    "republished_same": 0,
+    "revised_points": 7,
+    "value_changed": 7
+   }
+  ],
+  "source_catalog": [
+   {
+    "code": "FX.OWN.TOTL.ZS",
+    "indicator_id": "account_ownership_pct",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "FP.CPI.TOTL.ZG",
+    "indicator_id": "cpi_inflation",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "g20.any",
+    "indicator_id": "digital_payments_made_pct",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "NY.GDP.MKTP.KD.ZG",
+    "indicator_id": "gdp_real_growth",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "SH.XPD.CHEX.GD.ZS",
+    "indicator_id": "health_expenditure_pct_gdp",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "IT.NET.USER.ZS",
+    "indicator_id": "internet_users_pct",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "IT.CEL.SETS.P2",
+    "indicator_id": "mobile_subscriptions_per100",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "SL.UEM.NEET.ZS",
+    "indicator_id": "neet_rate",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "FEDFUNDS",
+    "indicator_id": "policy_rate",
+    "role": "primary",
+    "system": "fred",
+    "verified": "confirmed"
+   },
+   {
+    "code": "SE.TER.ENRR",
+    "indicator_id": "tertiary_enrollment",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "SL.UEM.TOTL.ZS",
+    "indicator_id": "unemployment_rate",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   },
+   {
+    "code": "SL.UEM.1524.ZS",
+    "indicator_id": "youth_unemployment_rate",
+    "role": "primary",
+    "system": "world_bank",
+    "verified": "confirmed"
+   }
+  ],
+  "tables": {
+   "alembic_version": 1,
+   "briefing_claims": 5532,
+   "briefing_runs": 16,
+   "countries": 10,
+   "data_quality_flags": 0,
+   "derived_metrics": 3534,
+   "indicators": 12,
+   "metric_versions": 3534,
+   "normalized_observations": 8420,
+   "raw_observations": 16517,
+   "refresh_runs": 6,
+   "release_calendar": 0,
+   "source_catalog": 12
+  },
+  "total_n": 8420,
+  "usa_policy_2026": [
+   {
+    "period": "2026-01-01",
+    "value": 3.64,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-02-01",
+    "value": 3.64,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-03-01",
+    "value": 3.64,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-04-01",
+    "value": 3.64,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-05-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-06-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-07-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-08-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-09-01",
+    "value": 3.75,
+    "vintage": "2026-10-01"
+   }
+  ],
+  "usa_policy_latest": [
+   {
+    "period": "2026-09-01",
+    "value": 3.75,
+    "vintage": "2026-10-01"
+   },
+   {
+    "period": "2026-08-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   },
+   {
+    "period": "2026-07-01",
+    "value": 3.63,
+    "vintage": "2026-09-01"
+   }
+  ],
+  "vintage_batches": []
+ },
+ "read_only": true
+}

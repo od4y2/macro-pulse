@@ -138,6 +138,22 @@
  *   API_URL    (default http://127.0.0.1:8000) - health-probed before start
  *   EVID_DIR   (default evidence/U05/browser)
  *   CHROME     (default "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+ *   MACROPULSE_SMOKE_NO_CAPTURE (default unset; "1" = zero-capture mode:
+ *              every screenshot write is skipped; all assertions, waits,
+ *              observations, logs, the JSON report and exit codes are unchanged)
+ *   MACROPULSE_SMOKE_PINS (default unset; path to a JSON file of dataset-specific
+ *              expected values. When unset, EVERY pin keeps its frozen-local
+ *              default below and the logic is identical to the pre-U16.2 harness.
+ *              When set, the file's keys deep-merge over the defaults and override
+ *              ONLY data expectations (cards, periods, counts, indexed pins,
+ *              revision-state expectations, ...). No assertion, wait, session or
+ *              exit-code structure changes: a pin swap re-points the SAME checks
+ *              at another dataset's independently computed ground truth.)
+ *   MACROPULSE_SMOKE_SENTINEL (default unset; "1" = run the ADDITIONAL
+ *              db-sentinel session: expand the Provenance "Database sentinel"
+ *              panel and assert alias / normalized count / alembic head from
+ *              PINS.sentinel plus the sanitization contract. Off by default;
+ *              the 19 core sessions and their pass gate are unchanged.)
  * Exit code: 0 = smoke passed, 1 = smoke failed, 2 = environment/app unreachable.
  */
 "use strict";
@@ -152,6 +168,219 @@ const EVID_DIR = process.env.EVID_DIR || path.join("evidence", "U05", "browser")
 const CHROME =
   process.env.CHROME ||
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+
+// U16.2 zero-capture opt-out (owner zero-capture directive): set
+// MACROPULSE_SMOKE_NO_CAPTURE=1 to disable ALL image/trace/video artifact
+// writes. Screenshots are the only capture kind this harness produces (no
+// Playwright tracing or recordVideo is configured); every screenshot write
+// below is guarded by this flag. Assertions, wait conditions, observations,
+// run logs, the JSON report and exit codes are IDENTICAL either way; with
+// the variable unset the logic is byte-identical to the pre-U16.2 harness.
+const NO_CAPTURE = process.env.MACROPULSE_SMOKE_NO_CAPTURE === "1";
+
+// --- U16.2: dataset pins (ONE object; frozen-local defaults) -----------------
+// Every DATASET-SPECIFIC expected value the harness asserts is centralized here.
+// The defaults below are EXACTLY the frozen-local constants the harness carried
+// before U16.2 (queried from the local API/DB, paginated to exhaustion, before
+// implementation). With MACROPULSE_SMOKE_PINS unset, loadPins() returns these
+// defaults untouched and every check behaves byte-identically. With it set, the
+// JSON file deep-merges over the defaults (objects recursive; arrays/scalars
+// replaced wholesale) so another dataset (e.g. the staging union) can supply its
+// OWN independently computed ground truth. Structural constants (tab labels,
+// widget keys, CSV headers, theme colors, tolerances, published t-values,
+// disclosure prose) are NOT pins: they are app contracts, identical on every
+// dataset. No assertion is ever removed or weakened by a pin swap - gated
+// expectations (e.g. the single-vintage-only revision UI) carry an explicit
+// equally strong alternative expectation for the other state.
+const DEFAULT_PINS = {
+  // U04 Overview headline cards (value string + change/reason caption, exact).
+  usaCards: [
+    { label: "Real GDP growth", value: "2.16 % per year", caption: "2025-01-01 · -0.63 pp vs 2024-01-01 (down)" },
+    { label: "Consumer price inflation", value: "2.95 % per year", caption: "2024-01-01 · -1.17 pp vs 2023-01-01 (down)" },
+    { label: "Unemployment rate", value: "4.2 %", caption: "2025-01-01 · +0.18 pp vs 2024-01-01 (up)" },
+    { label: "Short-term policy rate", value: "3.63 % per annum", caption: "2026-08-01 · 0 pp vs 2026-07-01 (unchanged)" },
+  ],
+  braCards: [
+    { label: "Real GDP growth", value: "2.29 % per year", caption: "2025-01-01 · -1.13 pp vs 2024-01-01 (down)" },
+    { label: "Consumer price inflation", value: "5.02 % per year", caption: "2025-01-01 · +0.65 pp vs 2024-01-01 (up)" },
+    { label: "Unemployment rate", value: "5.97 %", caption: "2025-01-01 · -0.83 pp vs 2024-01-01 (down)" },
+    { label: "Short-term policy rate", value: "Unavailable", caption: "No observations served for this economy. The catalog covers USA only." },
+  ],
+  // U04 Developer-diagnostics expander service URL (the API this run targets).
+  diagnosticsUrl: "127.0.0.1:8000",
+  // Registration order (the API /countries order, alphabetical).
+  registered: ["BRA", "CHN", "DEU", "GBR", "IND", "JPN", "KOR", "MEX", "USA", "ZAF"],
+  // The real sparse Findex survey (account_ownership_pct, BRA default).
+  survey: {
+    observedValues: 5, gridPeriods: 66, sourceGaps: 61,
+    waves: ["2011-01-01", "2014-01-01", "2017-01-01", "2021-01-01", "2024-01-01"],
+    bridgesPerCountry: 4, totalBridges: 40,
+    // MEX serves 2022 where the other economies serve 2021.
+    mexEndpoints: [
+      ["2011-01-01", "2014-01-01"],
+      ["2014-01-01", "2017-01-01"],
+      ["2017-01-01", "2022-01-01"],
+      ["2022-01-01", "2024-01-01"],
+    ],
+    fullHistoryStart: "1960-01-01", fullHistoryEnd: "2025-01-01",
+  },
+  u05: {
+    // The Comparison default selection: the app rule "first three covered in
+    // registration order" applied to THIS dataset (account ownership).
+    defaultSelection: ["BRA", "CHN", "DEU"],
+    accountCommonPeriod: "2024-01-01",
+    cpiCommonPeriod: "2024-01-01",
+    usaCpiLatest: "2024-01-01",
+    otherCpiLatest: "2025-01-01",
+    policyLatest: "2026-08-01",
+    gdpFirstPeriod: "1960-01-01",
+  },
+  u06: {
+    accountBase: "2011-01-01",
+    accountBases: ["2011-01-01", "2014-01-01", "2017-01-01", "2021-01-01", "2024-01-01"],
+    gapPeriod: "2012-01-01",
+    braHandPeriod: "2024-01-01",
+    bra2024Indexed: 154.63763556988297,
+    altBase: "2014-01-01",
+    internetBase: "1993-01-01",
+    internetExcludedZeroBase: "1990-01-01",
+  },
+  u07: {
+    phillipsCount: 34,
+    phillipsHand: { period: "2024-01-01", x: 4.022, y: 2.94952520485207, xVintage: "2026-09-10", yVintage: "2026-09-10" },
+    lag1Count: 33,
+    lag1First: { y: "1992-01-01", x: "1991-01-01" },
+    okunCount: 34,
+    okunHand: { period: "2025-01-01", y: 0.17600000000000016, x: 2.16138195623856 },
+    policyCount: 65,
+    policyHand2024: { period: "2024-01-01", x: 5.1433333333333335, n: 12, quality: "ungraded", evidence: "real" },
+    policyHand1960: { period: "1960-01-01", x: 3.2158333333333338, n: 12 },
+    fiCount: 10,
+    fiCommon: "2024-01-01",
+    fiUsa: { x: 94.69380188, y: 97.0230983290589 },
+    reversedWindow: { start: "2024-01-01", end: "1991-01-01" },
+  },
+  u08: {
+    // Documented independent numpy.polyfit(cov=True) + numeric-t pins for the
+    // REAL Phillips USA sample (evidence/U08/real-data-pins.txt).
+    realFull: {
+      n: 34, df: 32, status: "ok", slope: -0.3103672548567011,
+      intercept: 4.39468610116999, r: -0.35923892743972885, r2: 0.1290526069880472,
+      se: 0.14253236013932521, ciLow: -0.6006961722619517, ciHigh: -0.020038337451450505,
+    },
+    realWindows: [
+      { label: "1990-2007", coverage: "1991-2007", n: 17, df: 15, status: "ok", slope: 0.15556213555913678, ciLow: -0.199346733183336, ciHigh: 0.5104710043016096, r2: 0.05498828050278726 },
+      { label: "2008-2019", coverage: "2008-2019", n: 12, df: 10, status: "ok", slope: -0.07676421705812175, ciLow: -0.44964799647540143, ciHigh: 0.29611956235915793, r2: 0.020606878931270334 },
+      { label: "2020-2024", coverage: "2020-2024", n: 5, df: 3, status: "ok", slope: -0.9014399572642919, ciLow: -2.710652022303133, ciHigh: 0.9077721077745493, r2: 0.45595980667174774 },
+    ],
+    windowEdit: { startYear: 2021, label: "2021-2024", n: 4 },
+    window3Start: 2020,
+  },
+  u09: {
+    cpi: {
+      // Frozen-local USA cpi: ONE stored vintage, ZERO multi-vintage groups.
+      nMulti: 0, nVintages: 1,
+      // Disclosure needles asserted against the visible captions. The last two
+      // (SINGLE_VINTAGE_NOTE + the no-multivintage rule) render ONLY when no
+      // chain has >1 vintage (app/dashboard.py gate); a multi-vintage dataset
+      // supplies the always-rendered needles plus barCaptionNeedles below.
+      disclosureNeedles: [
+        "latest stored value minus the earliest comparable stored value", // REVISION_NOTE
+        "not a causal effect",
+        "not a confirmed first release", // FIRST_STORED_NOTE
+        "retrieval proxy",
+        "a revision is unavailable, not zero", // SINGLE_VINTAGE_NOTE
+        "revision needs at least 2 stored vintages", // no_multivintage_message rule
+      ],
+      // null => the NO_MULTIVINTAGE_NOTE alert must be ABSENT (multi-vintage data).
+      noMultivintageAlert: "No observation period has more than one stored vintage",
+      // false => the vintage-coverage alternative table must be ABSENT.
+      coverageVisible: true,
+      // Per-period history/CSV expectations. multiVintage maps period -> row
+      // expectation for chains with >1 stored vintage; every other period uses
+      // singleVintage. deltaRepr is Python repr(chain.delta) ("" when None).
+      singleVintage: { vintages: "1", status: "single_vintage", revision: "unavailable (single vintage)", deltaRepr: "" },
+      multiVintage: {},
+      // Sorted multi-vintage periods, cross-checked against the live API.
+      multiPeriods: [],
+      // Revision bar: {traces:0} = honestly EMPTY. With traces:1 the SAME
+      // session asserts the full bar identity (x/y/customdata) against these
+      // independently computed arrays - never a weaker check.
+      bar: { traces: 0 },
+      // Extra summary/caption needles for the multi-vintage state (null/[] =
+      // not applicable). summaryOkNeedle is checked against the revision
+      // MARKDOWN summary; barCaptionNeedles against the visible captions.
+      summaryOkNeedle: null,
+      barCaptionNeedles: [],
+      historyCaptionNeedle: null,
+      step1Name: "cpi-single-vintage-unavailable-not-zero-empty-bar+coverage-alternative",
+      step4Name: "revision-csv-export-per-point-unavailable-delta-empty",
+    },
+    gdp: {
+      // Frozen-local USA gdp: TWO DISJOINT vintages, ZERO multi-vintage groups.
+      nMulti: 0, nVintages: 2,
+      singleVintage: { status: "single_vintage", revision: "unavailable (single vintage)" },
+      multiVintage: {},
+      bar: { traces: 0 },
+      // false => coverage alternative + disjoint captions must be ABSENT.
+      coverageVisible: true,
+    },
+  },
+  u10: {
+    cpiConfirmedCount: 0,
+    archiveState: "unavailable",
+    // Replay chart trace count (0 = honestly EMPTY, no fabricated series).
+    chartTraces: 0,
+    historyStatus: "no_confirmed_release",
+    confirmedDisplay: "unavailable",
+    nConfirmed: "0",
+    nAvailable: "0",
+    headlineAvailability: "unavailable",
+    headlineConfirmedDisplay: "unavailable (no confirmed release date)",
+    unavailableAlert: "History is UNAVAILABLE",
+    archiveUnavailableNeedle: "Archive unavailable",
+    unavailableSeriesNeedle: "Unavailable series",
+  },
+  u12: {
+    gdpConfirmedCount: 0,
+    gdpArchiveState: "unavailable",
+    unavailableAlert: "History is UNAVAILABLE",
+  },
+  u14: {
+    threePointPeriod: "2024-01-01",
+    firstValue: "22768.866",
+    firstDate: "2024-04-25",
+    revValue: "22749.846",
+    revDate: "2024-05-30",
+    delta: "-19.020",
+    archiveBefore: "2023-04-26",
+    archiveToday: "2026-12-16",
+  },
+  u15: { gdpBase: "1960-01-01", minCommonBases: 10 },
+  // U16.2 sentinel panel (Provenance tab foot). null count/head = not asserted
+  // (the local default run keeps the panel check OFF entirely via the env gate).
+  sentinel: { alias: "local-dev", normalizedObservations: null, alembicHead: null },
+};
+
+// Deep-merge a pins file over the defaults: objects merge recursively; arrays,
+// scalars and null replace wholesale (a pins file lists a FULL array, never a
+// partial patch). Unset env => the defaults object itself, untouched.
+function loadPins() {
+  const file = process.env.MACROPULSE_SMOKE_PINS;
+  if (!file) return DEFAULT_PINS;
+  const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  const merge = (base, over) => {
+    if (Array.isArray(base) || Array.isArray(over) || base === null || over === null ||
+        typeof base !== "object" || typeof over !== "object") return over === undefined ? base : over;
+    const out = { ...base };
+    for (const k of Object.keys(over)) out[k] = k in base ? merge(base[k], over[k]) : over[k];
+    return out;
+  };
+  return merge(DEFAULT_PINS, raw);
+}
+const PINS = loadPins();
+// U16.2 sentinel-panel session gate (default OFF; the 19 core sessions unchanged).
+const SENTINEL = process.env.MACROPULSE_SMOKE_SENTINEL === "1";
 
 // U07: the Research lab tab is inserted after Comparison view, before Provenance
 // view. The original five tabs keep their EXACT labels and relative order. Named
@@ -282,7 +511,7 @@ async function clickTab(page, name, evidName, shots, observations, { checkSummar
     await assertTextSummary(page, name, observations, { requireValue: name === COUNTRY_TAB });
   }
   const file = path.join(EVID_DIR, `${evidName}.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: file, fullPage: true });
   shots.push(file);
   log(`tab visited: ${name} (exceptions=${exceptions} plotly=${plotly} dataframes=${dataframes}) -> ${file}`);
 }
@@ -307,7 +536,7 @@ async function changeCountry(page, shots, evidPrefix) {
   log(`country changed to: ${texts[1].trim()}`);
   await page.waitForTimeout(3000); // wait for the chart to re-render
   const file = path.join(EVID_DIR, `${evidPrefix}-country-change.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: file, fullPage: true });
   shots.push(file);
 }
 
@@ -378,7 +607,7 @@ async function assertFullHistoryToggle(page, evidName, shots, observations) {
   observations.push({ fullHistoryToggle: evidName, checkedBefore: before, checkedAfter: after, stExceptionWidgets: exceptions });
   if (exceptions > 0) throw new Error(`stException after full-history toggle (${evidName})`);
   const file = path.join(EVID_DIR, `${evidName}.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: file, fullPage: true });
   shots.push(file);
   log(`full-history toggle ${evidName}: checked ${before} -> ${after}, exceptions=${exceptions}`);
   // Return to the default window so the view is left in its initial state.
@@ -430,7 +659,7 @@ async function runU03Session(browser, name) {
   // on the observed span (2011-2024); the survey note is metadata-gated ON.
   await clickTab(page, COUNTRY_TAB, `${name}-country-survey`, shots, observations, { checkSummary: true });
   await assertCoverageCaption(page, "country/account(sparse-survey)", observations, {
-    observedValues: 5, gridPeriods: 66, sourceGaps: 61, survey: true, noData: false,
+    observedValues: PINS.survey.observedValues, gridPeriods: PINS.survey.gridPeriods, sourceGaps: PINS.survey.sourceGaps, survey: true, noData: false,
   });
   await assertFullHistoryToggle(page, `${name}-country-fullhistory`, shots, observations);
   steps.push("country-sparse-survey+fullhistory");
@@ -449,7 +678,7 @@ async function runU03Session(browser, name) {
   const exc = await page.locator('[data-testid="stException"]').count();
   if (exc > 0) throw new Error("stException in comparison after indicator switch");
   const gdpShot = path.join(EVID_DIR, `${name}-comparison-gdp.png`);
-  await page.screenshot({ path: gdpShot, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: gdpShot, fullPage: true });
   shots.push(gdpShot);
   steps.push("comparison-gdp+fullhistory");
 
@@ -463,7 +692,7 @@ async function runU03Session(browser, name) {
   await page.setViewportSize(MOBILE);
   await page.waitForTimeout(1500);
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   steps.push("mobile-viewport");
   await page.setViewportSize(DESKTOP);
@@ -492,18 +721,10 @@ async function runU03Session(browser, name) {
 // real instance of the required different-periods case. BRA policy_rate
 // serves 0 rows -> the explicit Unavailable card. No refresh ran during U04;
 // a mismatch here is a signal to investigate, never to loosen silently.
-const USA_CARDS = [
-  { label: "Real GDP growth", value: "2.16 % per year", caption: "2025-01-01 · -0.63 pp vs 2024-01-01 (down)" },
-  { label: "Consumer price inflation", value: "2.95 % per year", caption: "2024-01-01 · -1.17 pp vs 2023-01-01 (down)" },
-  { label: "Unemployment rate", value: "4.2 %", caption: "2025-01-01 · +0.18 pp vs 2024-01-01 (up)" },
-  { label: "Short-term policy rate", value: "3.63 % per annum", caption: "2026-08-01 · 0 pp vs 2026-07-01 (unchanged)" },
-];
-const BRA_CARDS = [
-  { label: "Real GDP growth", value: "2.29 % per year", caption: "2025-01-01 · -1.13 pp vs 2024-01-01 (down)" },
-  { label: "Consumer price inflation", value: "5.02 % per year", caption: "2025-01-01 · +0.65 pp vs 2024-01-01 (up)" },
-  { label: "Unemployment rate", value: "5.97 %", caption: "2025-01-01 · -0.83 pp vs 2024-01-01 (down)" },
-  { label: "Short-term policy rate", value: "Unavailable", caption: "No observations served for this economy. The catalog covers USA only." },
-];
+// U16.2: the card expectations are dataset pins (defaults = the frozen-local
+// values above); every reference below keeps the same name and checks.
+const USA_CARDS = PINS.usaCards;
+const BRA_CARDS = PINS.braCards;
 const SOURCE_HREFS = [
   "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG",
   "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG",
@@ -635,7 +856,7 @@ async function runU04Session(browser, name) {
     throw new Error(`tab bar must be [Overview, ...the five data/nav tabs in order], saw ${JSON.stringify(tabLabels)}`);
   await assertOverviewActive(page, "default-entry", USA_CARDS[0].value, observations);
   const usaShot = path.join(EVID_DIR, `${name}-overview-usa.png`);
-  await page.screenshot({ path: usaShot, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: usaShot, fullPage: true });
   shots.push(usaShot);
   steps.push("overview-default-usa");
 
@@ -663,7 +884,7 @@ async function runU04Session(browser, name) {
   await assertOverviewCards(page, "BRA", BRA_CARDS, observations);
   await assertTrendCharts(page, "BRA", 3, observations);
   const braShot = path.join(EVID_DIR, `${name}-overview-bra.png`);
-  await page.screenshot({ path: braShot, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: braShot, fullPage: true });
   shots.push(braShot);
   steps.push("bra-switch-unavailable-policy");
 
@@ -703,8 +924,8 @@ async function runU04Session(browser, name) {
   await exp.locator("summary").click();
   await page.waitForTimeout(800);
   const expCode = (await page.locator('[data-testid="stExpander"] code:visible').allInnerTexts()).join("\n");
-  observations.push({ diagnosticsExpanderCode: expCode.includes("127.0.0.1:8000") });
-  if (!expCode.includes("127.0.0.1:8000"))
+  observations.push({ diagnosticsExpanderCode: expCode.includes(PINS.diagnosticsUrl) });
+  if (!expCode.includes(PINS.diagnosticsUrl))
     throw new Error("Developer diagnostics expander does not carry the service URL");
   await exp.locator("summary").click(); // collapse again
   steps.push("diagnostics-out-of-sidebar");
@@ -725,7 +946,7 @@ async function runU04Session(browser, name) {
     stExceptionWidgets: mobileExc,
   });
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   if (mobileExc > 0) throw new Error("stException on mobile Overview");
   if (!mobileCaptions.includes(SUMMARY_PREAMBLE)) throw new Error("text summary missing on mobile Overview");
@@ -1029,7 +1250,7 @@ async function runU041Session(browser, name) {
   }
   if (await noteVisible(page)) throw new Error("connect-all note visible in Observed Points");
   const opShot = path.join(EVID_DIR, `${name}-overview-observed-points.png`);
-  await page.screenshot({ path: opShot, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: opShot, fullPage: true });
   shots.push(opShot);
   steps.push("overview-observed-points");
 
@@ -1048,7 +1269,7 @@ async function runU041Session(browser, name) {
       throw new Error(`Overview connect_all: dense chart ${i} grew bridges`);
   }
   const caShot = path.join(EVID_DIR, `${name}-overview-connect-all.png`);
-  await page.screenshot({ path: caShot, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: caShot, fullPage: true });
   shots.push(caShot);
   steps.push("overview-connect-all-dense-zero-bridges");
 
@@ -1060,16 +1281,16 @@ async function runU041Session(browser, name) {
     throw new Error(`Country default indicator is not the survey series: "${countryCharts[0].title}"`);
   const bra = await assertChartMatchesApi(
     countryCharts[0], "account_ownership_pct", "BRA", "country/BRA/survey", observations, "connect_all");
-  if (bra.rows.length !== 66) throw new Error(`BRA survey grid ${bra.rows.length} != 66`);
+  if (bra.rows.length !== PINS.survey.gridPeriods) throw new Error(`BRA survey grid ${bra.rows.length} != ${PINS.survey.gridPeriods}`);
   const braObserved = bra.rows.filter((r) => r.value !== null).map((r) => r.period);
-  if (!sameJson(braObserved, ["2011-01-01", "2014-01-01", "2017-01-01", "2021-01-01", "2024-01-01"]))
-    throw new Error(`BRA survey waves ${JSON.stringify(braObserved)} != pinned 2011/2014/2017/2021/2024`);
-  if (bra.bridges.length !== 4) throw new Error(`BRA bridges ${bra.bridges.length} != 4`);
+  if (!sameJson(braObserved, PINS.survey.waves))
+    throw new Error(`BRA survey waves ${JSON.stringify(braObserved)} != pinned ${JSON.stringify(PINS.survey.waves)}`);
+  if (bra.bridges.length !== PINS.survey.bridgesPerCountry) throw new Error(`BRA bridges ${bra.bridges.length} != ${PINS.survey.bridgesPerCountry}`);
   const braMarkers = countryCharts[0].traces.filter((t) => t.mode === "markers");
   if (braMarkers.length !== 1 || !sameJson(braMarkers[0].x, braObserved))
-    throw new Error("BRA isolated-marker trace must mark exactly the 5 observed waves");
+    throw new Error("BRA isolated-marker trace must mark exactly the pinned observed waves");
   await assertCoverageCaption(page, "u041-country/BRA(sparse-survey)", observations, {
-    observedValues: 5, gridPeriods: 66, sourceGaps: 61, survey: true, noData: false,
+    observedValues: PINS.survey.observedValues, gridPeriods: PINS.survey.gridPeriods, sourceGaps: PINS.survey.sourceGaps, survey: true, noData: false,
   });
   const covConnect = await coverageCaptionText(page);
   steps.push("country-BRA-survey-connect-all");
@@ -1081,13 +1302,13 @@ async function runU041Session(browser, name) {
   await page.waitForTimeout(2500);
   countryCharts = await extractCharts(page);
   const fh = countryCharts[0];
-  if (!fh.xrange || Date.parse(fh.xrange[0]) !== Date.parse("1960-01-01") || Date.parse(fh.xrange[1]) !== Date.parse("2025-01-01"))
-    throw new Error(`full-history window ${JSON.stringify(fh.xrange)} does not span the 1960-2025 grid`);
-  if (fh.traces.filter(isBridge).length !== 4) throw new Error("full-history toggle changed the bridge set");
+  if (!fh.xrange || Date.parse(fh.xrange[0]) !== Date.parse(PINS.survey.fullHistoryStart) || Date.parse(fh.xrange[1]) !== Date.parse(PINS.survey.fullHistoryEnd))
+    throw new Error(`full-history window ${JSON.stringify(fh.xrange)} does not span the ${PINS.survey.fullHistoryStart}..${PINS.survey.fullHistoryEnd} grid`);
+  if (fh.traces.filter(isBridge).length !== PINS.survey.bridgesPerCountry) throw new Error("full-history toggle changed the bridge set");
   const fhAnalytical = fh.traces.filter(isAnalytical)[0];
   if (!sameJson(fhAnalytical.x, bra.rows.map((r) => r.period))) throw new Error("full-history toggle dropped periods");
   const fhShot = path.join(EVID_DIR, `${name}-country-fullhistory-connect-all.png`);
-  await page.screenshot({ path: fhShot, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: fhShot, fullPage: true });
   shots.push(fhShot);
   await cb.click(); // back to the observed-span default
   await page.waitForTimeout(1500);
@@ -1152,10 +1373,10 @@ async function runU041Session(browser, name) {
     throw new Error("Comparison default indicator is not the survey series");
   const compTraces = compCharts[0].traces;
   const compAnalytical = compTraces.filter(isAnalytical);
-  if (compAnalytical.length !== 10)
-    throw new Error(`Comparison: ${compAnalytical.length} analytical traces, expected 10`);
+  if (compAnalytical.length !== REGISTERED.length)
+    throw new Error(`Comparison: ${compAnalytical.length} analytical traces, expected ${REGISTERED.length}`);
   const legendNames = compTraces.filter((t) => t.showlegend === true).map((t) => t.name);
-  if (legendNames.length !== 10 || new Set(legendNames).size !== 10)
+  if (legendNames.length !== REGISTERED.length || new Set(legendNames).size !== REGISTERED.length)
     throw new Error(`Comparison legend duplicated/missing: ${JSON.stringify(legendNames)}`);
   const compBridges = compTraces.filter(isBridge);
   let totalExpected = 0;
@@ -1189,24 +1410,19 @@ async function runU041Session(browser, name) {
   // U05 explicit pins on top of the API-derived checks: the survey bridge
   // total is 40, and MEX's endpoints are its OWN waves 2011/2014/2017/2022/
   // 2024 (MEX serves 2022 where the other economies serve 2021).
-  if (compBridges.length !== 40)
-    throw new Error(`Comparison survey bridges ${compBridges.length} != pinned 40`);
+  if (compBridges.length !== PINS.survey.totalBridges)
+    throw new Error(`Comparison survey bridges ${compBridges.length} != pinned ${PINS.survey.totalBridges}`);
   const mexEndpoints = compBridges
     .filter((b) => b.name === "MEX")
     .map((b) => b.x)
     .sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  const MEX_PINNED = [
-    ["2011-01-01", "2014-01-01"],
-    ["2014-01-01", "2017-01-01"],
-    ["2017-01-01", "2022-01-01"],
-    ["2022-01-01", "2024-01-01"],
-  ];
+  const MEX_PINNED = PINS.survey.mexEndpoints;
   if (!sameJson(mexEndpoints, MEX_PINNED))
     throw new Error(`MEX bridge endpoints ${JSON.stringify(mexEndpoints)} != pinned ${JSON.stringify(MEX_PINNED)}`);
   const compShot = path.join(EVID_DIR, `${name}-comparison-connect-all.png`);
-  await page.screenshot({ path: compShot, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: compShot, fullPage: true });
   shots.push(compShot);
-  steps.push("comparison-survey-10-countries");
+  steps.push(`comparison-survey-${REGISTERED.length}-countries`);
 
   // Dense switch: Real GDP growth -> zero bridges, mode kept, note kept.
   await selectIndicator(page, "Real GDP growth");
@@ -1216,13 +1432,13 @@ async function runU041Session(browser, name) {
   }, { timeout: STEP_TIMEOUT });
   compCharts = await extractCharts(page);
   const denseAnalytical = compCharts[0].traces.filter(isAnalytical);
-  if (denseAnalytical.length !== 10) throw new Error("dense comparison lost countries");
+  if (denseAnalytical.length !== REGISTERED.length) throw new Error("dense comparison lost countries");
   if (compCharts[0].traces.filter(isBridge).length !== 0) throw new Error("dense GDP comparison grew bridges");
   if (!(await noteVisible(page))) throw new Error("note missing after dense switch");
   if ((await displayModeValue(page)) !== "Connect All Observations") throw new Error("mode lost on indicator change");
   await assertCoverageCaption(page, "u041-comparison/gdp(dense)", observations, { survey: false, noData: false });
   const gdpShot = path.join(EVID_DIR, `${name}-comparison-gdp-connect-all.png`);
-  await page.screenshot({ path: gdpShot, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: gdpShot, fullPage: true });
   shots.push(gdpShot);
   steps.push("comparison-dense-gdp-zero-bridges");
 
@@ -1288,7 +1504,7 @@ async function runU041Session(browser, name) {
   const mobileExc = await page.locator('[data-testid="stException"]').count();
   if (mobileExc > 0) throw new Error("stException on mobile");
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   observations.push({ mobileViewport: MOBILE, ...overflow, noteVisibleInMain: mainNote, stExceptionWidgets: mobileExc });
   steps.push("mobile-sidebar-mode-switch");
@@ -1324,7 +1540,8 @@ async function runU041Session(browser, name) {
 
 // Registration order (the API /countries order, alphabetical) - the preset
 // and default-selection order. Pinned from the paginated API, not assumed.
-const REGISTERED = ["BRA", "CHN", "DEU", "GBR", "IND", "JPN", "KOR", "MEX", "USA", "ZAF"];
+// U16.2: a dataset pin (default = the frozen-local registration order).
+const REGISTERED = PINS.registered;
 
 // Entity-fixed panel colors (views/theme.py COUNTRY_COLORS: the S01 panel
 // order USA,CHN,JPN,DEU,GBR,IND,BRA,KOR,ZAF,MEX zipped with the validated
@@ -1682,7 +1899,7 @@ function assertHeatmapIdentity(chart, exp, unitTitle, scope, observations) {
 
 async function fullShot(page, name, shots) {
   const file = path.join(EVID_DIR, `${name}.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: file, fullPage: true });
   shots.push(file);
 }
 
@@ -1694,9 +1911,9 @@ async function chartShot(page, key, name, shots) {
   await page.waitForTimeout(600);
   const file = path.join(EVID_DIR, `${name}.png`);
   try {
-    await loc.screenshot({ path: file });
+    if (!NO_CAPTURE) await loc.screenshot({ path: file });
   } catch {
-    await page.screenshot({ path: file, fullPage: false });
+    if (!NO_CAPTURE) await page.screenshot({ path: file, fullPage: false });
   }
   shots.push(file);
 }
@@ -1744,13 +1961,13 @@ async function runU05Session(browser, name) {
   // account ownership the covered order is BRA,CHN,DEU,... so the default is
   // BRA/CHN/DEU with three analytical traces; the default rule is documented.
   await clickTab(page, COMPARISON_TAB, `${name}-comparison-default`, shots, observations, { checkSummary: true });
-  const defaultSel = await waitSelection(page, ["BRA", "CHN", "DEU"], "default");
+  const defaultSel = await waitSelection(page, PINS.u05.defaultSelection, "default");
   if (defaultSel.length > 3) throw new Error(`default selection ${defaultSel.length} > 3`);
-  await waitComparisonLine(page, 3, "default");
+  await waitComparisonLine(page, PINS.u05.defaultSelection.length, "default");
   let lineChart = await extractComparisonChart(page, VIEW_KEYS.Line);
   let analytical = lineChart.traces.filter((t) => t.mode === "lines" && t.hoverinfo !== "skip");
-  if (!sameJson(analytical.map((t) => t.name).sort(), ["BRA", "CHN", "DEU"]))
-    throw new Error(`default line traces ${JSON.stringify(analytical.map((t) => t.name))} != BRA/CHN/DEU`);
+  if (!sameJson(analytical.map((t) => t.name).sort(), [...PINS.u05.defaultSelection].sort()))
+    throw new Error(`default line traces ${JSON.stringify(analytical.map((t) => t.name))} != ${JSON.stringify(PINS.u05.defaultSelection)}`);
   for (const at of analytical) {
     const rows = await apiObs("account_ownership_pct", at.name);
     if (!sameJson(at.x, rows.map((r) => r.period)) || !sameJson(at.y, rows.map((r) => r.value)))
@@ -1769,12 +1986,12 @@ async function runU05Session(browser, name) {
   observations.push({ defaultSelection: defaultSel, defaultRuleCaption: normText(ruleCap), presets: PRESETS.map((p) => p.label) });
   await assertCoverageCaption(page, "u05-comparison/account(default3)", observations, { survey: true, noData: false });
   await fullShot(page, `${name}-step1-default`, shots);
-  steps.push("default-3-covered+presets+rule");
+  steps.push(`default-${PINS.u05.defaultSelection.length}-covered+presets+rule`);
 
   // Step 2: presets drive the selection (membership pinned; order recorded).
   await pressPreset(page, PRESETS[1].label, ["USA", "CHN"], observations, "preset-us-chn");
   await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "preset-all-covered");
-  await pressPreset(page, PRESETS[0].label, ["BRA", "CHN", "DEU"], observations, "preset-default");
+  await pressPreset(page, PRESETS[0].label, PINS.u05.defaultSelection, observations, "preset-default");
   steps.push("presets-us-chn-all-default");
 
   // Step 3: view switches on account ownership with ALL covered. The bar's
@@ -1784,15 +2001,15 @@ async function runU05Session(browser, name) {
   await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "views-all-covered");
   const selBefore = await comparisonSelection(page);
   const accCommon = await commonPeriodExpectation("account_ownership_pct", REGISTERED);
-  if (accCommon.period !== "2024-01-01")
-    throw new Error(`account common period ${accCommon.period} != pinned 2024-01-01 (MEX serves 2022, not 2021)`);
+  if (accCommon.period !== PINS.u05.accountCommonPeriod)
+    throw new Error(`account common period ${accCommon.period} != pinned ${PINS.u05.accountCommonPeriod} (MEX serves 2022, not 2021)`);
 
   await setComparisonView(page, "Common-period bar", observations, "account-bar");
   let barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
   assertBarChart(barChart, accCommon.entries, "account/bar/common", observations, false);
   if (!(await captionVisible(page, commonPeriodCaption(accCommon.period))))
     throw new Error("common-period caption missing on the bar view");
-  if (!normText(barChart.title).includes("common period 2024-01-01"))
+  if (!normText(barChart.title).includes(`common period ${PINS.u05.accountCommonPeriod}`))
     throw new Error(`bar title does not name the common period: "${barChart.title}"`);
   if (!sameJson(await comparisonSelection(page), selBefore)) throw new Error("selection changed on Line->bar switch");
   await chartShot(page, VIEW_KEYS["Common-period bar"], `${name}-step3-bar`, shots);
@@ -1807,7 +2024,7 @@ async function runU05Session(browser, name) {
 
   await setComparisonView(page, "Line", observations, "account-line-return");
   if (!sameJson(await comparisonSelection(page), selBefore)) throw new Error("selection changed on heatmap->Line switch");
-  await waitComparisonLine(page, 10, "line-return");
+  await waitComparisonLine(page, REGISTERED.length, "line-return");
   if ((await displayModeValue(page)) !== "Continuous Segments") throw new Error("display mode not honored after view switches");
   lineChart = await extractComparisonChart(page, VIEW_KEYS.Line);
   if (lineChart.traces.filter((t) => t.mode === "lines" && t.hoverinfo === "skip").length !== 0)
@@ -1816,9 +2033,9 @@ async function runU05Session(browser, name) {
   await setDisplayMode(page, "Connect All Observations", observations, "u05-line-connect-all");
   lineChart = await extractComparisonChart(page, VIEW_KEYS.Line);
   const u05Bridges = lineChart.traces.filter((t) => t.mode === "lines" && t.hoverinfo === "skip");
-  if (u05Bridges.length !== 40) throw new Error(`u05 line connect_all bridges ${u05Bridges.length} != 40`);
+  if (u05Bridges.length !== PINS.survey.totalBridges) throw new Error(`u05 line connect_all bridges ${u05Bridges.length} != ${PINS.survey.totalBridges}`);
   const u05Mex = u05Bridges.filter((b) => b.name === "MEX").map((b) => b.x).sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  if (!sameJson(u05Mex, [["2011-01-01", "2014-01-01"], ["2014-01-01", "2017-01-01"], ["2017-01-01", "2022-01-01"], ["2022-01-01", "2024-01-01"]]))
+  if (!sameJson(u05Mex, PINS.survey.mexEndpoints))
     throw new Error(`u05 MEX endpoints ${JSON.stringify(u05Mex)} != pinned waves`);
   await setDisplayMode(page, "Continuous Segments", observations, "u05-line-restore");
   await fullShot(page, `${name}-step3-views`, shots);
@@ -1828,12 +2045,12 @@ async function runU05Session(browser, name) {
   // from the others' 2025 - the real unequal-final-dates case). The selection
   // persists across the indicator change; every bar prints its OWN period.
   await selectIndicator(page, "Consumer price inflation");
-  await waitComparisonLine(page, 10, "cpi-line");
+  await waitComparisonLine(page, REGISTERED.length, "cpi-line");
   if (!sameJson((await comparisonSelection(page)).sort(), [...REGISTERED].sort()))
     throw new Error("selection did not persist across the indicator change");
   await setComparisonView(page, "Common-period bar", observations, "cpi-bar-common");
   const cpiCommon = await commonPeriodExpectation("cpi_inflation", REGISTERED);
-  if (cpiCommon.period !== "2024-01-01") throw new Error(`cpi common period ${cpiCommon.period} != 2024-01-01`);
+  if (cpiCommon.period !== PINS.u05.cpiCommonPeriod) throw new Error(`cpi common period ${cpiCommon.period} != ${PINS.u05.cpiCommonPeriod}`);
   barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
   assertBarChart(barChart, cpiCommon.entries, "cpi/bar/common", observations, false);
 
@@ -1851,9 +2068,9 @@ async function runU05Session(browser, name) {
   barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
   assertBarChart(barChart, cpiLatest, "cpi/bar/latest", observations, true);
   const usaBar = cpiLatest.find((e) => e.country === "USA");
-  if (usaBar.period !== "2024-01-01") throw new Error(`USA cpi latest ${usaBar.period} != 2024-01-01`);
-  if (cpiLatest.filter((e) => e.country !== "USA").some((e) => e.period !== "2025-01-01"))
-    throw new Error("non-USA cpi latest periods != 2025-01-01 (dates must differ)");
+  if (usaBar.period !== PINS.u05.usaCpiLatest) throw new Error(`USA cpi latest ${usaBar.period} != ${PINS.u05.usaCpiLatest}`);
+  if (cpiLatest.filter((e) => e.country !== "USA").some((e) => e.period !== PINS.u05.otherCpiLatest))
+    throw new Error(`non-USA cpi latest periods != ${PINS.u05.otherCpiLatest} (dates must differ)`);
   if (!(await captionVisible(page, LATEST_AVAILABLE_NOTE))) throw new Error("latest-available disclosure note missing");
   if (!normText(barChart.title).includes("latest available per country")) throw new Error("latest-available bar title missing");
   await chartShot(page, VIEW_KEYS["Common-period bar"], `${name}-step4-latest-available`, shots);
@@ -1877,7 +2094,7 @@ async function runU05Session(browser, name) {
   await pressPreset(page, PRESETS[0].label, ["USA"], observations, "policy-default", { lineChart: false });
   await setComparisonView(page, "Common-period bar", observations, "policy-bar-usa");
   const polCommon = await commonPeriodExpectation("policy_rate", ["USA"]);
-  if (polCommon.period !== "2026-08-01") throw new Error(`USA policy latest ${polCommon.period} != 2026-08-01`);
+  if (polCommon.period !== PINS.u05.policyLatest) throw new Error(`USA policy latest ${polCommon.period} != ${PINS.u05.policyLatest}`);
   barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
   assertBarChart(barChart, polCommon.entries, "policy/bar/usa", observations, false);
 
@@ -1890,8 +2107,8 @@ async function runU05Session(browser, name) {
   const recoveryAlert = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
   // USA's last observed period is named; BRA (zero rows) is "no observed
   // value". Country naming may be ISO3 or full name - accept either.
-  if (!recoveryAlert.includes("2026-08-01") || !/no observed value/i.test(recoveryAlert))
-    throw new Error(`no-common-period recovery does not name USA's last period (2026-08-01) and BRA's none: "${recoveryAlert}"`);
+  if (!recoveryAlert.includes(PINS.u05.policyLatest) || !/no observed value/i.test(recoveryAlert))
+    throw new Error(`no-common-period recovery does not name USA's last period (${PINS.u05.policyLatest}) and BRA's none: "${recoveryAlert}"`);
   if (!/(USA|United States)/.test(recoveryAlert) || !/(BRA|Brazil)/.test(recoveryAlert))
     throw new Error(`no-common-period recovery does not name both countries: "${recoveryAlert}"`);
   if (await page.locator(`.st-key-${VIEW_KEYS["Common-period bar"]} .js-plotly-plot`).count() !== 0)
@@ -1955,7 +2172,8 @@ async function runU05Session(browser, name) {
   const gdpExp = await heatmapExpectation("gdp_real_growth", ["USA"]);
   const gdpChart = await extractComparisonChart(page, "overview-heatmap-gdp_real_growth");
   assertHeatmapIdentity(gdpChart, gdpExp, "% per year", "overview/heatmap/gdp", observations);
-  if (gdpExp.z[0][0] !== null) throw new Error("USA gdp 1960 cell is not null (the pinned missing first period)");
+  if (gdpExp.periods[0] !== PINS.u05.gdpFirstPeriod) throw new Error(`USA gdp first served period ${gdpExp.periods[0]} != ${PINS.u05.gdpFirstPeriod}`);
+  if (gdpExp.z[0][0] !== null) throw new Error(`USA gdp ${PINS.u05.gdpFirstPeriod} cell is not null (the pinned missing first period)`);
   if (!(await captionVisible(page, HEATMAP_ENCODING_NOTE))) throw new Error("overview heatmap encoding note missing");
   const expText = await expander.innerText();
   if (expText.includes(SUMMARY_PREAMBLE)) throw new Error("SUMMARY_PREAMBLE leaked into the overview expander (count-of-4 invariant)");
@@ -2002,7 +2220,7 @@ async function runU05Session(browser, name) {
   const mobileExc = await page.locator('[data-testid="stException"]').count();
   if (mobileExc > 0) throw new Error("stException on mobile comparison");
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   observations.push({ mobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobileExc });
   await setComparisonView(page, "Line", observations, "mobile-line-restore");
@@ -2182,14 +2400,14 @@ async function runU06Session(browser, name) {
   // Step 1: Comparison default (account, BRA/CHN/DEU) in RAW mode. Record the
   // raw figure for the switch-back identity pin.
   await clickTab(page, COMPARISON_TAB, `${name}-comparison-default`, shots, observations, { checkSummary: true });
-  await waitSelection(page, ["BRA", "CHN", "DEU"], "u06-default");
-  await waitComparisonLine(page, 3, "u06-default");
+  await waitSelection(page, PINS.u05.defaultSelection, "u06-default");
+  await waitComparisonLine(page, PINS.u05.defaultSelection.length, "u06-default");
   if ((await valueModeValue(page)) !== "Raw values") throw new Error("value mode default is not Raw values");
   const rawChart = await extractComparisonChart(page, VIEW_KEYS.Line);
   const rawFigJson = JSON.stringify(rawChart);
   const rawAnalytical = rawChart.traces.filter(isAnalytical);
-  if (!sameJson(rawAnalytical.map((t) => t.name).sort(), ["BRA", "CHN", "DEU"]))
-    throw new Error("u06 default raw traces != BRA/CHN/DEU");
+  if (!sameJson(rawAnalytical.map((t) => t.name).sort(), [...PINS.u05.defaultSelection].sort()))
+    throw new Error(`u06 default raw traces != ${JSON.stringify(PINS.u05.defaultSelection)}`);
   if (rawChart.yaxisTitle.includes("Index")) throw new Error("raw default y-axis is indexed");
   for (const at of rawAnalytical) {
     const rows = await apiObs("account_ownership_pct", at.name);
@@ -2198,35 +2416,35 @@ async function runU06Session(browser, name) {
     if (!at.customdata || at.customdata.some((r) => r.length !== 3))
       throw new Error(`u06 raw ${at.name}: customdata is not the 3-column raw form`);
   }
-  observations.push({ u06RawDefault: { selection: ["BRA", "CHN", "DEU"], yaxisTitle: rawChart.yaxisTitle } });
+  observations.push({ u06RawDefault: { selection: PINS.u05.defaultSelection, yaxisTitle: rawChart.yaxisTitle } });
   await fullShot(page, `${name}-step1-raw-default`, shots);
-  steps.push("raw-default-3-covered");
+  steps.push(`raw-default-${PINS.u05.defaultSelection.length}-covered`);
 
   // Step 2: Indexed mode on account. One common base 2011; base=100 for every
   // country; indexed ys match the independent API calculation exactly; raw
   // values travel in the fourth customdata column; the base caption + formula
   // note are visible; the indexed matrix + labeled CSV export render.
-  const trio = ["BRA", "CHN", "DEU"];
+  const trio = PINS.u05.defaultSelection;
   const exp = await indexedExpectation("account_ownership_pct", trio);
-  if (exp.base !== "2011-01-01") throw new Error(`account earliest eligible base ${exp.base} != 2011-01-01`);
-  if (!sameJson(exp.bases, ["2011-01-01", "2014-01-01", "2017-01-01", "2021-01-01", "2024-01-01"]))
-    throw new Error(`account eligible bases ${JSON.stringify(exp.bases)} != the five waves`);
+  if (exp.base !== PINS.u06.accountBase) throw new Error(`account earliest eligible base ${exp.base} != ${PINS.u06.accountBase}`);
+  if (!sameJson(exp.bases, PINS.u06.accountBases))
+    throw new Error(`account eligible bases ${JSON.stringify(exp.bases)} != the pinned waves ${JSON.stringify(PINS.u06.accountBases)}`);
   await setValueMode(page, "Indexed (base = 100)", observations, "account-indexed", { expect: "indexed" });
   let idxChart = await extractComparisonChart(page, VIEW_KEYS.Line);
-  if (idxChart.yaxisTitle !== "Index (2011-01-01 = 100)")
-    throw new Error(`indexed y-axis title "${idxChart.yaxisTitle}" != Index (2011-01-01 = 100)`);
-  if (!normText(idxChart.title).includes("indexed (base 2011-01-01 = 100)"))
+  if (idxChart.yaxisTitle !== `Index (${PINS.u06.accountBase} = 100)`)
+    throw new Error(`indexed y-axis title "${idxChart.yaxisTitle}" != Index (${PINS.u06.accountBase} = 100)`);
+  if (!normText(idxChart.title).includes(`indexed (base ${PINS.u06.accountBase} = 100)`))
     throw new Error("indexed title does not name the base");
   const idxAnalytical = idxChart.traces.filter(isAnalytical);
-  if (!sameJson(idxAnalytical.map((t) => t.name).sort(), trio)) throw new Error("indexed traces != BRA/CHN/DEU");
+  if (!sameJson(idxAnalytical.map((t) => t.name).sort(), [...trio].sort())) throw new Error(`indexed traces != ${JSON.stringify(trio)}`);
   for (const at of idxAnalytical) {
     const e = exp.traces.find((x) => x.country === at.name);
     if (!sameJson(at.x, e.xs)) throw new Error(`indexed ${at.name}: xs != served grid`);
     if (!sameJson(at.y, e.ys)) throw new Error(`indexed ${at.name}: ys != independent 100*X/Xbase calculation`);
     const bi = e.xs.indexOf(exp.base);
     if (at.y[bi] !== 100.0) throw new Error(`indexed ${at.name}: base period y ${at.y[bi]} != 100`);
-    const ni = e.xs.indexOf("2012-01-01");
-    if (ni >= 0 && at.y[ni] !== null) throw new Error(`indexed ${at.name}: 2012 gap is not null`);
+    const ni = e.xs.indexOf(PINS.u06.gapPeriod);
+    if (ni >= 0 && at.y[ni] !== null) throw new Error(`indexed ${at.name}: ${PINS.u06.gapPeriod} gap is not null`);
     if (!at.customdata || at.customdata.some((r) => r.length !== 4))
       throw new Error(`indexed ${at.name}: customdata is not 4-column`);
     for (let k = 0; k < e.raw.length; k++) {
@@ -2240,11 +2458,11 @@ async function runU06Session(browser, name) {
     if (!at.hovertemplate || !at.hovertemplate.includes("index: %{y}") || !at.hovertemplate.includes("raw: %{customdata[3]}"))
       throw new Error(`indexed ${at.name}: hovertemplate does not disclose index + raw`);
   }
-  // Real-data hand pin: BRA 2024 indexed from base 2011.
+  // Real-data hand pin: BRA 2024 indexed from base 2011 (dataset pins).
   const braExp = exp.traces.find((x) => x.country === "BRA");
-  const bra2024 = braExp.ys[braExp.xs.indexOf("2024-01-01")];
-  if (Math.abs(bra2024 - 154.63763556988297) > 1e-9)
-    throw new Error(`BRA 2024 indexed ${bra2024} != pinned 154.63763556988297`);
+  const bra2024 = braExp.ys[braExp.xs.indexOf(PINS.u06.braHandPeriod)];
+  if (Math.abs(bra2024 - PINS.u06.bra2024Indexed) > 1e-9)
+    throw new Error(`BRA ${PINS.u06.braHandPeriod} indexed ${bra2024} != pinned ${PINS.u06.bra2024Indexed}`);
   if (!(await captionVisible(page, indexedBaseCaption(exp.base, exp.baseValues))))
     throw new Error("indexed base-value caption missing/incorrect");
   const caps2 = await visibleCaptions(page);
@@ -2253,29 +2471,29 @@ async function runU06Session(browser, name) {
   // matrix. Dataframes carry NO st-key class in this Streamlit version, so it
   // is identified by header/position; its CELL VALUES are pinned exactly by the
   // AppTest fixture. Here prove it renders via its caption + the two-grid count.
-  if (!caps2.some((t) => t.includes("Indexed values (base 2011-01-01 = 100)")))
+  if (!caps2.some((t) => t.includes(`Indexed values (base ${PINS.u06.accountBase} = 100)`)))
     throw new Error("indexed matrix caption missing");
   if ((await comparisonMatrixCount(page)) !== 2)
     throw new Error("indexed mode must render TWO period+countries matrices (indexed + raw)");
   const dl = page.locator(".st-key-comparison-indexed-export button").first();
   await dl.waitFor({ timeout: STEP_TIMEOUT });
-  if ((await dl.innerText()).trim() !== "Download indexed CSV (base 2011-01-01)")
+  if ((await dl.innerText()).trim() !== `Download indexed CSV (base ${PINS.u06.accountBase})`)
     throw new Error("indexed export button label incorrect");
   observations.push({ u06Indexed: { base: exp.base, bases: exp.bases, baseValues: exp.baseValues, bra2024, yaxisTitle: idxChart.yaxisTitle } });
   await chartShot(page, VIEW_KEYS.Line, `${name}-step2-indexed-line`, shots);
   await fullShot(page, `${name}-step2-indexed`, shots);
-  steps.push("indexed-base-2011-handpins-raw-hover-export");
+  steps.push(`indexed-base-${PINS.u06.accountBase.slice(0, 4)}-handpins-raw-hover-export`);
 
   // Step 3: alternative base 2014 recomputes from the new common base.
-  await selectBase(page, "2014-01-01", observations, "account-base-2014");
-  const base14 = "2014-01-01";
+  await selectBase(page, PINS.u06.altBase, observations, "account-base-2014");
+  const base14 = PINS.u06.altBase;
   const bv14 = {};
   for (const c of trio) {
     const r = (await apiObs("account_ownership_pct", c)).find((x) => x.period === base14);
     bv14[c] = r.value;
   }
   idxChart = await extractComparisonChart(page, VIEW_KEYS.Line);
-  if (idxChart.yaxisTitle !== "Index (2014-01-01 = 100)") throw new Error("base 2014 y-axis title incorrect");
+  if (idxChart.yaxisTitle !== `Index (${base14} = 100)`) throw new Error("alternative base y-axis title incorrect");
   if (!(await captionVisible(page, indexedBaseCaption(base14, bv14)))) throw new Error("base 2014 caption incorrect");
   for (const at of idxChart.traces.filter(isAnalytical)) {
     const rows = await apiObs("account_ownership_pct", at.name);
@@ -2284,10 +2502,10 @@ async function runU06Session(browser, name) {
     if (at.y[rows.findIndex((r) => r.period === base14)] !== 100.0) throw new Error(`base 2014 ${at.name}: base y != 100`);
   }
   await chartShot(page, VIEW_KEYS.Line, `${name}-step3-base-2014`, shots);
-  steps.push("alternative-base-2014-recompute");
+  steps.push(`alternative-base-${PINS.u06.altBase.slice(0, 4)}-recompute`);
 
   // Step 4: switch back to Raw reproduces the EXACT original raw figure.
-  await selectBase(page, "2011-01-01", observations, "account-base-restore");
+  await selectBase(page, PINS.u06.accountBase, observations, "account-base-restore");
   await setValueMode(page, "Raw values", observations, "account-raw-return", { expect: "raw" });
   const backChart = await extractComparisonChart(page, VIEW_KEYS.Line);
   if (JSON.stringify(backChart) !== rawFigJson) throw new Error("switch back to Raw did not reproduce the original raw figure");
@@ -2304,21 +2522,21 @@ async function runU06Session(browser, name) {
   await addCountry(page, "CHN");
   await waitSelection(page, ["BRA", "CHN"], "internet-pair");
   const netExp = await indexedExpectation("internet_users_pct", ["BRA", "CHN"]);
-  if (netExp.base !== "1993-01-01") throw new Error(`internet earliest eligible base ${netExp.base} != 1993-01-01 (1990 zero)`);
-  if (netExp.bases.includes("1990-01-01")) throw new Error("internet 1990 zero base offered as eligible");
+  if (netExp.base !== PINS.u06.internetBase) throw new Error(`internet earliest eligible base ${netExp.base} != ${PINS.u06.internetBase} (${PINS.u06.internetExcludedZeroBase} zero)`);
+  if (netExp.bases.includes(PINS.u06.internetExcludedZeroBase)) throw new Error(`internet ${PINS.u06.internetExcludedZeroBase} zero base offered as eligible`);
   await setValueMode(page, "Indexed (base = 100)", observations, "internet-indexed", { expect: "indexed" });
   const netChart = await extractComparisonChart(page, VIEW_KEYS.Line);
-  if (netChart.yaxisTitle !== "Index (1993-01-01 = 100)")
-    throw new Error(`internet indexed y-axis "${netChart.yaxisTitle}" != Index (1993-01-01 = 100)`);
+  if (netChart.yaxisTitle !== `Index (${PINS.u06.internetBase} = 100)`)
+    throw new Error(`internet indexed y-axis "${netChart.yaxisTitle}" != Index (${PINS.u06.internetBase} = 100)`);
   for (const at of netChart.traces.filter(isAnalytical)) {
     const e = netExp.traces.find((x) => x.country === at.name);
     if (!sameJson(at.y, e.ys)) throw new Error(`internet indexed ${at.name}: ys != independent calculation`);
-    if (at.y[e.xs.indexOf("1993-01-01")] !== 100.0) throw new Error(`internet ${at.name}: 1993 base y != 100`);
+    if (at.y[e.xs.indexOf(PINS.u06.internetBase)] !== 100.0) throw new Error(`internet ${at.name}: ${PINS.u06.internetBase} base y != 100`);
   }
   if (!(await captionVisible(page, indexedBaseCaption(netExp.base, netExp.baseValues)))) throw new Error("internet base caption incorrect");
-  observations.push({ u06ZeroBaseAlternative: { indicator: "internet_users_pct", excludedZeroBase: "1990-01-01", base: netExp.base, baseValues: netExp.baseValues } });
+  observations.push({ u06ZeroBaseAlternative: { indicator: "internet_users_pct", excludedZeroBase: PINS.u06.internetExcludedZeroBase, base: netExp.base, baseValues: netExp.baseValues } });
   await chartShot(page, VIEW_KEYS.Line, `${name}-step5-internet-zero-base`, shots);
-  steps.push("internet-zero-base-1990-excluded-default-1993");
+  steps.push(`internet-zero-base-${PINS.u06.internetExcludedZeroBase.slice(0, 4)}-excluded-default-${PINS.u06.internetBase.slice(0, 4)}`);
 
   // Step 6: ineligible-indicator guard (gdp_real_growth is a growth series).
   await selectIndicator(page, "Real GDP growth");
@@ -2327,27 +2545,27 @@ async function runU06Session(browser, name) {
   if (!gdpAlert.includes("already a transformed growth series")) throw new Error("gdp exclusion does not name the growth-series reason");
   if ((await page.locator(`.st-key-${VIEW_KEYS.Line} .js-plotly-plot`).count()) !== 0)
     throw new Error("a line chart rendered for an ineligible indicator in Indexed mode");
-  await pressPreset(page, PRESETS[0].label, ["BRA", "CHN", "DEU"], observations, "gdp-default", { lineChart: false });
+  await pressPreset(page, PRESETS[0].label, PINS.u05.defaultSelection, observations, "gdp-default", { lineChart: false });
   await setValueMode(page, "Raw values", observations, "gdp-raw-return", { expect: "raw" });
-  await waitComparisonLine(page, 3, "gdp-raw-return");
+  await waitComparisonLine(page, PINS.u05.defaultSelection.length, "gdp-raw-return");
   observations.push({ u06IneligibleGuard: { indicator: "gdp_real_growth", alert: normText(gdpAlert) } });
   await fullShot(page, `${name}-step6-ineligible-guard`, shots);
   steps.push("ineligible-growth-series-guard+raw-recovery");
 
   // Step 7: mobile 390x844 — indexed account renders, no horizontal overflow.
   await selectIndicator(page, "Account ownership");
-  await pressPreset(page, PRESETS[0].label, ["BRA", "CHN", "DEU"], observations, "u06-mobile-default");
+  await pressPreset(page, PRESETS[0].label, PINS.u05.defaultSelection, observations, "u06-mobile-default");
   await setValueMode(page, "Indexed (base = 100)", observations, "u06-mobile-indexed", { expect: "indexed" });
   await page.setViewportSize(MOBILE);
   await page.waitForTimeout(1500);
   const mobChart = await extractComparisonChart(page, VIEW_KEYS.Line);
-  if (mobChart.yaxisTitle !== "Index (2011-01-01 = 100)") throw new Error("mobile indexed y-axis incorrect");
+  if (mobChart.yaxisTitle !== `Index (${PINS.u06.accountBase} = 100)`) throw new Error("mobile indexed y-axis incorrect");
   const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
   if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u06 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
   const mobExc = await page.locator('[data-testid="stException"]').count();
   if (mobExc > 0) throw new Error("stException on mobile indexed comparison");
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   observations.push({ u06MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
   await chartShot(page, VIEW_KEYS.Line, `${name}-step7-mobile-indexed`, shots);
@@ -2471,6 +2689,11 @@ const REVISION_HISTORY_HEADERS = [
 const VINTAGE_COVERAGE_HEADERS = [
   "Indicator code", "Vintage", "Periods", "First period", "Last period",
 ];
+// Structural app prose (views.labels.NO_MULTIVINTAGE_NOTE): rendered ONLY when
+// no chain has >1 stored vintage. The pins carry whether it must be present
+// (default single-vintage dataset) or absent (multi-vintage dataset) - the
+// assertion runs either way, never silently skipped.
+const NO_MULTIVINTAGE_ALERT_TEXT = "No observation period has more than one stored vintage";
 // U10: the replay audit CSV (19 cols; replay_mode/replay_cutoff carry context),
 // the replay history table (one row per period), the exclusions report (every
 // unverifiable / after-cutoff period named) and the Overview latest-releases
@@ -2527,16 +2750,9 @@ const U08_TOL_CI = 1e-6; // interval bounds + fit-line geometry (t differs ~1e-9
 // Documented independent numpy.polyfit(cov=True) + numeric-t pins for the REAL
 // Phillips USA sample (evidence/U08/real-data-pins.txt). The browser ALSO
 // re-derives a raw-sums OLS from the live API and cross-checks BOTH references.
-const U08_REAL_FULL = {
-  n: 34, df: 32, status: "ok", slope: -0.3103672548567011,
-  intercept: 4.39468610116999, r: -0.35923892743972885, r2: 0.1290526069880472,
-  se: 0.14253236013932521, ciLow: -0.6006961722619517, ciHigh: -0.020038337451450505,
-};
-const U08_REAL_WINDOWS = [
-  { label: "1990-2007", coverage: "1991-2007", n: 17, df: 15, status: "ok", slope: 0.15556213555913678, ciLow: -0.199346733183336, ciHigh: 0.5104710043016096, r2: 0.05498828050278726 },
-  { label: "2008-2019", coverage: "2008-2019", n: 12, df: 10, status: "ok", slope: -0.07676421705812175, ciLow: -0.44964799647540143, ciHigh: 0.29611956235915793, r2: 0.020606878931270334 },
-  { label: "2020-2024", coverage: "2020-2024", n: 5, df: 3, status: "ok", slope: -0.9014399572642919, ciLow: -2.710652022303133, ciHigh: 0.9077721077745493, r2: 0.45595980667174774 },
-];
+// U16.2: dataset pins (defaults = the frozen-local documented values).
+const U08_REAL_FULL = PINS.u08.realFull;
+const U08_REAL_WINDOWS = PINS.u08.realWindows;
 
 // Independent OLS via the RAW-SUMS computational formula — a DIFFERENT numerical
 // route from B's centered math.fsum Sxy/Sxx — plus published Student-t constants
@@ -3092,7 +3308,7 @@ async function runU07Session(browser, name) {
     .filter({ hasText: SUMMARY_PREAMBLE })
     .filter({ hasText: "Paired sample" }).first().innerText();
   if (!summaryMd.includes(SUMMARY_PREAMBLE)) throw new Error("Research lab summary does not embed the preamble");
-  if (!summaryMd.includes("34 pairs")) throw new Error(`default Phillips summary does not name 34 pairs: ${normText(summaryMd).slice(0, 160)}`);
+  if (!summaryMd.includes(`${PINS.u07.phillipsCount} pairs`)) throw new Error(`default Phillips summary does not name ${PINS.u07.phillipsCount} pairs: ${normText(summaryMd).slice(0, 160)}`);
   const caps1 = await visibleCaptions(page);
   if (!caps1.some((t) => normText(t) === PAIRING_NOTE)) throw new Error("PAIRING_NOTE caption missing");
   if (!caps1.some((t) => normText(t) === LAG_NOTE)) throw new Error("LAG_NOTE caption missing");
@@ -3106,44 +3322,44 @@ async function runU07Session(browser, name) {
   });
   if (modeChecked1 !== PAIR_MODE_LABELS[0]) throw new Error(`default pair mode "${modeChecked1}" != "${PAIR_MODE_LABELS[0]}"`);
   const expPhillips = await pairExpectation({ xIndicator: "unemployment_rate", yIndicator: "cpi_inflation", mode: "time_series", lagSteps: 0, xTransform: "level", yTransform: "level", aggregation: null, countries: ["USA"] });
-  if (expPhillips.count !== 34) throw new Error(`independent Phillips expectation ${expPhillips.count} != pinned 34`);
-  await waitResearchScatter(page, 34, "phillips-default");
+  if (expPhillips.count !== PINS.u07.phillipsCount) throw new Error(`independent Phillips expectation ${expPhillips.count} != pinned ${PINS.u07.phillipsCount}`);
+  await waitResearchScatter(page, PINS.u07.phillipsCount, "phillips-default");
   const chart1 = await extractResearchChart(page);
   const visible1 = assertScatterIdentity(chart1, expPhillips, "phillips-default", observations);
   // Real-data hand pin @2024: X=4.022 Y=2.94952520485207, both vintage 2026-09-10.
-  const hand1 = expPhillips.pairs.find((p) => p.y_period === "2024-01-01");
-  if (hand1.x_value !== 4.022 || hand1.y_value !== 2.94952520485207 || hand1.x_vintage !== "2026-09-10" || hand1.y_vintage !== "2026-09-10")
-    throw new Error(`Phillips 2024 hand pin mismatch: ${JSON.stringify(hand1)}`);
+  const hand1 = expPhillips.pairs.find((p) => p.y_period === PINS.u07.phillipsHand.period);
+  if (hand1.x_value !== PINS.u07.phillipsHand.x || hand1.y_value !== PINS.u07.phillipsHand.y || hand1.x_vintage !== PINS.u07.phillipsHand.xVintage || hand1.y_vintage !== PINS.u07.phillipsHand.yVintage)
+    throw new Error(`Phillips ${PINS.u07.phillipsHand.period} hand pin mismatch: ${JSON.stringify(hand1)}`);
   // ACCEPTANCE: visible scatter count == pairs-table rows == exported CSV rows.
   const tbl1 = await researchPairsTable(page);
   const csv1 = await capturePairsCsv(page, "phillips-default");
   if (csv1.suggested !== "macropulse-pairs-unemployment_rate-cpi_inflation.csv") throw new Error(`pairs CSV filename ${csv1.suggested} incorrect`);
-  if (!(visible1 === 34 && csv1.dataRows === 34 && (tbl1.ariaRowCount === 34 || tbl1.ariaRowCount === 35)))
-    throw new Error(`ACCEPTANCE fail: visible ${visible1}, CSV rows ${csv1.dataRows}, table aria-rowcount ${tbl1.ariaRowCount} (expected 34)`);
+  if (!(visible1 === PINS.u07.phillipsCount && csv1.dataRows === PINS.u07.phillipsCount && (tbl1.ariaRowCount === PINS.u07.phillipsCount || tbl1.ariaRowCount === PINS.u07.phillipsCount + 1)))
+    throw new Error(`ACCEPTANCE fail: visible ${visible1}, CSV rows ${csv1.dataRows}, table aria-rowcount ${tbl1.ariaRowCount} (expected ${PINS.u07.phillipsCount})`);
   observations.push({ u07AcceptancePhillips: { visible: visible1, csvRows: csv1.dataRows, tableAriaRowCount: tbl1.ariaRowCount, header: PAIR_CSV_HEADER } });
   await chartShot(page, "research-lab-chart", `${name}-step1-phillips-scatter`, shots);
   await fullShot(page, `${name}-step1-phillips`, shots);
-  steps.push("phillips-default-34-summary-first-acceptance");
+  steps.push(`phillips-default-${PINS.u07.phillipsCount}-summary-first-acceptance`);
 
   // Step 2: calendar-exact lag 1 -> 33 pairs (earliest Y 1991 loses its pair:
   // X at 1990 absent). Cache neutrality: a lag change costs ZERO extra requests.
   const reqBeforeLag = apiRequests;
   await setPairLag(page, 1, observations, "phillips-lag1");
   const expLag1 = await pairExpectation({ xIndicator: "unemployment_rate", yIndicator: "cpi_inflation", mode: "time_series", lagSteps: 1, xTransform: "level", yTransform: "level", aggregation: null, countries: ["USA"] });
-  if (expLag1.count !== 33) throw new Error(`independent lag-1 expectation ${expLag1.count} != pinned 33`);
+  if (expLag1.count !== PINS.u07.lag1Count) throw new Error(`independent lag-1 expectation ${expLag1.count} != pinned ${PINS.u07.lag1Count}`);
   const firstLag1 = expLag1.pairs[0];
-  if (firstLag1.y_period !== "1992-01-01" || firstLag1.x_period !== "1991-01-01")
-    throw new Error(`lag-1 first pair ${JSON.stringify(firstLag1)} != Y1992/X1991 (calendar-exact)`);
-  await waitResearchScatter(page, 33, "phillips-lag1");
+  if (firstLag1.y_period !== PINS.u07.lag1First.y || firstLag1.x_period !== PINS.u07.lag1First.x)
+    throw new Error(`lag-1 first pair ${JSON.stringify(firstLag1)} != Y${PINS.u07.lag1First.y}/X${PINS.u07.lag1First.x} (calendar-exact)`);
+  await waitResearchScatter(page, PINS.u07.lag1Count, "phillips-lag1");
   const visibleLag1 = assertScatterIdentity(await extractResearchChart(page), expLag1, "phillips-lag1", observations);
   const csvLag1 = await capturePairsCsv(page, "phillips-lag1");
-  if (!(visibleLag1 === 33 && csvLag1.dataRows === 33)) throw new Error(`lag-1 acceptance fail: visible ${visibleLag1}, CSV ${csvLag1.dataRows}`);
+  if (!(visibleLag1 === PINS.u07.lag1Count && csvLag1.dataRows === PINS.u07.lag1Count)) throw new Error(`lag-1 acceptance fail: visible ${visibleLag1}, CSV ${csvLag1.dataRows}`);
   if (apiRequests !== reqBeforeLag) throw new Error(`lag change cost ${apiRequests - reqBeforeLag} extra API requests (must be cache-neutral)`);
   observations.push({ u07Lag1: { visible: visibleLag1, csvRows: csvLag1.dataRows, firstPair: firstLag1, extraApiRequests: apiRequests - reqBeforeLag } });
   await chartShot(page, "research-lab-chart", `${name}-step2-lag1-scatter`, shots);
-  steps.push("calendar-exact-lag1-33-cache-neutral");
+  steps.push(`calendar-exact-lag1-${PINS.u07.lag1Count}-cache-neutral`);
   await setPairLag(page, 0, observations, "phillips-lag-restore");
-  await waitResearchScatter(page, 34, "phillips-lag-restore");
+  await waitResearchScatter(page, PINS.u07.phillipsCount, "phillips-lag-restore");
 
   // Step 3: Okun preset (gdp level X / unemployment pp_change Y). 34 pairs;
   // hand @2025 Y(pp_change)=0.17600000000000016. Y transform label pinned.
@@ -3151,17 +3367,17 @@ async function runU07Session(browser, name) {
   const yTransformVal = await page.getByLabel("Y transform", { exact: true }).first().inputValue();
   if (yTransformVal.trim() !== "Percentage-point change (1 step)") throw new Error(`Okun Y transform "${yTransformVal}" != pp_change label`);
   const expOkun = await pairExpectation({ xIndicator: "gdp_real_growth", yIndicator: "unemployment_rate", mode: "time_series", lagSteps: 0, xTransform: "level", yTransform: "pp_change", aggregation: null, countries: ["USA"] });
-  if (expOkun.count !== 34) throw new Error(`independent Okun expectation ${expOkun.count} != pinned 34`);
-  await waitResearchScatter(page, 34, "okun");
+  if (expOkun.count !== PINS.u07.okunCount) throw new Error(`independent Okun expectation ${expOkun.count} != pinned ${PINS.u07.okunCount}`);
+  await waitResearchScatter(page, PINS.u07.okunCount, "okun");
   const visibleOkun = assertScatterIdentity(await extractResearchChart(page), expOkun, "okun", observations);
-  const handOkun = expOkun.pairs.find((p) => p.y_period === "2025-01-01");
-  if (handOkun.y_value !== 0.17600000000000016 || handOkun.x_value !== 2.16138195623856)
-    throw new Error(`Okun 2025 hand pin mismatch: ${JSON.stringify(handOkun)}`);
+  const handOkun = expOkun.pairs.find((p) => p.y_period === PINS.u07.okunHand.period);
+  if (handOkun.y_value !== PINS.u07.okunHand.y || handOkun.x_value !== PINS.u07.okunHand.x)
+    throw new Error(`Okun ${PINS.u07.okunHand.period} hand pin mismatch: ${JSON.stringify(handOkun)}`);
   const csvOkun = await capturePairsCsv(page, "okun");
-  if (!(visibleOkun === 34 && csvOkun.dataRows === 34)) throw new Error(`Okun acceptance fail: visible ${visibleOkun}, CSV ${csvOkun.dataRows}`);
+  if (!(visibleOkun === PINS.u07.okunCount && csvOkun.dataRows === PINS.u07.okunCount)) throw new Error(`Okun acceptance fail: visible ${visibleOkun}, CSV ${csvOkun.dataRows}`);
   observations.push({ u07Okun: { visible: visibleOkun, csvRows: csvOkun.dataRows, hand2025: handOkun } });
   await chartShot(page, "research-lab-chart", `${name}-step3-okun-scatter`, shots);
-  steps.push("okun-pp-change-34-hand-pin");
+  steps.push(`okun-pp-change-${PINS.u07.okunCount}-hand-pin`);
 
   // Step 4: Policy rate preset (monthly X vs annual Y -> incompatible). The
   // documented annual-mean bridge yields 65 pairs; fsum hand pins; the X leg is
@@ -3169,20 +3385,20 @@ async function runU07Session(browser, name) {
   // bridge restores the explicit unavailable state (NO chart, NO export).
   await pressPairPreset(page, "policy_rate", observations, "policy");
   const expPolicy = await pairExpectation({ xIndicator: "policy_rate", yIndicator: "cpi_inflation", mode: "time_series", lagSteps: 0, xTransform: "level", yTransform: "level", aggregation: "annual_mean", countries: ["USA"] });
-  if (expPolicy.count !== 65) throw new Error(`independent policy expectation ${expPolicy.count} != pinned 65`);
-  await waitResearchScatter(page, 65, "policy-agg");
+  if (expPolicy.count !== PINS.u07.policyCount) throw new Error(`independent policy expectation ${expPolicy.count} != pinned ${PINS.u07.policyCount}`);
+  await waitResearchScatter(page, PINS.u07.policyCount, "policy-agg");
   const chartPolicy = await extractResearchChart(page);
   const visiblePolicy = assertScatterIdentity(chartPolicy, expPolicy, "policy-agg", observations);
-  const hand2024 = expPolicy.pairs.find((p) => p.y_period === "2024-01-01");
-  const hand1960 = expPolicy.pairs.find((p) => p.y_period === "1960-01-01");
-  if (hand2024.x_value !== 5.1433333333333335 || hand2024.x_n !== 12 || hand2024.x_quality !== "ungraded" || hand2024.x_evidence !== "real")
-    throw new Error(`policy 2024 hand pin mismatch: ${JSON.stringify(hand2024)}`);
-  if (hand1960.x_value !== 3.2158333333333338 || hand1960.x_n !== 12)
-    throw new Error(`policy 1960 fsum hand pin mismatch: ${JSON.stringify(hand1960)}`);
+  const hand2024 = expPolicy.pairs.find((p) => p.y_period === PINS.u07.policyHand2024.period);
+  const hand1960 = expPolicy.pairs.find((p) => p.y_period === PINS.u07.policyHand1960.period);
+  if (hand2024.x_value !== PINS.u07.policyHand2024.x || hand2024.x_n !== PINS.u07.policyHand2024.n || hand2024.x_quality !== PINS.u07.policyHand2024.quality || hand2024.x_evidence !== PINS.u07.policyHand2024.evidence)
+    throw new Error(`policy ${PINS.u07.policyHand2024.period} hand pin mismatch: ${JSON.stringify(hand2024)}`);
+  if (hand1960.x_value !== PINS.u07.policyHand1960.x || hand1960.x_n !== PINS.u07.policyHand1960.n)
+    throw new Error(`policy ${PINS.u07.policyHand1960.period} fsum hand pin mismatch: ${JSON.stringify(hand1960)}`);
   const capsPolicy = await visibleCaptions(page);
   if (!capsPolicy.some((t) => normText(t).includes("annual_mean") || normText(t).includes("Documented aggregation"))) throw new Error("aggregation note caption missing");
   const csvPolicy = await capturePairsCsv(page, "policy-agg");
-  if (!(visiblePolicy === 65 && csvPolicy.dataRows === 65)) throw new Error(`policy acceptance fail: visible ${visiblePolicy}, CSV ${csvPolicy.dataRows}`);
+  if (!(visiblePolicy === PINS.u07.policyCount && csvPolicy.dataRows === PINS.u07.policyCount)) throw new Error(`policy acceptance fail: visible ${visiblePolicy}, CSV ${csvPolicy.dataRows}`);
   if (!csvPolicy.content.includes("annual_mean")) throw new Error("policy CSV does not disclose the annual_mean aggregation");
   observations.push({ u07PolicyAgg: { visible: visiblePolicy, csvRows: csvPolicy.dataRows, hand2024, hand1960 } });
   await chartShot(page, "research-lab-chart", `${name}-step4-policy-agg-scatter`, shots);
@@ -3201,8 +3417,8 @@ async function runU07Session(browser, name) {
   await fullShot(page, `${name}-step4-policy-guard`, shots);
   // Re-check -> 65 pairs restored.
   await setPairAggregate(page, true, observations, "policy-restore");
-  await waitResearchScatter(page, 65, "policy-restore");
-  steps.push("policy-incompatible-guard+annual-mean-65-fsum-pins");
+  await waitResearchScatter(page, PINS.u07.policyCount, "policy-restore");
+  steps.push(`policy-incompatible-guard+annual-mean-${PINS.u07.policyCount}-fsum-pins`);
 
   // Step 5: Financial inclusion cross-section (internet X / account Y). 10 pairs
   // at the latest common observed period 2024-01-01; multi-country legend; lag
@@ -3215,27 +3431,27 @@ async function runU07Session(browser, name) {
   if (modeVal !== "Cross-sectional (one period)") throw new Error(`FI mode "${modeVal}" != cross_section label`);
   const capsFi = await visibleCaptions(page);
   if (!capsFi.some((t) => normText(t) === CROSS_SECTION_NOTE)) throw new Error("CROSS_SECTION_NOTE caption missing");
-  const fiCountries = ["BRA", "CHN", "DEU", "GBR", "IND", "JPN", "KOR", "MEX", "USA", "ZAF"];
+  const fiCountries = PINS.registered;
   const expFi = await pairExpectation({ xIndicator: "internet_users_pct", yIndicator: "account_ownership_pct", mode: "cross_section", lagSteps: 0, xTransform: "level", yTransform: "level", aggregation: null, countries: fiCountries });
-  if (expFi.count !== 10 || expFi.common !== "2024-01-01") throw new Error(`independent FI expectation ${expFi.count}@${expFi.common} != pinned 10@2024-01-01`);
-  await waitResearchScatter(page, 10, "fi");
+  if (expFi.count !== PINS.u07.fiCount || expFi.common !== PINS.u07.fiCommon) throw new Error(`independent FI expectation ${expFi.count}@${expFi.common} != pinned ${PINS.u07.fiCount}@${PINS.u07.fiCommon}`);
+  await waitResearchScatter(page, PINS.u07.fiCount, "fi");
   const chartFi = await extractResearchChart(page);
   const visibleFi = assertScatterIdentity(chartFi, expFi, "fi", observations);
-  if (!chartFi.title.includes("2024-01-01")) throw new Error("FI scatter title does not name the cross-section period");
+  if (!chartFi.title.includes(PINS.u07.fiCommon)) throw new Error("FI scatter title does not name the cross-section period");
   const usaFi = expFi.pairs.find((p) => p.country_iso3 === "USA");
-  if (usaFi.x_value !== 94.69380188 || usaFi.y_value !== 97.0230983290589) throw new Error(`FI USA hand pin mismatch: ${JSON.stringify(usaFi)}`);
+  if (usaFi.x_value !== PINS.u07.fiUsa.x || usaFi.y_value !== PINS.u07.fiUsa.y) throw new Error(`FI USA hand pin mismatch: ${JSON.stringify(usaFi)}`);
   const csvFi = await capturePairsCsv(page, "fi");
-  if (!(visibleFi === 10 && csvFi.dataRows === 10)) throw new Error(`FI acceptance fail: visible ${visibleFi}, CSV ${csvFi.dataRows}`);
+  if (!(visibleFi === PINS.u07.fiCount && csvFi.dataRows === PINS.u07.fiCount)) throw new Error(`FI acceptance fail: visible ${visibleFi}, CSV ${csvFi.dataRows}`);
   observations.push({ u07FinancialInclusion: { visible: visibleFi, csvRows: csvFi.dataRows, common: expFi.common, countries: expFi.countries, usa: usaFi } });
   await chartShot(page, "research-lab-chart", `${name}-step5-fi-scatter`, shots);
   await fullShot(page, `${name}-step5-fi`, shots);
-  steps.push("financial-inclusion-cross-section-10-at-2024");
+  steps.push(`financial-inclusion-cross-section-${PINS.u07.fiCount}-at-${PINS.u07.fiCommon.slice(0, 4)}`);
 
   // Step 6: reversed Y window honest state (start after end) -> warning, NO
   // chart; reset to full range restores the sample. Restore Phillips first.
   await pressPairPreset(page, "phillips", observations, "phillips-restore");
-  await waitResearchScatter(page, 34, "phillips-restore");
-  await setPairWindow(page, "2024-01-01", "1991-01-01", observations, "reversed-window");
+  await waitResearchScatter(page, PINS.u07.phillipsCount, "phillips-restore");
+  await setPairWindow(page, PINS.u07.reversedWindow.start, PINS.u07.reversedWindow.end, observations, "reversed-window");
   await page.waitForFunction(() => {
     const chart = document.querySelector(".st-key-research-lab-chart .js-plotly-plot");
     const chartVisible = chart && chart.getClientRects().length > 0;
@@ -3245,20 +3461,20 @@ async function runU07Session(browser, name) {
   observations.push({ u07ReversedWindow: { chartPresent: false, warning: true } });
   await fullShot(page, `${name}-step6-reversed-window`, shots);
   await setPairWindow(page, "(full range)", "(full range)", observations, "window-reset");
-  await waitResearchScatter(page, 34, "window-reset");
+  await waitResearchScatter(page, PINS.u07.phillipsCount, "window-reset");
   steps.push("reversed-window-honest-state+reset");
 
   // Step 7: mobile 390x844 — Research lab Phillips renders, no horizontal overflow.
   await page.setViewportSize(MOBILE);
   await page.waitForTimeout(1500);
   const mobChart = await extractResearchChart(page);
-  if (mobChart.traces.filter(isScatterTrace).reduce((s, t) => s + t.x.length, 0) !== 34) throw new Error("mobile Phillips scatter point count != 34");
+  if (mobChart.traces.filter(isScatterTrace).reduce((s, t) => s + t.x.length, 0) !== PINS.u07.phillipsCount) throw new Error(`mobile Phillips scatter point count != ${PINS.u07.phillipsCount}`);
   const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
   if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u07 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
   const mobExc = await page.locator('[data-testid="stException"]').count();
   if (mobExc > 0) throw new Error("stException on mobile Research lab");
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   observations.push({ u07MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
   await page.setViewportSize(DESKTOP);
@@ -3323,12 +3539,12 @@ async function runU08Session(browser, name) {
   // references; the scatter markers are unchanged and the fit line is additive.
   await clickTab(page, RESEARCH_TAB, `${name}-research-default`, shots, observations, { checkSummary: true });
   const expPhillips = await pairExpectation({ xIndicator: "unemployment_rate", yIndicator: "cpi_inflation", mode: "time_series", lagSteps: 0, xTransform: "level", yTransform: "level", aggregation: null, countries: ["USA"] });
-  if (expPhillips.count !== 34) throw new Error(`independent Phillips expectation ${expPhillips.count} != pinned 34`);
-  await waitResearchScatter(page, 34, "u08-phillips-default");
+  if (expPhillips.count !== PINS.u07.phillipsCount) throw new Error(`independent Phillips expectation ${expPhillips.count} != pinned ${PINS.u07.phillipsCount}`);
+  await waitResearchScatter(page, PINS.u07.phillipsCount, "u08-phillips-default");
   const regMd = await page.locator('[data-testid="stMarkdownContainer"]:visible')
     .filter({ hasText: SUMMARY_PREAMBLE }).filter({ hasText: "descriptive OLS fit" }).first().innerText();
   if (!regMd.includes(SUMMARY_PREAMBLE)) throw new Error("regression summary does not embed the preamble");
-  for (const needle of ["34 pairs", "status ok", "Covariance estimator", "Assumptions", "Sample policy", "No causal claim"]) {
+  for (const needle of [`${PINS.u07.phillipsCount} pairs`, "status ok", "Covariance estimator", "Assumptions", "Sample policy", "No causal claim"]) {
     if (!regMd.includes(needle)) throw new Error(`regression summary missing "${needle}": ${normText(regMd).slice(0, 200)}`);
   }
   const caps = await visibleCaptions(page);
@@ -3348,7 +3564,7 @@ async function runU08Session(browser, name) {
   if (fitGrid.rows.length !== 1) throw new Error(`fit table rows ${fitGrid.rows.length} != 1`);
   const fr = fitGrid.rows[0];
   const fitCell = { n: Number(fr[0]), slope: parseFloat(fr[1]), intercept: parseFloat(fr[2]), r: parseFloat(fr[3]), r2: parseFloat(fr[4]), se: parseFloat(fr[5]), ciLow: parseFloat(fr[6]), ciHigh: parseFloat(fr[7]), df: Number(fr[8]), status: fr[9] };
-  if (fitCell.n !== 34 || fitCell.df !== 32 || fitCell.status !== "ok") throw new Error(`fit table n/df/status ${JSON.stringify(fitCell)} != 34/32/ok`);
+  if (fitCell.n !== U08_REAL_FULL.n || fitCell.df !== U08_REAL_FULL.df || fitCell.status !== U08_REAL_FULL.status) throw new Error(`fit table n/df/status ${JSON.stringify(fitCell)} != ${U08_REAL_FULL.n}/${U08_REAL_FULL.df}/${U08_REAL_FULL.status}`);
   for (const [k, tol] of [["slope", U08_TOL], ["intercept", U08_TOL], ["r", U08_TOL], ["r2", U08_TOL], ["se", U08_TOL], ["ciLow", U08_TOL_CI], ["ciHigh", U08_TOL_CI]]) {
     if (!closeEnough(fitCell[k], refFull[k], tol)) throw new Error(`fit ${k} ${fitCell[k]} != independent JS OLS ${refFull[k]} (tol ${tol})`);
     if (!closeEnough(fitCell[k], U08_REAL_FULL[k], tol)) throw new Error(`fit ${k} ${fitCell[k]} != documented numpy pin ${U08_REAL_FULL[k]} (tol ${tol})`);
@@ -3357,7 +3573,7 @@ async function runU08Session(browser, name) {
   const chart1 = await extractResearchChart(page);
   const visible1 = assertScatterIdentity(chart1, expPhillips, "u08-phillips-default", observations);
   assertFitLine(chart1, refFull, xs, "u08-phillips-default", observations);
-  if (visible1 !== 34) throw new Error(`u08 Phillips visible markers ${visible1} != 34`);
+  if (visible1 !== PINS.u07.phillipsCount) throw new Error(`u08 Phillips visible markers ${visible1} != ${PINS.u07.phillipsCount}`);
   await chartShot(page, "research-lab-chart", `${name}-step1-phillips-fitline`, shots);
   await fullShot(page, `${name}-step1-regression`, shots);
   steps.push("phillips-regression-fit+interval+additive-fitline");
@@ -3367,12 +3583,12 @@ async function runU08Session(browser, name) {
   // the documented numpy pin. The real Phillips slope SIGN FLIPS across windows
   // (+0.156 / -0.077 / -0.901) — the structural change WINDOW_NOTE cautions about.
   const winGrid = await readGridByHeaders(page, WINDOW_TABLE_HEADERS, "u08-window-table");
-  if (winGrid.rows.length !== 3) throw new Error(`window table rows ${winGrid.rows.length} != 3`);
+  if (winGrid.rows.length !== U08_REAL_WINDOWS.length) throw new Error(`window table rows ${winGrid.rows.length} != ${U08_REAL_WINDOWS.length}`);
   if (!caps.some((t) => normText(t) === WINDOW_NOTE) && !(await visibleCaptions(page)).some((t) => normText(t) === WINDOW_NOTE)) throw new Error("WINDOW_NOTE caption missing");
   const winSummaryMd = await page.locator('[data-testid="stMarkdownContainer"]:visible')
     .filter({ hasText: SUMMARY_PREAMBLE }).filter({ hasText: "Window comparison" }).first().innerText();
   if (!winSummaryMd.includes("membership by the Y observation")) throw new Error("window summary does not name the Y-year membership rule");
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < U08_REAL_WINDOWS.length; i++) {
     const row = winGrid.rows[i], pin = U08_REAL_WINDOWS[i];
     const cell = { label: row[0], nominal: row[1], coverage: row[2], n: Number(row[3]), slope: parseFloat(row[4]), ciLow: parseFloat(row[5]), ciHigh: parseFloat(row[6]), r2: parseFloat(row[7]), status: row[8] };
     if (cell.label !== pin.label) throw new Error(`window ${i} label "${cell.label}" != "${pin.label}"`);
@@ -3394,55 +3610,57 @@ async function runU08Session(browser, name) {
   // Step 3: edit window 3 start 2020 -> 2021: PURE client-side recompute, ZERO
   // extra /observations requests (cache neutrality, the U06/U07 pattern).
   const reqBeforeEdit = apiRequests;
-  await setWindowYear(page, "research-lab-window-2-start", 2021, observations, "u08-window-edit");
+  const editStart = PINS.u08.windowEdit.startYear;
+  const editEnd = Number(PINS.u08.windowEdit.label.slice(5));
+  await setWindowYear(page, "research-lab-window-2-start", editStart, observations, "u08-window-edit");
   const winGrid2 = await readGridByHeaders(page, WINDOW_TABLE_HEADERS, "u08-window-edit");
-  const editRow = winGrid2.rows.find((r) => r[0] === "2021-2024");
-  if (!editRow) throw new Error("edited window 2021-2024 not found in the window table");
-  const sub21 = windowSubset(expPhillips.pairs, 2021, 2024);
+  const editRow = winGrid2.rows.find((r) => r[0] === PINS.u08.windowEdit.label);
+  if (!editRow) throw new Error(`edited window ${PINS.u08.windowEdit.label} not found in the window table`);
+  const sub21 = windowSubset(expPhillips.pairs, editStart, editEnd);
   const ref21 = jsOls(sub21.map((p) => p.x_value), sub21.map((p) => p.y_value));
-  if (Number(editRow[3]) !== 4 || ref21.n !== 4) throw new Error(`edited window n ${editRow[3]}/${ref21.n} != 4`);
+  if (Number(editRow[3]) !== PINS.u08.windowEdit.n || ref21.n !== PINS.u08.windowEdit.n) throw new Error(`edited window n ${editRow[3]}/${ref21.n} != ${PINS.u08.windowEdit.n}`);
   if (editRow[8] !== "ok") throw new Error(`edited window status "${editRow[8]}" != ok`);
-  if (editRow[2] !== "2021-2024") throw new Error(`edited window actual coverage "${editRow[2]}" != 2021-2024`);
+  if (editRow[2] !== PINS.u08.windowEdit.label) throw new Error(`edited window actual coverage "${editRow[2]}" != ${PINS.u08.windowEdit.label}`);
   if (!closeEnough(parseFloat(editRow[4]), ref21.slope, U08_TOL)) throw new Error("edited window slope != independent JS OLS");
   if (apiRequests !== reqBeforeEdit) throw new Error(`window-year edit cost ${apiRequests - reqBeforeEdit} extra API requests (must be cache-neutral)`);
-  observations.push({ u08WindowEdit: { label: "2021-2024", n: Number(editRow[3]), coverage: editRow[2], slope: parseFloat(editRow[4]), jsOls: ref21, extraApiRequests: apiRequests - reqBeforeEdit } });
+  observations.push({ u08WindowEdit: { label: PINS.u08.windowEdit.label, n: Number(editRow[3]), coverage: editRow[2], slope: parseFloat(editRow[4]), jsOls: ref21, extraApiRequests: apiRequests - reqBeforeEdit } });
   steps.push("window-year-edit-recomputes-cache-neutral");
-  await setWindowYear(page, "research-lab-window-2-start", 2020, observations, "u08-window-restore");
+  await setWindowYear(page, "research-lab-window-2-start", PINS.u08.window3Start, observations, "u08-window-restore");
   await readGridByHeaders(page, WINDOW_TABLE_HEADERS, "u08-window-restore");
 
   // Step 4: regression CSV export — pinned 15-column header, 1 full + 3 window
   // rows, full precision; the full-row slope agrees with the independent fit.
   const csv = await captureRegressionCsv(page, "u08-regression-export");
   if (csv.suggested !== "macropulse-regression-unemployment_rate-cpi_inflation.csv") throw new Error(`regression CSV filename ${csv.suggested} incorrect`);
-  if (csv.dataRows !== 4) throw new Error(`regression CSV data rows ${csv.dataRows} != 4 (full + 3 windows)`);
+  if (csv.dataRows !== 1 + U08_REAL_WINDOWS.length) throw new Error(`regression CSV data rows ${csv.dataRows} != ${1 + U08_REAL_WINDOWS.length} (full + ${U08_REAL_WINDOWS.length} windows)`);
   if (!csv.lines[1].startsWith("full,")) throw new Error("regression CSV first data row is not the full-sample row");
   const fullCells = csv.lines[1].split(",");
   if (fullCells[3] !== "ok") throw new Error("regression CSV full-row status != ok");
   if (!closeEnough(parseFloat(fullCells[4]), refFull.slope, U08_TOL)) throw new Error("regression CSV full-row slope != independent fit");
   observations.push({ u08RegressionCsv: { suggested: csv.suggested, dataRows: csv.dataRows, header: REGRESSION_CSV_HEADER, fullSlope: parseFloat(fullCells[4]) } });
-  steps.push("regression-csv-export-4-rows-full-precision");
+  steps.push(`regression-csv-export-${1 + U08_REAL_WINDOWS.length}-rows-full-precision`);
 
   // Step 5: cross-section preset -> honest window-unavailable state (NO window
   // table); the descriptive fit table STILL renders (n=10) and the fit line is
   // still ONE additive trace. Restore Phillips afterwards.
   await pressPairPreset(page, "financial_inclusion", observations, "u08-fi");
-  await waitResearchScatter(page, 10, "u08-fi");
+  await waitResearchScatter(page, PINS.u07.fiCount, "u08-fi");
   const fiFitGrid = await readGridByHeaders(page, FIT_TABLE_HEADERS, "u08-fi-fit");
-  if (Number(fiFitGrid.rows[0][0]) !== 10 || fiFitGrid.rows[0][9] !== "ok") throw new Error("cross-section fit table n/status != 10/ok");
+  if (Number(fiFitGrid.rows[0][0]) !== PINS.u07.fiCount || fiFitGrid.rows[0][9] !== "ok") throw new Error(`cross-section fit table n/status != ${PINS.u07.fiCount}/ok`);
   if ((await findGridByHeaders(page, WINDOW_TABLE_HEADERS)) !== null) throw new Error("window table persists in the cross-section unavailable state");
   const fiAlert = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
   if (!/Window comparison unavailable/i.test(fiAlert) || !/ANNUAL/i.test(fiAlert)) throw new Error("cross-section window-unavailable alert missing/incomplete");
-  const fiCountries = ["BRA", "CHN", "DEU", "GBR", "IND", "JPN", "KOR", "MEX", "USA", "ZAF"];
+  const fiCountries = PINS.registered;
   const expFi = await pairExpectation({ xIndicator: "internet_users_pct", yIndicator: "account_ownership_pct", mode: "cross_section", lagSteps: 0, xTransform: "level", yTransform: "level", aggregation: null, countries: fiCountries });
   const chartFi = await extractResearchChart(page);
   assertScatterIdentity(chartFi, expFi, "u08-fi", observations);
   const fiXs = expFi.pairs.map((p) => p.x_value);
   assertFitLine(chartFi, jsOls(fiXs, expFi.pairs.map((p) => p.y_value)), fiXs, "u08-fi", observations);
-  observations.push({ u08CrossSectionWindowUnavailable: { fitN: 10, windowTablePresent: false, alert: normText(fiAlert).slice(0, 160) } });
+  observations.push({ u08CrossSectionWindowUnavailable: { fitN: PINS.u07.fiCount, windowTablePresent: false, alert: normText(fiAlert).slice(0, 160) } });
   await fullShot(page, `${name}-step5-cross-section-window-unavailable`, shots);
   steps.push("cross-section-window-unavailable-fit-still-renders");
   await pressPairPreset(page, "phillips", observations, "u08-phillips-restore");
-  await waitResearchScatter(page, 34, "u08-phillips-restore");
+  await waitResearchScatter(page, PINS.u07.phillipsCount, "u08-phillips-restore");
 
   // Step 6: mobile 390x844 — regression fit + window tables render, the fit line
   // survives, no horizontal overflow, no stException.
@@ -3451,14 +3669,14 @@ async function runU08Session(browser, name) {
   await readGridByHeaders(page, FIT_TABLE_HEADERS, "u08-mobile-fit");
   await readGridByHeaders(page, WINDOW_TABLE_HEADERS, "u08-mobile-window");
   const mobChart = await extractResearchChart(page);
-  if (mobChart.traces.filter(isScatterTrace).reduce((s, t) => s + t.x.length, 0) !== 34) throw new Error("mobile Phillips markers != 34");
+  if (mobChart.traces.filter(isScatterTrace).reduce((s, t) => s + t.x.length, 0) !== PINS.u07.phillipsCount) throw new Error(`mobile Phillips markers != ${PINS.u07.phillipsCount}`);
   if (mobChart.traces.filter((t) => t.mode === "lines").length !== 1) throw new Error("mobile fit-line trace missing");
   const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
   if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u08 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
   const mobExc = await page.locator('[data-testid="stException"]').count();
   if (mobExc > 0) throw new Error("stException on mobile regression panel");
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   observations.push({ u08MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
   await page.setViewportSize(DESKTOP);
@@ -3625,17 +3843,29 @@ async function runU09Session(browser, name) {
   await waitApp(page);
   steps.push("initial-load");
 
-  // Step 1: Provenance tab -> USA / Consumer price inflation (a REAL single-vintage
-  // series). The revision explorer renders the honest unavailable state: every
-  // history row is single_vintage / "unavailable (single vintage)" (NEVER zero),
-  // the bar figure is EMPTY, the coverage-span alternative is offered, and the
-  // descriptive + first-stored disclosures render. Summary is preamble-FIRST.
+  // Step 1: Provenance tab -> USA / Consumer price inflation. The revision
+  // explorer's dataset state is PINNED (PINS.u09.cpi): on the frozen-local DB
+  // cpi is single-vintage (honest unavailable state: every history row
+  // single_vintage / "unavailable (single vintage)", NEVER zero; EMPTY bar;
+  // coverage-span alternative offered); a multi-vintage dataset pins the
+  // per-period ok-chain expectations + the full bar identity instead. Either
+  // way the descriptive + first-stored disclosures render and the summary is
+  // preamble-FIRST. No assertion is skipped: gated UI is asserted PRESENT or
+  // ABSENT exactly as the pins declare.
   await clickTab(page, PROVENANCE_TAB, `${name}-provenance-default`, shots, observations, { checkSummary: true });
   await selectProvenance(page, "provenance-country", "USA", "u09-country");
   await selectProvenance(page, "provenance-indicator", "Consumer price inflation", "u09-cpi");
-  const expCpi = provExpectation(await provObs("cpi_inflation", "USA"));
-  if (expCpi.nMulti !== 0) throw new Error(`real USA cpi has ${expCpi.nMulti} multi-vintage groups (expected 0)`);
-  if (expCpi.vintages.length !== 1) throw new Error(`real USA cpi vintages ${JSON.stringify(expCpi.vintages)} != 1`);
+  const cpiRows = await provObs("cpi_inflation", "USA");
+  const expCpi = provExpectation(cpiRows);
+  if (expCpi.nMulti !== PINS.u09.cpi.nMulti) throw new Error(`real USA cpi has ${expCpi.nMulti} multi-vintage groups (expected ${PINS.u09.cpi.nMulti})`);
+  if (expCpi.vintages.length !== PINS.u09.cpi.nVintages) throw new Error(`real USA cpi vintages ${JSON.stringify(expCpi.vintages)} != ${PINS.u09.cpi.nVintages}`);
+  // Cross-check the pinned multi-vintage period set against the live API
+  // (works on every dataset: the local default pins the EMPTY set).
+  const cpiPerPeriod = new Map();
+  for (const r of cpiRows) cpiPerPeriod.set(r.period, (cpiPerPeriod.get(r.period) || 0) + 1);
+  const apiMultiPeriods = [...cpiPerPeriod.entries()].filter(([, n]) => n > 1).map(([p]) => p).sort();
+  if (!sameJson(apiMultiPeriods, PINS.u09.cpi.multiPeriods))
+    throw new Error(`USA cpi multi-vintage periods ${JSON.stringify(apiMultiPeriods)} != pinned ${JSON.stringify(PINS.u09.cpi.multiPeriods)}`);
   const revMd = await page.locator('[data-testid="stMarkdownContainer"]:visible')
     .filter({ hasText: SUMMARY_PREAMBLE }).filter({ hasText: "Revision explorer" }).first().innerText();
   if (!revMd.includes(SUMMARY_PREAMBLE)) throw new Error("revision summary does not embed the preamble");
@@ -3645,18 +3875,25 @@ async function runU09Session(browser, name) {
   }
   const caps = await visibleCaptions(page);
   const capAll = caps.map(normText).join("\n");
-  for (const needle of [
-    "latest stored value minus the earliest comparable stored value", // REVISION_NOTE
-    "not a causal effect",
-    "not a confirmed first release", // FIRST_STORED_NOTE
-    "retrieval proxy",
-    "a revision is unavailable, not zero", // SINGLE_VINTAGE_NOTE
-    "revision needs at least 2 stored vintages", // no_multivintage_message rule
-  ]) {
+  for (const needle of PINS.u09.cpi.disclosureNeedles) {
     if (!capAll.includes(needle)) throw new Error(`revision disclosure missing: "${needle}"`);
   }
+  // Multi-vintage state: the summary names the ok-chain count and the bar/
+  // history captions name the plotted/unavailable split (needles are pins;
+  // null/[] = not applicable on the single-vintage default).
+  if (PINS.u09.cpi.summaryOkNeedle !== null && !revMd.includes(PINS.u09.cpi.summaryOkNeedle))
+    throw new Error(`revision summary does not name the comparable-revision chains: "${PINS.u09.cpi.summaryOkNeedle}"`);
+  for (const needle of PINS.u09.cpi.barCaptionNeedles) {
+    if (!capAll.includes(needle)) throw new Error(`revision bar caption missing: "${needle}"`);
+  }
+  if (PINS.u09.cpi.historyCaptionNeedle !== null && !capAll.includes(PINS.u09.cpi.historyCaptionNeedle))
+    throw new Error(`revision history caption missing: "${PINS.u09.cpi.historyCaptionNeedle}"`);
   const alerts = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
-  if (!alerts.includes("No observation period has more than one stored vintage")) throw new Error("NO_MULTIVINTAGE_NOTE alert missing");
+  if (PINS.u09.cpi.noMultivintageAlert !== null) {
+    if (!alerts.includes(PINS.u09.cpi.noMultivintageAlert)) throw new Error("NO_MULTIVINTAGE_NOTE alert missing");
+  } else if (alerts.includes(NO_MULTIVINTAGE_ALERT_TEXT)) {
+    throw new Error("NO_MULTIVINTAGE_NOTE alert rendered despite multi-vintage chains");
+  }
   const histGrid = await readGridByHeaders(page, REVISION_HISTORY_HEADERS, "u09-cpi-history");
   // The glide-data-grid accessibility tree VIRTUALIZES rows: a tall table (66
   // periods) only paints the visible window (~12 rows) at rest, so rows.length is
@@ -3668,51 +3905,85 @@ async function runU09Session(browser, name) {
   if (histGrid.rows.length === 0) throw new Error("cpi history grid painted no readable rows");
   for (const row of histGrid.rows) {
     // columns: Period,Unit,Vintages,FirstVintage,FirstValue,LatestVintage,LatestValue,Revision,Status,Source,SourceLink
-    if (row[2] !== "1") throw new Error(`cpi history Vintages "${row[2]}" != 1 (single vintage)`);
-    if (row[8] !== "single_vintage") throw new Error(`cpi history Status "${row[8]}" != single_vintage`);
-    if (row[7] !== "unavailable (single vintage)") throw new Error(`cpi history Revision "${row[7]}" != unavailable (single vintage) — never zero`);
-    if (row[7] === "0 pp" || row[7] === "0") throw new Error("cpi single-vintage revision rendered as ZERO (forbidden)");
+    // Per-period expectation: pinned ok-chain rows override the single-vintage
+    // default (on the frozen-local DB the override map is EMPTY, so every row
+    // is checked against the exact original single-vintage constants).
+    const expRow = PINS.u09.cpi.multiVintage[row[0]] || PINS.u09.cpi.singleVintage;
+    if (row[2] !== expRow.vintages) throw new Error(`cpi history Vintages "${row[2]}" != ${expRow.vintages} (${row[0]})`);
+    if (row[8] !== expRow.status) throw new Error(`cpi history Status "${row[8]}" != ${expRow.status} (${row[0]})`);
+    if (row[7] !== expRow.revision) throw new Error(`cpi history Revision "${row[7]}" != ${expRow.revision} (${row[0]}) — exact pinned display`);
+    if (expRow.status === "single_vintage" && (row[7] === "0 pp" || row[7] === "0")) throw new Error("cpi single-vintage revision rendered as ZERO (forbidden)");
     if (!String(row[10]).includes("://")) throw new Error(`cpi history Source link not retained: "${row[10]}"`);
   }
   const chart1 = await extractRevisionChart(page);
   if (chart1.shapes.length !== 0) throw new Error(`revision bar carries shapes (${chart1.shapes.length}) — excluded type`);
-  if (chart1.traces.length !== 0) throw new Error(`real single-vintage revision bar must be EMPTY, got ${chart1.traces.length} traces (no fabricated zero bars)`);
-  const covGrid = await readGridByHeaders(page, VINTAGE_COVERAGE_HEADERS, "u09-cpi-coverage");
-  if (covGrid.rows.length !== expCpi.coverage.length) throw new Error(`cpi coverage rows ${covGrid.rows.length} != ${expCpi.coverage.length}`);
-  const covRow = covGrid.rows[0];
-  if (covRow[0] !== "cpi_inflation" || covRow[1] !== expCpi.vintages[0] || Number(covRow[2]) !== expCpi.coverage[0].n_periods) throw new Error(`cpi coverage span ${JSON.stringify(covRow)} != independent ${JSON.stringify(expCpi.coverage[0])}`);
-  observations.push({ u09CpiUnavailable: { groups: expCpi.groups, vintages: expCpi.vintages, nMulti: expCpi.nMulti, historyAriaRowCount: histGrid.ariaRowCount, historyVisibleRows: histGrid.rows.length, barTraces: chart1.traces.length, coverageRows: covGrid.rows.length } });
+  if (chart1.traces.length !== PINS.u09.cpi.bar.traces) throw new Error(`revision bar traces ${chart1.traces.length} != pinned ${PINS.u09.cpi.bar.traces} (single-vintage: EMPTY, no fabricated zero bars; multi-vintage: ONE bar trace of ok deltas)`);
+  if (PINS.u09.cpi.bar.traces > 0) {
+    // Multi-vintage state: the FULL bar identity against independently
+    // computed pins (x periods ascending, y raw deltas, 4-column customdata
+    // period/repr(delta)/status/source) - an equally strong check, not a skip.
+    const bt = chart1.traces[0];
+    if (bt.type !== "bar") throw new Error(`revision bar trace type "${bt.type}" != bar`);
+    if (bt.showlegend !== false) throw new Error("revision bar trace must be legend-free (one trace over periods)");
+    if (!sameJson(bt.x, PINS.u09.cpi.bar.x)) throw new Error(`revision bar x ${JSON.stringify(bt.x)} != pinned ok periods`);
+    if (!sameJson(bt.y, PINS.u09.cpi.bar.y)) throw new Error("revision bar y != pinned raw deltas (never rounded/zero-filled)");
+    if (!sameJson(bt.customdata, PINS.u09.cpi.bar.customdata)) throw new Error("revision bar customdata != pinned period/repr(delta)/status/source audit");
+  }
+  let cpiCoverageRows = 0;
+  if (PINS.u09.cpi.coverageVisible) {
+    const covGrid = await readGridByHeaders(page, VINTAGE_COVERAGE_HEADERS, "u09-cpi-coverage");
+    if (covGrid.rows.length !== expCpi.coverage.length) throw new Error(`cpi coverage rows ${covGrid.rows.length} != ${expCpi.coverage.length}`);
+    const covRow = covGrid.rows[0];
+    if (covRow[0] !== "cpi_inflation" || covRow[1] !== expCpi.vintages[0] || Number(covRow[2]) !== expCpi.coverage[0].n_periods) throw new Error(`cpi coverage span ${JSON.stringify(covRow)} != independent ${JSON.stringify(expCpi.coverage[0])}`);
+    cpiCoverageRows = covGrid.rows.length;
+  } else if ((await findGridByHeaders(page, VINTAGE_COVERAGE_HEADERS)) !== null) {
+    throw new Error("vintage-coverage alternative rendered despite multi-vintage chains (gated UI must be absent)");
+  }
+  observations.push({ u09CpiUnavailable: { groups: expCpi.groups, vintages: expCpi.vintages, nMulti: expCpi.nMulti, historyAriaRowCount: histGrid.ariaRowCount, historyVisibleRows: histGrid.rows.length, barTraces: chart1.traces.length, coverageRows: cpiCoverageRows } });
   await chartShot(page, "provenance-revision-chart", `${name}-step1-cpi-revision-bar-empty`, shots);
   await fullShot(page, `${name}-step1-cpi-unavailable`, shots);
-  steps.push("cpi-single-vintage-unavailable-not-zero-empty-bar+coverage-alternative");
+  steps.push(PINS.u09.cpi.step1Name);
 
   // Step 2: USA / Real GDP growth — the two DISJOINT vintages are offered as
   // separate stored coverage spans (the verified alternative), NEVER merged into
   // a revision chain: every period stays single vintage, the bar stays empty.
   await selectProvenance(page, "provenance-indicator", "Real GDP growth", "u09-gdp");
   const expGdp = provExpectation(await provObs("gdp_real_growth", "USA"));
-  if (expGdp.nMulti !== 0) throw new Error(`real USA gdp has ${expGdp.nMulti} multi-vintage groups (expected 0 — disjoint)`);
-  if (expGdp.vintages.length !== 2) throw new Error(`real USA gdp vintages ${JSON.stringify(expGdp.vintages)} != 2 disjoint`);
+  if (expGdp.nMulti !== PINS.u09.gdp.nMulti) throw new Error(`real USA gdp has ${expGdp.nMulti} multi-vintage groups (expected ${PINS.u09.gdp.nMulti} — disjoint)`);
+  if (expGdp.vintages.length !== PINS.u09.gdp.nVintages) throw new Error(`real USA gdp vintages ${JSON.stringify(expGdp.vintages)} != ${PINS.u09.gdp.nVintages} disjoint`);
   const gdpHist = await readGridByHeaders(page, REVISION_HISTORY_HEADERS, "u09-gdp-history");
   // aria-rowcount is the authoritative total (rows virtualize; see step 1). Every
   // period stays single vintage even though two disjoint vintages exist overall.
   if (gdpHist.ariaRowCount !== expGdp.groups + 1) throw new Error(`gdp history aria-rowcount ${gdpHist.ariaRowCount} != ${expGdp.groups} + 1 header`);
   if (gdpHist.rows.length === 0) throw new Error("gdp history grid painted no readable rows");
   for (const row of gdpHist.rows) {
-    if (row[8] !== "single_vintage") throw new Error(`gdp history Status "${row[8]}" != single_vintage (no fabricated chain)`);
-    if (row[7] !== "unavailable (single vintage)") throw new Error(`gdp history Revision "${row[7]}" != unavailable`);
+    const expRow = PINS.u09.gdp.multiVintage[row[0]] || PINS.u09.gdp.singleVintage;
+    if (row[8] !== expRow.status) throw new Error(`gdp history Status "${row[8]}" != ${expRow.status} (no fabricated chain)`);
+    if (row[7] !== expRow.revision) throw new Error(`gdp history Revision "${row[7]}" != ${expRow.revision}`);
   }
   const gdpChart = await extractRevisionChart(page);
-  if (gdpChart.traces.length !== 0) throw new Error("gdp disjoint-vintage revision bar must be EMPTY (never a fabricated chain)");
-  const gdpCov = await readGridByHeaders(page, VINTAGE_COVERAGE_HEADERS, "u09-gdp-coverage");
-  if (gdpCov.rows.length !== 2) throw new Error(`gdp coverage rows ${gdpCov.rows.length} != 2 disjoint spans`);
-  for (let i = 0; i < 2; i++) {
-    const pin = expGdp.coverage[i], row = gdpCov.rows[i];
-    if (row[0] !== pin.indicator_id || row[1] !== pin.vintage || Number(row[2]) !== pin.n_periods || row[3] !== pin.first_period || row[4] !== pin.last_period)
-      throw new Error(`gdp coverage span ${i} ${JSON.stringify(row)} != independent ${JSON.stringify(pin)}`);
+  if (gdpChart.traces.length !== PINS.u09.gdp.bar.traces) throw new Error(`gdp revision bar traces ${gdpChart.traces.length} != pinned ${PINS.u09.gdp.bar.traces} (disjoint vintages: EMPTY, never a fabricated chain)`);
+  if (PINS.u09.gdp.bar.traces > 0) {
+    const gt = gdpChart.traces[0];
+    if (gt.type !== "bar") throw new Error(`gdp revision bar trace type "${gt.type}" != bar`);
+    if (gt.showlegend !== false) throw new Error("gdp revision bar trace must be legend-free");
+    if (!sameJson(gt.x, PINS.u09.gdp.bar.x)) throw new Error("gdp revision bar x != pinned ok periods");
+    if (!sameJson(gt.y, PINS.u09.gdp.bar.y)) throw new Error("gdp revision bar y != pinned raw deltas");
+    if (!sameJson(gt.customdata, PINS.u09.gdp.bar.customdata)) throw new Error("gdp revision bar customdata != pinned audit");
   }
-  const gdpCaps = (await visibleCaptions(page)).map(normText).join("\n");
-  if (!gdpCaps.includes("disjoint") || !gdpCaps.includes("verified alternative")) throw new Error("gdp disjoint-vintage verified-alternative explanation missing");
+  if (PINS.u09.gdp.coverageVisible) {
+    const gdpCov = await readGridByHeaders(page, VINTAGE_COVERAGE_HEADERS, "u09-gdp-coverage");
+    if (gdpCov.rows.length !== expGdp.coverage.length) throw new Error(`gdp coverage rows ${gdpCov.rows.length} != ${expGdp.coverage.length} disjoint spans`);
+    for (let i = 0; i < expGdp.coverage.length; i++) {
+      const pin = expGdp.coverage[i], row = gdpCov.rows[i];
+      if (row[0] !== pin.indicator_id || row[1] !== pin.vintage || Number(row[2]) !== pin.n_periods || row[3] !== pin.first_period || row[4] !== pin.last_period)
+        throw new Error(`gdp coverage span ${i} ${JSON.stringify(row)} != independent ${JSON.stringify(pin)}`);
+    }
+    const gdpCaps = (await visibleCaptions(page)).map(normText).join("\n");
+    if (!gdpCaps.includes("disjoint") || !gdpCaps.includes("verified alternative")) throw new Error("gdp disjoint-vintage verified-alternative explanation missing");
+  } else if ((await findGridByHeaders(page, VINTAGE_COVERAGE_HEADERS)) !== null) {
+    throw new Error("gdp vintage-coverage alternative rendered despite multi-vintage chains (gated UI must be absent)");
+  }
   observations.push({ u09GdpDisjointAlternative: { vintages: expGdp.vintages, groups: expGdp.groups, coverage: expGdp.coverage, barTraces: gdpChart.traces.length } });
   await fullShot(page, `${name}-step2-gdp-disjoint-alternative`, shots);
   steps.push("gdp-disjoint-vintages-verified-alternative-no-fabricated-chain");
@@ -3728,8 +3999,10 @@ async function runU09Session(browser, name) {
   steps.push("cpi-revisit-cache-neutral-zero-extra-requests");
 
   // Step 4: revision CSV export — pinned 15-column header, one row PER VINTAGE
-  // POINT (single vintage -> one row per period), every revision_delta EMPTY
-  // (unavailable, never a fabricated 0), n_vintages 1 throughout.
+  // POINT. Per-period pinned expectations: single-vintage rows carry n_vintages
+  // "1" and an EMPTY revision_delta (unavailable, never a fabricated 0); pinned
+  // ok-chain rows carry their exact n_vintages and repr(delta) (a genuine zero
+  // revision is "0.0", never blanked).
   const csv = await captureRevisionCsv(page, "u09-revision-export");
   if (csv.suggested !== "macropulse-revisions-cpi_inflation-USA.csv") throw new Error(`revision CSV filename ${csv.suggested} incorrect`);
   if (csv.dataRows !== expCpi.rows) throw new Error(`revision CSV data rows ${csv.dataRows} != independent all-vintage rows ${expCpi.rows}`);
@@ -3741,28 +4014,35 @@ async function runU09Session(browser, name) {
   for (const line of csv.lines.slice(1)) {
     const f = line.split(",");
     if (f[0] !== "USA" || f[1] !== "cpi_inflation") throw new Error(`revision CSV row scope "${f[0]}/${f[1]}" != USA/cpi_inflation`);
-    if (f[13] !== "1") throw new Error(`revision CSV n_vintages "${f[13]}" != 1`);
-    if (f[14] !== "") throw new Error(`revision CSV single-vintage revision_delta "${f[14]}" != empty (unavailable, never 0)`);
+    const expRow = PINS.u09.cpi.multiVintage[f[3]] || PINS.u09.cpi.singleVintage;
+    if (f[13] !== expRow.vintages) throw new Error(`revision CSV n_vintages "${f[13]}" != ${expRow.vintages} (${f[3]})`);
+    if (f[14] !== expRow.deltaRepr) throw new Error(`revision CSV revision_delta "${f[14]}" != pinned "${expRow.deltaRepr}" (${f[3]}, ${expRow.status})`);
     csvPeriods.add(f[3]);
   }
   if (csvPeriods.size !== expPeriods.size || [...expPeriods].some((p) => !csvPeriods.has(p))) throw new Error(`revision CSV periods (${csvPeriods.size}) != independent API periods (${expPeriods.size}) — every period must be exported once`);
   observations.push({ u09RevisionCsv: { suggested: csv.suggested, dataRows: csv.dataRows, distinctPeriods: csvPeriods.size, header: REVISION_CSV_HEADER } });
-  steps.push("revision-csv-export-per-point-unavailable-delta-empty");
+  steps.push(PINS.u09.cpi.step4Name);
 
-  // Step 5: mobile 390x844 — history + coverage grids render, the (empty) bar
-  // survives, no horizontal overflow, no stException.
+  // Step 5: mobile 390x844 — history grid renders, the coverage alternative
+  // renders ONLY in the pinned single-vintage state (else its absence is
+  // asserted), the bar keeps its pinned trace count, no horizontal overflow,
+  // no stException.
   await page.setViewportSize(MOBILE);
   await page.waitForTimeout(1500);
   await readGridByHeaders(page, REVISION_HISTORY_HEADERS, "u09-mobile-history");
-  await readGridByHeaders(page, VINTAGE_COVERAGE_HEADERS, "u09-mobile-coverage");
+  if (PINS.u09.cpi.coverageVisible) {
+    await readGridByHeaders(page, VINTAGE_COVERAGE_HEADERS, "u09-mobile-coverage");
+  } else if ((await findGridByHeaders(page, VINTAGE_COVERAGE_HEADERS)) !== null) {
+    throw new Error("mobile vintage-coverage alternative rendered despite multi-vintage chains");
+  }
   const mobChart = await extractRevisionChart(page);
-  if (mobChart.traces.length !== 0) throw new Error("mobile single-vintage revision bar must stay empty");
+  if (mobChart.traces.length !== PINS.u09.cpi.bar.traces) throw new Error(`mobile revision bar traces ${mobChart.traces.length} != pinned ${PINS.u09.cpi.bar.traces}`);
   const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
   if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u09 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
   const mobExc = await page.locator('[data-testid="stException"]').count();
   if (mobExc > 0) throw new Error("stException on mobile revision panel");
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   observations.push({ u09MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
   await page.setViewportSize(DESKTOP);
@@ -3942,12 +4222,12 @@ async function runU10Session(browser, name) {
   await selectProvenance(page, "provenance-country", "USA", "u10-country");
   await selectProvenance(page, "provenance-indicator", "Consumer price inflation", "u10-cpi");
   const exp = replayExpectation(await provObs("cpi_inflation", "USA"));
-  if (exp.confirmedCount !== 0) throw new Error(`real USA cpi has ${exp.confirmedCount} confirmed releases (expected 0 — release_time is an ingestion proxy)`);
-  if (exp.archiveState !== "unavailable") throw new Error(`real USA cpi archive "${exp.archiveState}" != unavailable`);
+  if (exp.confirmedCount !== PINS.u10.cpiConfirmedCount) throw new Error(`real USA cpi has ${exp.confirmedCount} confirmed releases (expected ${PINS.u10.cpiConfirmedCount} — release_time is an ingestion proxy)`);
+  if (exp.archiveState !== PINS.u10.archiveState) throw new Error(`real USA cpi archive "${exp.archiveState}" != ${PINS.u10.archiveState}`);
   const replayMd = await page.locator('[data-testid="stMarkdownContainer"]:visible')
     .filter({ hasText: SUMMARY_PREAMBLE }).filter({ hasText: "Historical replay" }).first().innerText();
   if (!replayMd.includes(SUMMARY_PREAMBLE)) throw new Error("replay summary does not embed the preamble");
-  if (!normText(replayMd).includes("Archive unavailable")) throw new Error("replay summary does not name the unavailable archive");
+  if (!normText(replayMd).includes(PINS.u10.archiveUnavailableNeedle)) throw new Error(`replay summary does not name the archive state: "${PINS.u10.archiveUnavailableNeedle}"`);
   const replayLower = normText(replayMd).toLowerCase();
   for (const bad of ["causes", "causal effect identified", "proves that", "drives"]) {
     if (replayLower.includes(bad)) throw new Error(`replay summary makes a causal claim: "${bad}"`);
@@ -3962,7 +4242,7 @@ async function runU10Session(browser, name) {
     if (!caps.includes(needle)) throw new Error(`replay disclosure missing: "${needle}"`);
   }
   const alerts = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
-  if (!alerts.includes("History is UNAVAILABLE")) throw new Error("REPLAY_UNAVAILABLE_NOTE alert missing");
+  if (!alerts.includes(PINS.u10.unavailableAlert)) throw new Error(`replay alert missing: "${PINS.u10.unavailableAlert}"`);
   const histGrid = await readGridByHeaders(page, REPLAY_HISTORY_HEADERS, "u10-cpi-history");
   // glide-data-grid virtualizes rows: aria-rowcount is the authoritative total
   // (data rows + 1 header); every period's content is proven via the CSV (step 5).
@@ -3970,18 +4250,18 @@ async function runU10Session(browser, name) {
   if (histGrid.rows.length === 0) throw new Error("cpi replay history grid painted no readable rows");
   for (const row of histGrid.rows) {
     // cols: Period,Unit,SelectedVintage,SelectedValue,ConfirmedRelease,Status,ConfirmedReleases,AvailableAtCutoff,Source,SourceLink
-    if (row[5] !== "no_confirmed_release") throw new Error(`cpi replay Status "${row[5]}" != no_confirmed_release`);
-    if (row[4] !== "unavailable") throw new Error(`cpi replay Confirmed release "${row[4]}" != unavailable (never a fabricated date)`);
-    if (row[6] !== "0") throw new Error(`cpi replay Confirmed releases "${row[6]}" != 0`);
-    if (row[7] !== "0") throw new Error(`cpi replay Available at cutoff "${row[7]}" != 0`);
+    if (row[5] !== PINS.u10.historyStatus) throw new Error(`cpi replay Status "${row[5]}" != ${PINS.u10.historyStatus}`);
+    if (row[4] !== PINS.u10.confirmedDisplay) throw new Error(`cpi replay Confirmed release "${row[4]}" != ${PINS.u10.confirmedDisplay} (never a fabricated date)`);
+    if (row[6] !== PINS.u10.nConfirmed) throw new Error(`cpi replay Confirmed releases "${row[6]}" != ${PINS.u10.nConfirmed}`);
+    if (row[7] !== PINS.u10.nAvailable) throw new Error(`cpi replay Available at cutoff "${row[7]}" != ${PINS.u10.nAvailable}`);
     if (!String(row[9]).includes("://")) throw new Error(`cpi replay Source link not retained: "${row[9]}"`);
   }
   const exclGrid = await readGridByHeaders(page, REPLAY_EXCLUSIONS_HEADERS, "u10-cpi-exclusions");
   if (exclGrid.ariaRowCount !== exp.groups + 1) throw new Error(`cpi exclusions aria-rowcount ${exclGrid.ariaRowCount} != ${exp.groups} + 1 header (every period excluded + reported)`);
-  for (const row of exclGrid.rows) if (row[1] !== "no_confirmed_release") throw new Error(`cpi exclusion Reason "${row[1]}" != no_confirmed_release`);
+  for (const row of exclGrid.rows) if (row[1] !== PINS.u10.historyStatus) throw new Error(`cpi exclusion Reason "${row[1]}" != ${PINS.u10.historyStatus}`);
   const chart1 = await extractReplayChart(page);
   if (chart1.shapes.length !== 0) throw new Error(`replay chart carries shapes (${chart1.shapes.length})`);
-  if (chart1.traces.length !== 0) throw new Error(`real unavailable replay chart must be EMPTY, got ${chart1.traces.length} traces (no fabricated series)`);
+  if (chart1.traces.length !== PINS.u10.chartTraces) throw new Error(`replay chart traces ${chart1.traces.length} != pinned ${PINS.u10.chartTraces} (unavailable: EMPTY, no fabricated series)`);
   if (!normText(chart1.title).includes("Historical replay")) throw new Error(`replay chart title "${chart1.title}" missing "Historical replay"`);
   observations.push({ u10CpiUnavailable: { groups: exp.groups, confirmedCount: exp.confirmedCount, archiveState: exp.archiveState, historyAriaRowCount: histGrid.ariaRowCount, exclusionsAriaRowCount: exclGrid.ariaRowCount, chartTraces: chart1.traces.length } });
   await chartShot(page, "provenance-replay-chart", `${name}-step1-cpi-replay-chart-empty`, shots);
@@ -3996,14 +4276,14 @@ async function runU10Session(browser, name) {
   if (relGrid.rows.length === 0) throw new Error("latest-releases panel painted no rows");
   for (const row of relGrid.rows) {
     // cols: IndicatorCode,Indicator,StoredVintage,StoredPeriod,ConfirmedPublicRelease,PublicAvailability,Source,SourceLink
-    if (row[5] !== "unavailable") throw new Error(`latest-releases Public availability "${row[5]}" != unavailable`);
-    if (row[4] !== "unavailable (no confirmed release date)") throw new Error(`latest-releases Confirmed public release "${row[4]}" != unavailable display`);
+    if (row[5] !== PINS.u10.headlineAvailability) throw new Error(`latest-releases Public availability "${row[5]}" != ${PINS.u10.headlineAvailability}`);
+    if (row[4] !== PINS.u10.headlineConfirmedDisplay) throw new Error(`latest-releases Confirmed public release "${row[4]}" != ${PINS.u10.headlineConfirmedDisplay}`);
     if (!row[2] || row[2] === "unavailable") throw new Error(`latest-releases Stored vintage not named: "${row[2]}" (stored snapshot must be distinct from public availability)`);
   }
   const relMd = await page.locator('[data-testid="stMarkdownContainer"]:visible')
     .filter({ hasText: SUMMARY_PREAMBLE }).filter({ hasText: "Latest releases" }).first().innerText();
   if (!relMd.includes(SUMMARY_PREAMBLE)) throw new Error("latest-releases summary does not embed the preamble");
-  if (!normText(relMd).includes("Unavailable series")) throw new Error("latest-releases summary does not name the unavailable series");
+  if (!normText(relMd).includes(PINS.u10.unavailableSeriesNeedle)) throw new Error(`latest-releases summary missing needle: "${PINS.u10.unavailableSeriesNeedle}"`);
   observations.push({ u10LatestReleases: { rows: relGrid.rows.length, publicAvailability: "unavailable", ariaRowCount: relGrid.ariaRowCount } });
   await fullShot(page, `${name}-step2-overview-latest-releases`, shots);
   steps.push("overview-latest-releases-stored-distinct-from-public-unavailable");
@@ -4021,12 +4301,12 @@ async function runU10Session(browser, name) {
   await setReplayCutoff(page, "2026-03-15", "u10-cutoff-mar15");
   if (apiRequests !== reqBeforeCutoff) throw new Error(`cutoff Mar15 cost ${apiRequests - reqBeforeCutoff} extra API requests (replay must be cache-neutral)`);
   const histCut = await readGridByHeaders(page, REPLAY_HISTORY_HEADERS, "u10-cutoff-history");
-  for (const row of histCut.rows) if (row[5] !== "no_confirmed_release") throw new Error(`cutoff replay Status "${row[5]}" != no_confirmed_release (real data is cutoff-independent)`);
+  for (const row of histCut.rows) if (row[5] !== PINS.u10.historyStatus) throw new Error(`cutoff replay Status "${row[5]}" != ${PINS.u10.historyStatus} (real data is cutoff-independent)`);
   const chartCut = await extractReplayChart(page);
-  if (chartCut.traces.length !== 0) throw new Error("cutoff replay chart must stay empty on real unavailable data");
+  if (chartCut.traces.length !== PINS.u10.chartTraces) throw new Error(`cutoff replay chart traces ${chartCut.traces.length} != pinned ${PINS.u10.chartTraces}`);
   if (!normText(chartCut.title).includes("2026-03-15")) throw new Error(`replay chart title "${chartCut.title}" does not carry the cutoff 2026-03-15`);
   const alertsCut = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
-  if (!alertsCut.includes("History is UNAVAILABLE")) throw new Error("unavailable alert missing in historical-cutoff mode");
+  if (!alertsCut.includes(PINS.u10.unavailableAlert)) throw new Error(`replay alert missing in historical-cutoff mode: "${PINS.u10.unavailableAlert}"`);
   observations.push({ u10CutoffCacheNeutrality: { extraApiRequests: apiRequests - reqBeforeCutoff, cutoffs: ["2026-02-10", "2026-03-15"], chartTraces: chartCut.traces.length } });
   await fullShot(page, `${name}-step3-historical-cutoff-unavailable`, shots);
   steps.push("historical-cutoff-separate-from-freshness-cache-neutral-unavailable");
@@ -4055,9 +4335,9 @@ async function runU10Session(browser, name) {
     if (f[0] !== "USA" || f[1] !== "cpi_inflation") throw new Error(`replay CSV row scope "${f[0]}/${f[1]}" != USA/cpi_inflation`);
     if (f[4] !== "historical") throw new Error(`replay CSV replay_mode "${f[4]}" != historical`);
     if (f[5] !== "2026-03-15") throw new Error(`replay CSV replay_cutoff "${f[5]}" != 2026-03-15`);
-    if (f[10] !== "no_confirmed_release") throw new Error(`replay CSV status "${f[10]}" != no_confirmed_release`);
+    if (f[10] !== PINS.u10.historyStatus) throw new Error(`replay CSV status "${f[10]}" != ${PINS.u10.historyStatus}`);
     if (f[6] !== "" || f[7] !== "" || f[8] !== "") throw new Error(`replay CSV fabricated selected vintage/value/release on an unverifiable row: "${f[6]}/${f[7]}/${f[8]}"`);
-    if (f[12] !== "0" || f[13] !== "0") throw new Error(`replay CSV n_confirmed/n_available "${f[12]}/${f[13]}" != 0/0`);
+    if (f[12] !== PINS.u10.nConfirmed || f[13] !== PINS.u10.nAvailable) throw new Error(`replay CSV n_confirmed/n_available "${f[12]}/${f[13]}" != ${PINS.u10.nConfirmed}/${PINS.u10.nAvailable}`);
     if (f[16] !== "real") throw new Error(`replay CSV evidence_label "${f[16]}" != real (real data exports verbatim)`);
     csvPeriods.add(f[3]);
   }
@@ -4072,13 +4352,13 @@ async function runU10Session(browser, name) {
   await readGridByHeaders(page, REPLAY_HISTORY_HEADERS, "u10-mobile-history");
   await readGridByHeaders(page, REPLAY_EXCLUSIONS_HEADERS, "u10-mobile-exclusions");
   const mobChart = await extractReplayChart(page);
-  if (mobChart.traces.length !== 0) throw new Error("mobile unavailable replay chart must stay empty");
+  if (mobChart.traces.length !== PINS.u10.chartTraces) throw new Error(`mobile replay chart traces ${mobChart.traces.length} != pinned ${PINS.u10.chartTraces}`);
   const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
   if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u10 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
   const mobExc = await page.locator('[data-testid="stException"]').count();
   if (mobExc > 0) throw new Error("stException on mobile replay panel");
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   observations.push({ u10MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
   await page.setViewportSize(DESKTOP);
@@ -4196,7 +4476,7 @@ async function runU11Session(browser, name) {
   const mobExc = await page.locator('[data-testid="stException"]').count();
   if (mobExc > 0) throw new Error("stException on mobile briefing tab");
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   observations.push({ u11MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
   await page.setViewportSize(DESKTOP);
@@ -4324,7 +4604,7 @@ async function runU12Session(browser, name) {
   await setDisplayMode(page, "Connect All Observations", observations, "u12-country/BRA/connect_all");
   countryCharts = await extractCharts(page);
   const bra = await assertChartMatchesApi(countryCharts[0], "account_ownership_pct", "BRA", "u12-country/BRA/connect_all", observations, "connect_all");
-  if (bra.bridges.length !== 4) throw new Error(`u12 BRA connect_all bridges ${bra.bridges.length} != 4`);
+  if (bra.bridges.length !== PINS.survey.bridgesPerCountry) throw new Error(`u12 BRA connect_all bridges ${bra.bridges.length} != ${PINS.survey.bridgesPerCountry}`);
   if (!(await noteVisible(page))) throw new Error("u12: Connect All note missing");
   const covBaseline = await coverageCaptionText(page);
   await setDisplayMode(page, "Observed Points", observations, "u12-country/BRA/observed_points");
@@ -4359,11 +4639,11 @@ async function runU12Session(browser, name) {
   await selectProvenance(page, "provenance-country", "USA", "u12-prov-country");
   await selectProvenance(page, "provenance-indicator", "Real GDP growth", "u12-prov-indicator");
   const replayExp = replayExpectation(await provObs("gdp_real_growth", "USA"));
-  if (replayExp.confirmedCount !== 0)
-    throw new Error(`u12: real USA gdp has ${replayExp.confirmedCount} confirmed releases (expected 0 — release_time is an ingestion proxy)`);
-  if (replayExp.archiveState !== "unavailable") throw new Error(`u12: USA gdp replay archive "${replayExp.archiveState}" != unavailable`);
+  if (replayExp.confirmedCount !== PINS.u12.gdpConfirmedCount)
+    throw new Error(`u12: real USA gdp has ${replayExp.confirmedCount} confirmed releases (expected ${PINS.u12.gdpConfirmedCount} — release_time is an ingestion proxy)`);
+  if (replayExp.archiveState !== PINS.u12.gdpArchiveState) throw new Error(`u12: USA gdp replay archive "${replayExp.archiveState}" != ${PINS.u12.gdpArchiveState}`);
   const provAlerts = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
-  if (!provAlerts.includes("History is UNAVAILABLE")) throw new Error("u12: REPLAY_UNAVAILABLE_NOTE alert missing");
+  if (!provAlerts.includes(PINS.u12.unavailableAlert)) throw new Error(`u12: replay alert missing: "${PINS.u12.unavailableAlert}"`);
   const replayHeading = await page.getByRole("heading", { name: /Historical replay/ }).count();
   if (replayHeading === 0) throw new Error("u12: Historical replay panel heading missing in Provenance");
   observations.push({ u12ReplayUnavailable: { groups: replayExp.groups, confirmedCount: replayExp.confirmedCount, archiveState: replayExp.archiveState } });
@@ -4391,7 +4671,7 @@ async function runU12Session(browser, name) {
   const mobExc = await page.locator('[data-testid="stException"]').count();
   if (mobExc > 0) throw new Error("u12: stException on mobile");
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   observations.push({ u12MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
   await page.setViewportSize(DESKTOP);
@@ -4447,7 +4727,8 @@ async function runSession(browser, name, { mode, mobile = false }) {
   await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
   await waitApp(page);
   steps.push("initial-load");
-  await page.screenshot({ path: path.join(EVID_DIR, `${name}-load.png`), fullPage: true });
+  if (!NO_CAPTURE)
+    await page.screenshot({ path: path.join(EVID_DIR, `${name}-load.png`), fullPage: true });
   shots.push(path.join(EVID_DIR, `${name}-load.png`));
 
   if (mode === "asset-block") {
@@ -4485,7 +4766,7 @@ async function runSession(browser, name, { mode, mobile = false }) {
       await page.setViewportSize(MOBILE);
       await page.waitForTimeout(1500);
       const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-      await page.screenshot({ path: mobileShot, fullPage: false });
+      if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
       shots.push(mobileShot);
       steps.push("mobile-viewport");
       await page.setViewportSize(DESKTOP);
@@ -4614,7 +4895,7 @@ async function runU14Session(browser, name) {
   // Three-point comparison for 2024Q1: select the period explicitly, then verify the
   // EXACT verified delta -19.020 (advance 22768.866 -> second estimate 22749.846) and
   // the three named timepoints. The metric is the UNCHANGED U10 replay engine's verdict.
-  await selectProvenance(page, "provenance-threepoint-period", "2024-01-01", "u14-threepoint-period");
+  await selectProvenance(page, "provenance-threepoint-period", PINS.u14.threePointPeriod, "u14-threepoint-period");
   const tpGrid = await readGridByHeaders(page, THREE_POINT_HEADERS, "u14-three-point");
   if (tpGrid.ariaRowCount !== 4) throw new Error(`three-point aria-rowcount ${tpGrid.ariaRowCount} != 3 timepoints + 1 header`);
   const tpFirst = tpGrid.rows.find((r) => r[0] === "after_first_release");
@@ -4622,13 +4903,13 @@ async function runU14Session(browser, name) {
   const tpBefore = tpGrid.rows.find((r) => r[0] === "before_release");
   if (!tpFirst || !tpRev || !tpBefore) throw new Error(`three-point timepoints missing: ${JSON.stringify(tpGrid.rows.map((r) => r[0]))}`);
   if (tpBefore[2] !== "after_cutoff") throw new Error(`three-point before-release Status "${tpBefore[2]}" != after_cutoff (nothing public the day before)`);
-  if (!String(tpFirst[4]).includes("22768.866")) throw new Error(`three-point first-release value "${tpFirst[4]}" != 22768.866`);
-  if (tpFirst[5] !== "2024-04-25") throw new Error(`three-point first-release confirmed date "${tpFirst[5]}" != 2024-04-25`);
-  if (!String(tpRev[4]).includes("22749.846")) throw new Error(`three-point revision value "${tpRev[4]}" != 22749.846`);
-  if (tpRev[5] !== "2024-05-30") throw new Error(`three-point revision confirmed date "${tpRev[5]}" != 2024-05-30`);
+  if (!String(tpFirst[4]).includes(PINS.u14.firstValue)) throw new Error(`three-point first-release value "${tpFirst[4]}" != ${PINS.u14.firstValue}`);
+  if (tpFirst[5] !== PINS.u14.firstDate) throw new Error(`three-point first-release confirmed date "${tpFirst[5]}" != ${PINS.u14.firstDate}`);
+  if (!String(tpRev[4]).includes(PINS.u14.revValue)) throw new Error(`three-point revision value "${tpRev[4]}" != ${PINS.u14.revValue}`);
+  if (tpRev[5] !== PINS.u14.revDate) throw new Error(`three-point revision confirmed date "${tpRev[5]}" != ${PINS.u14.revDate}`);
   const metrics = await visibleText(page, '[data-testid="stMetric"]');
-  if (!metrics.includes("Verified revision") || !metrics.includes("-19.020")) throw new Error(`verified-revision metric missing or != -19.020: "${metrics}"`);
-  observations.push({ u14ThreePoint: { period: "2024-01-01", ariaRowCount: tpGrid.ariaRowCount, firstValue: tpFirst[4], revisionValue: tpRev[4], verifiedDelta: "-19.020" } });
+  if (!metrics.includes("Verified revision") || !metrics.includes(PINS.u14.delta)) throw new Error(`verified-revision metric missing or != ${PINS.u14.delta}: "${metrics}"`);
+  observations.push({ u14ThreePoint: { period: PINS.u14.threePointPeriod, ariaRowCount: tpGrid.ariaRowCount, firstValue: tpFirst[4], revisionValue: tpRev[4], verifiedDelta: PINS.u14.delta } });
   await fullShot(page, `${name}-step1-confirmed-releases-three-point`, shots);
   steps.push("gdpc1-confirmed-marks-separate+three-point-verified-exact-delta");
 
@@ -4636,7 +4917,7 @@ async function runU14Session(browser, name) {
   // every period not_yet_visible, named Excluded (never zero-filled). This is the
   // STORED-vintage archive view, explicitly NOT confirmed public availability.
   const reqBeforeArchive = apiRequests;
-  await setArchiveCutoff(page, "2023-04-26", "u14-archive-before", (g) => g.rows.length > 0 && g.rows.every((r) => r[4] === "not_yet_visible"));
+  await setArchiveCutoff(page, PINS.u14.archiveBefore, "u14-archive-before", (g) => g.rows.length > 0 && g.rows.every((r) => r[4] === "not_yet_visible"));
   if (apiRequests !== reqBeforeArchive) throw new Error(`archive cutoff cost ${apiRequests - reqBeforeArchive} extra API requests (archive view must be cache-neutral)`);
   const archBefore = await readGridByHeaders(page, ARCHIVE_HISTORY_HEADERS, "u14-archive-before-grid");
   if (archBefore.ariaRowCount !== expProv.groups + 1) throw new Error(`archive-before aria-rowcount ${archBefore.ariaRowCount} != ${expProv.groups} + 1 header (every period named)`);
@@ -4650,14 +4931,14 @@ async function runU14Session(browser, name) {
   // commit is confirmed by the painted rows flipping not_yet_visible -> ok. The pilot
   // 2024Q1 archive value (23115.975 at the latest stored vintage) is proven precisely
   // in scripts/u14_acceptance.py; here the grid is 319 rows (vertically virtualized).
-  await setArchiveCutoff(page, "2026-12-16", "u14-archive-today", (g) => g.rows.length > 0 && g.rows.every((r) => r[4] === "ok"));
+  await setArchiveCutoff(page, PINS.u14.archiveToday, "u14-archive-today", (g) => g.rows.length > 0 && g.rows.every((r) => r[4] === "ok"));
   const archToday = await readGridByHeaders(page, ARCHIVE_HISTORY_HEADERS, "u14-archive-today-grid");
   if (archToday.ariaRowCount !== expProv.groups + 1) throw new Error(`archive-today aria-rowcount ${archToday.ariaRowCount} != ${expProv.groups} + 1 header`);
   for (const row of archToday.rows) {
     if (row[4] !== "ok") throw new Error(`archive-today Status "${row[4]}" != ok`);
     if (!String(row[7]).includes("://")) throw new Error(`archive Source link not retained: "${row[7]}"`);
   }
-  observations.push({ u14ArchiveView: { beforeCutoff: "2023-04-26", beforeStatus: "not_yet_visible", todayCutoff: "2026-12-16", todayStatus: "ok", archiveAriaRowCount: archToday.ariaRowCount, extraApiRequests: apiRequests - reqBeforeArchive } });
+  observations.push({ u14ArchiveView: { beforeCutoff: PINS.u14.archiveBefore, beforeStatus: "not_yet_visible", todayCutoff: PINS.u14.archiveToday, todayStatus: "ok", archiveAriaRowCount: archToday.ariaRowCount, extraApiRequests: apiRequests - reqBeforeArchive } });
   await fullShot(page, `${name}-step2-archive-view`, shots);
   steps.push("archive-view-stored-vintage-not-public-before-excluded-today-revised");
 
@@ -4694,7 +4975,7 @@ async function runU14Session(browser, name) {
   const mobExc = await page.locator('[data-testid="stException"]').count();
   if (mobExc > 0) throw new Error("stException on mobile u14 panel");
   const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
-  await page.screenshot({ path: mobileShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobileShot, fullPage: false });
   shots.push(mobileShot);
   observations.push({ u14MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
   await page.setViewportSize(DESKTOP);
@@ -4791,13 +5072,13 @@ async function runU15Session(browser, name) {
   // Indexed: one common base 1960; both == 100; ys match the independent calc.
   const pair = ["USA", "CHN"];
   const gdpExp = await indexedExpectation("gdp_real_level", pair);
-  if (gdpExp.base !== "1960-01-01") throw new Error(`GDP earliest eligible base ${gdpExp.base} != 1960-01-01`);
-  if (gdpExp.bases.length < 10) throw new Error(`GDP USA+CHN common bases ${gdpExp.bases.length} < 10`);
+  if (gdpExp.base !== PINS.u15.gdpBase) throw new Error(`GDP earliest eligible base ${gdpExp.base} != ${PINS.u15.gdpBase}`);
+  if (gdpExp.bases.length < PINS.u15.minCommonBases) throw new Error(`GDP USA+CHN common bases ${gdpExp.bases.length} < ${PINS.u15.minCommonBases}`);
   const reqBeforeIdx = apiRequests;
   await setValueMode(page, "Indexed (base = 100)", observations, "u15-gdp-indexed", { expect: "indexed" });
   if (apiRequests !== reqBeforeIdx) throw new Error(`GDP indexed toggle cost ${apiRequests - reqBeforeIdx} extra API requests (must be cache-neutral)`);
   const gdpIdx = await extractComparisonChart(page, VIEW_KEYS.Line);
-  if (gdpIdx.yaxisTitle !== "Index (1960-01-01 = 100)") throw new Error(`GDP indexed y-axis "${gdpIdx.yaxisTitle}" != Index (1960-01-01 = 100)`);
+  if (gdpIdx.yaxisTitle !== `Index (${PINS.u15.gdpBase} = 100)`) throw new Error(`GDP indexed y-axis "${gdpIdx.yaxisTitle}" != Index (${PINS.u15.gdpBase} = 100)`);
   for (const at of gdpIdx.traces.filter(isAnalytical)) {
     const e = gdpExp.traces.find((x) => x.country === at.name);
     if (!sameJson(at.x, e.xs)) throw new Error(`GDP indexed ${at.name}: xs != served grid`);
@@ -4809,27 +5090,27 @@ async function runU15Session(browser, name) {
   observations.push({ u15GdpIndex: { base: gdpExp.base, commonBases: gdpExp.bases.length, baseValues: gdpExp.baseValues, bothAtBase100: true, extraApiRequests: apiRequests - reqBeforeIdx } });
   await chartShot(page, VIEW_KEYS.Line, `${name}-gdp-us-chn-indexed`, shots);
   await fullShot(page, `${name}-gdp-us-chn-indexed-full`, shots);
-  steps.push("gdp-us-chn-index-base-1960-both-100-handpins");
+  steps.push(`gdp-us-chn-index-base-${PINS.u15.gdpBase.slice(0, 4)}-both-100-handpins`);
 
   // GDP coverage expander: 2 economies, the source code, 66 observed years each.
   let gdpCovExp = await openExpanderByTitle(page, "GDP-level coverage");
   const gdpCovText = await gdpCovExp.innerText();
   if (!gdpCovText.includes("NY.GDP.MKTP.KN")) throw new Error("GDP coverage expander missing source code");
   let gdpCovRows = Number(await gdpCovExp.locator('[role="grid"]').first().evaluate((el) => el.getAttribute("aria-rowcount")));
-  if (gdpCovRows !== 3) throw new Error(`GDP coverage aria-rowcount ${gdpCovRows} != 2 economies + header`);
-  observations.push({ u15GdpCoverage: { economies: 2, ariaRowCount: gdpCovRows } });
+  if (gdpCovRows !== pair.length + 1) throw new Error(`GDP coverage aria-rowcount ${gdpCovRows} != ${pair.length} economies + header`);
+  observations.push({ u15GdpCoverage: { economies: pair.length, ariaRowCount: gdpCovRows } });
   await fullShot(page, `${name}-gdp-coverage`, shots);
-  steps.push("gdp-coverage-table-2-economies");
+  steps.push(`gdp-coverage-table-${pair.length}-economies`);
 
   // All 10 economies mapped: All covered -> 10 indexed traces, coverage 10 rows.
   await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "u15-gdp-all", { lineChart: false });
-  await waitComparisonLine(page, 10, "u15-gdp-all");
+  await waitComparisonLine(page, REGISTERED.length, "u15-gdp-all");
   gdpCovExp = await openExpanderByTitle(page, "GDP-level coverage");
   gdpCovRows = Number(await gdpCovExp.locator('[role="grid"]').first().evaluate((el) => el.getAttribute("aria-rowcount")));
-  if (gdpCovRows !== 11) throw new Error(`GDP all-covered coverage aria-rowcount ${gdpCovRows} != 10 + header`);
-  observations.push({ u15GdpAllEconomies: { count: 10, coverageAriaRowCount: gdpCovRows } });
+  if (gdpCovRows !== REGISTERED.length + 1) throw new Error(`GDP all-covered coverage aria-rowcount ${gdpCovRows} != ${REGISTERED.length} + header`);
+  observations.push({ u15GdpAllEconomies: { count: REGISTERED.length, coverageAriaRowCount: gdpCovRows } });
   await fullShot(page, `${name}-gdp-all-10`, shots);
-  steps.push("gdp-all-10-economies-mapped");
+  steps.push(`gdp-all-${REGISTERED.length}-economies-mapped`);
 
   // --- International rates: 10 source-verified month-end series ---
   await selectIndicator(page, "Policy rate (international)");
@@ -4843,7 +5124,7 @@ async function runU15Session(browser, name) {
   // Raw mode: 10 month-end traces; the convention caption is visible.
   await setValueMode(page, "Raw values", observations, "u15-rate-raw", { expect: "raw" });
   await pressPreset(page, PRESETS[2].label, REGISTERED, observations, "u15-rate-all");
-  await waitComparisonLine(page, 10, "u15-rate-raw");
+  await waitComparisonLine(page, REGISTERED.length, "u15-rate-raw");
   const rateCaps = (await visibleCaptions(page)).map(normText);
   if (!rateCaps.some((t) => t.includes("Month-end (end of period)"))) throw new Error("rate month-end convention caption missing");
   const rateChart = await extractComparisonChart(page, VIEW_KEYS.Line);
@@ -4853,9 +5134,9 @@ async function runU15Session(browser, name) {
     if (!sameJson(at.x, rows.map((r) => r.period)) || !sameJson(at.y, rows.map((r) => r.value)))
       throw new Error(`rate raw ${at.name}: line data != served grid`);
   }
-  observations.push({ u15RateRaw: { economies: 10, yaxisTitle: rateChart.yaxisTitle } });
+  observations.push({ u15RateRaw: { economies: REGISTERED.length, yaxisTitle: rateChart.yaxisTitle } });
   await chartShot(page, VIEW_KEYS.Line, `${name}-rate-pilot-raw`, shots);
-  steps.push("rate-10-month-end-series-raw-api-identity");
+  steps.push(`rate-${REGISTERED.length}-month-end-series-raw-api-identity`);
 
   // Rate definitions expander: pilot caveats, coverage 10 rows, DEU gap, BIS US.
   const rateExp = await openExpanderByTitle(page, "International rate pilot");
@@ -4871,7 +5152,7 @@ async function runU15Session(browser, name) {
     if (!rateExpText.includes(needle)) throw new Error(`rate definitions expander missing: "${needle}"`);
   }
   const rateCovRows = Number(await rateExp.locator('[role="grid"]').first().evaluate((el) => el.getAttribute("aria-rowcount")));
-  if (rateCovRows !== 11) throw new Error(`rate coverage aria-rowcount ${rateCovRows} != 10 + header`);
+  if (rateCovRows !== REGISTERED.length + 1) throw new Error(`rate coverage aria-rowcount ${rateCovRows} != ${REGISTERED.length} + header`);
   observations.push({ u15RateDefinitions: { coverageAriaRowCount: rateCovRows, deuGap: true, neverSpliced: true, bisUsNotFedfunds: true } });
   await fullShot(page, `${name}-rate-definitions`, shots);
   steps.push("rate-definitions-coverage-deu-gap-bis-us-distinct");
@@ -4883,13 +5164,13 @@ async function runU15Session(browser, name) {
   await page.setViewportSize(MOBILE);
   await page.waitForTimeout(1500);
   const mobGdp = await extractComparisonChart(page, VIEW_KEYS.Line);
-  if (mobGdp.yaxisTitle !== "Index (1960-01-01 = 100)") throw new Error("mobile GDP indexed y-axis incorrect");
+  if (mobGdp.yaxisTitle !== `Index (${PINS.u15.gdpBase} = 100)`) throw new Error(`mobile GDP indexed y-axis "${mobGdp.yaxisTitle}" != Index (${PINS.u15.gdpBase} = 100)`);
   let overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
   if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u15 mobile GDP horizontal overflow: ${JSON.stringify(overflow)}`);
   let mobExc = await page.locator('[data-testid="stException"]').count();
   if (mobExc > 0) throw new Error("stException on mobile GDP comparison");
   const mobGdpShot = path.join(EVID_DIR, `${name}-mobile-gdp-390x844.png`);
-  await page.screenshot({ path: mobGdpShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobGdpShot, fullPage: false });
   shots.push(mobGdpShot);
   observations.push({ u15MobileGdp: MOBILE, ...overflow, stExceptionWidgets: mobExc });
   await chartShot(page, VIEW_KEYS.Line, `${name}-mobile-gdp-indexed`, shots);
@@ -4903,7 +5184,7 @@ async function runU15Session(browser, name) {
   mobExc = await page.locator('[data-testid="stException"]').count();
   if (mobExc > 0) throw new Error("stException on mobile rate panel");
   const mobRateShot = path.join(EVID_DIR, `${name}-mobile-rate-390x844.png`);
-  await page.screenshot({ path: mobRateShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobRateShot, fullPage: false });
   shots.push(mobRateShot);
   observations.push({ u15MobileRate: MOBILE, ...overflow, stExceptionWidgets: mobExc });
   await page.setViewportSize(DESKTOP);
@@ -5106,7 +5387,7 @@ async function assertOverviewFallbackUnderPlotlyBlock(browser, name, shots, obse
   const exc = await page.locator('[data-testid="stException"]').count();
   const plotly = await page.locator(".js-plotly-plot:visible").count();
   const file = path.join(EVID_DIR, `${name}-overview-plotly-blocked.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  if (!NO_CAPTURE) await page.screenshot({ path: file, fullPage: true });
   shots.push(file);
   observations.push({
     u16PlotlyBlockedFallback: { preamble, valueBullets, plotlyVisible: plotly, stExceptionWidgets: exc, consoleErrors: rec.consoleErrors.length, pageErrors: rec.pageErrors.length },
@@ -5159,14 +5440,14 @@ async function runU16Session(browser, name) {
   if (!sparkGlyphs) throw new Error("u16 overview: no decorative unicode sparkline caption rendered");
   observations.push({ u16OverviewSparkline: sparkGlyphs });
   await assertTextSummary(page, OVERVIEW_TAB, observations, { requireValue: true });
-  await assertTrendCharts(page, "u16-USA", 4, observations);
+  await assertTrendCharts(page, "u16-USA", USA_CARDS.filter((c) => c.value !== "Unavailable").length, observations);
   await fullShot(page, `${name}-overview-desktop-after`, shots);
   steps.push("overview-four-cards+dates-above-fold+sparkline+native-first");
 
   // --- (2) Missing rates: BRA policy rate is an explicit Unavailable card ---
   await selectEconomy(page, "BRA");
   await assertOverviewCards(page, "u16-BRA", BRA_CARDS, observations);
-  await assertTrendCharts(page, "u16-BRA", 3, observations);
+  await assertTrendCharts(page, "u16-BRA", BRA_CARDS.filter((c) => c.value !== "Unavailable").length, observations);
   await fullShot(page, `${name}-overview-bra-unavailable`, shots);
   await selectEconomy(page, "USA");
   await assertOverviewCards(page, "u16-USA-restored", USA_CARDS, observations);
@@ -5203,7 +5484,7 @@ async function runU16Session(browser, name) {
   const mobExc = await page.locator('[data-testid="stException"]').count();
   if (mobExc > 0) throw new Error("u16 mobile: stException on the overview mode entry");
   const mobShot = path.join(EVID_DIR, `${name}-overview-mobile-after.png`);
-  await page.screenshot({ path: mobShot, fullPage: false });
+  if (!NO_CAPTURE) await page.screenshot({ path: mobShot, fullPage: false });
   shots.push(mobShot);
   observations.push({ u16MobileOverview: MOBILE, ...overflow, inlineDefault, stExceptionWidgets: mobExc });
   await page.setViewportSize(DESKTOP);
@@ -5215,9 +5496,9 @@ async function runU16Session(browser, name) {
   await selectCountry(page, "BRA");
   const surveyRows = await apiObs("account_ownership_pct", "BRA");
   const surveyObserved = surveyRows.filter((r) => r.value !== null).length;
-  if (surveyObserved !== 5) throw new Error(`u16 BRA survey observed ${surveyObserved} != 5`);
+  if (surveyObserved !== PINS.survey.observedValues) throw new Error(`u16 BRA survey observed ${surveyObserved} != ${PINS.survey.observedValues}`);
   const surveyBridges = expectedBridges(surveyRows).length;
-  if (surveyBridges !== 4) throw new Error(`u16 BRA survey expected bridges ${surveyBridges} != 4`);
+  if (surveyBridges !== PINS.survey.bridgesPerCountry) throw new Error(`u16 BRA survey expected bridges ${surveyBridges} != ${PINS.survey.bridgesPerCountry}`);
   const countryChart = () => extractComparisonChart(page, "country-view-chart");
   const waitBridges = (n) => page.waitForFunction((count) => {
     const el = document.querySelector(".st-key-country-view-chart .js-plotly-plot");
@@ -5247,21 +5528,21 @@ async function runU16Session(browser, name) {
   if (!sameJson(opTraces[0].x, surveyRows.map((r) => r.period)) || !sameJson(opTraces[0].y, surveyRows.map((r) => r.value)))
     throw new Error("u16 BRA observed: trace data differs from the served grid");
   const observedPoints = opTraces[0].y.filter((v) => v !== null).length;
-  if (observedPoints !== 5) throw new Error(`u16 BRA observed points ${observedPoints} != 5`);
+  if (observedPoints !== PINS.survey.observedValues) throw new Error(`u16 BRA observed points ${observedPoints} != ${PINS.survey.observedValues}`);
   if (cc.traces.filter(isBridge).length !== 0) throw new Error("u16 BRA observed: unexpected bridges");
   // Connect All: exactly FOUR dashed visual-only bridges between genuine endpoints.
   await setInlineDisplayMode(page, "Connect All Observations", observations, "u16-bra-connect-all");
-  await waitBridges(4);
+  await waitBridges(PINS.survey.bridgesPerCountry);
   cc = await countryChart();
   const gotBridges = cc.traces.filter(isBridge).map((b) => ({ x: b.x, y: b.y })).sort((a, b) => (a.x[0] < b.x[0] ? -1 : 1));
   if (!sameJson(gotBridges, expectedBridges(surveyRows))) throw new Error("u16 BRA connect-all bridges != API-derived genuine endpoints");
   for (const b of cc.traces.filter(isBridge)) {
     if (b.dash !== "dash" || b.showlegend !== false || b.hoverinfo !== "skip") throw new Error("u16 BRA bridge not visual-only dashed");
   }
-  observations.push({ u16BrazilSurvey: { observed: surveyObserved, grid: surveyRows.length, bridgesObserved: 0, bridgesContinuous: 0, bridgesConnectAll: 4 } });
+  observations.push({ u16BrazilSurvey: { observed: surveyObserved, grid: surveyRows.length, bridgesObserved: 0, bridgesContinuous: 0, bridgesConnectAll: PINS.survey.bridgesPerCountry } });
   await chartShot(page, "country-view-chart", `${name}-bra-connect-all-bridges`, shots);
   await setInlineDisplayMode(page, "Continuous Segments", observations, "u16-bra-restore");
-  steps.push("brazil-5-point-0-0-4-bridges-preserved");
+  steps.push(`brazil-${PINS.survey.observedValues}-point-0-0-${PINS.survey.bridgesPerCountry}-bridges-preserved`);
 
   // --- (5) Mixed latest dates: cpi latest-available names each economy's date ---
   await clickTab(page, COMPARISON_TAB, `${name}-comparison-cpi`, shots, observations, { checkSummary: true });
@@ -5273,8 +5554,8 @@ async function runU16Session(browser, name) {
   if (!cpiCaps.some((t) => t === normText(LATEST_AVAILABLE_NOTE))) throw new Error("u16 cpi: latest-available note missing");
   const mixed = cpiCaps.find((t) => t.includes("Latest available dates differ:"));
   if (!mixed) throw new Error("u16 cpi: mixed latest-date notice missing");
-  if (!mixed.includes("USA 2024-01-01") || !mixed.includes("2025-01-01"))
-    throw new Error(`u16 cpi: mixed-date notice does not name the differing dates: "${mixed}"`);
+  if (!mixed.includes(`USA ${PINS.u05.usaCpiLatest}`) || !mixed.includes(PINS.u05.otherCpiLatest))
+    throw new Error(`u16 cpi: mixed-date notice does not name the differing dates (USA ${PINS.u05.usaCpiLatest} / ${PINS.u05.otherCpiLatest}): "${mixed}"`);
   observations.push({ u16MixedLatestDates: mixed });
   await fullShot(page, `${name}-cpi-mixed-latest-dates`, shots);
   await setKeyedCheckbox(page, "comparison-latest-available-cpi_inflation", false, observations, "u16-cpi-common");
@@ -5400,6 +5681,101 @@ async function runU16Session(browser, name) {
   };
 }
 
+// U16.2 ADDITIVE session (env-gated, default OFF): the sanitized database
+// sentinel panel at the BOTTOM of the Provenance tab. Expands the "Database
+// sentinel" expander, asserts the operator alias plus (when pinned non-null)
+// the normalized-observation count and the alembic head, and verifies the
+// sanitization contract (no connection URL, no password, host TAIL only, no
+// degraded-unavailable note). Collapses the panel again afterwards. With
+// MACROPULSE_SMOKE_SENTINEL unset this session never runs and the 19 core
+// sessions + their pass gate are unchanged.
+async function runSentinelSession(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+
+  log(`session ${name} (db-sentinel): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance`, shots, observations, { checkSummary: true });
+  const exp = page.locator('[data-testid="stExpander"]').filter({ hasText: "Database sentinel" }).first();
+  await exp.waitFor({ timeout: STEP_TIMEOUT });
+  await exp.scrollIntoViewIfNeeded();
+  // Streamlit clips collapsed expander content inside a zero-height wrapper;
+  // the authoritative open signal is <details open> (the U16 lesson).
+  const sentinelDetailsOpen = () => {
+    const el = [...document.querySelectorAll('[data-testid="stExpander"]')].find((e) => (e.textContent || "").includes("Database sentinel"));
+    const d = el && el.querySelector("details");
+    return !!d && d.hasAttribute("open");
+  };
+  if (!(await page.evaluate(sentinelDetailsOpen))) {
+    await exp.locator("summary").click();
+    await page.waitForFunction(sentinelDetailsOpen, null, { timeout: STEP_TIMEOUT });
+  }
+  const jsonEl = exp.locator('[data-testid="stJson"]').first();
+  await jsonEl.waitFor({ state: "attached", timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1200);
+  const raw = await jsonEl.innerText();
+  const panelText = await exp.innerText();
+  if (/Database sentinel unavailable/i.test(panelText)) throw new Error("sentinel panel degraded to the unavailable note");
+  // st.json renders the flat sentinel dict; parse it directly when the viewer
+  // text is clean JSON, else extract each field from the rendered key/value
+  // markup. Either way the SAME pinned expectations are asserted.
+  let parsed = null;
+  try { parsed = JSON.parse(raw); } catch { /* viewer markup: per-field fallback */ }
+  const field = (key) => {
+    if (parsed && key in parsed) return parsed[key];
+    const m = raw.match(new RegExp(`"${key}"\\s*:\\s*(?:"([^"]*)"|([-0-9.eE+]+))`));
+    if (!m) return undefined;
+    return m[1] !== undefined ? m[1] : Number(m[2]);
+  };
+  const alias = field("alias");
+  const count = field("normalized_observations");
+  const head = field("alembic_head");
+  if (alias !== PINS.sentinel.alias) throw new Error(`sentinel alias "${alias}" != pinned "${PINS.sentinel.alias}"`);
+  if (PINS.sentinel.normalizedObservations !== null && count !== PINS.sentinel.normalizedObservations)
+    throw new Error(`sentinel normalized_observations ${count} != pinned ${PINS.sentinel.normalizedObservations}`);
+  if (PINS.sentinel.alembicHead !== null && head !== PINS.sentinel.alembicHead)
+    throw new Error(`sentinel alembic_head "${head}" != pinned "${PINS.sentinel.alembicHead}"`);
+  // Sanitization contract: never a connection URL, never a password, host TAIL
+  // only (<= 12 chars). The full panel text is scanned, not just the JSON.
+  if (/postgres(ql)?:\/\//i.test(panelText)) throw new Error("sentinel panel leaked a connection URL");
+  if (/password/i.test(panelText)) throw new Error("sentinel panel leaked a password field");
+  const hostTail = field("host_tail");
+  if (typeof hostTail === "string" && hostTail.length > 12) throw new Error(`sentinel host_tail longer than 12 chars (${hostTail.length})`);
+  observations.push({ dbSentinel: { alias, normalizedObservations: count === undefined ? null : count, alembicHead: head === undefined ? null : head, hostTailLength: typeof hostTail === "string" ? hostTail.length : null, sanitized: true } });
+  steps.push("sentinel-alias-count-head-sanitized");
+  // Collapse again: the panel is collapsible and leaves the tab as found.
+  await exp.locator("summary").click();
+  await page.waitForFunction(() => {
+    const el = [...document.querySelectorAll('[data-testid="stExpander"]')].find((e) => (e.textContent || "").includes("Database sentinel"));
+    const d = el && el.querySelector("details");
+    return !!d && !d.hasAttribute("open");
+  }, null, { timeout: STEP_TIMEOUT });
+  steps.push("sentinel-collapsed-again");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "db-sentinel",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // Per-mode pass criteria. Normal sessions must have zero uncaught page errors.
 // The asset-block session deliberately breaks a frontend asset, so its
 // invariant is "readable fallback survives + no stException", and the blocked
@@ -5491,6 +5867,8 @@ function sessionPassed(r) {
     // research results-before-tables with byte-identical exports, the collapsed
     // provenance full-vintage table, and a blocked-Plotly-bundle fallback check.
     results.push(await runU16Session(browser, "u16-dashboard-ux"));
+    // U16.2 ADDITIVE (env-gated, default OFF): the sanitized DB sentinel panel.
+    if (SENTINEL) results.push(await runSentinelSession(browser, "db-sentinel"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -5511,6 +5889,7 @@ function sessionPassed(r) {
     );
   }
   if (results.length < 19) failed = true; // a session never completed
+  if (SENTINEL && results.length < 20) failed = true; // the gated sentinel session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -5537,6 +5916,8 @@ function sessionPassed(r) {
     u14Gdpc1Flow: results.some((r) => r.mode === "u14-gdpc1"),
     u15GdpRatesFlow: results.some((r) => r.mode === "u15-gdp-rates"),
     u16DashboardUxFlow: results.some((r) => r.mode === "u16-dashboard-ux"),
+    sentinelPanel: results.some((r) => r.mode === "db-sentinel"),
+    pinsFile: process.env.MACROPULSE_SMOKE_PINS || null,
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,

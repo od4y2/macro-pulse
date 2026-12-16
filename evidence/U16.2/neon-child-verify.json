@@ -1,0 +1,16 @@
+{
+ "alembic": "c9af6b543047",
+ "all_passed": true,
+ "branch_id": "br-icy-night-b5mplcsr",
+ "branch_name": "macropulse-u16-2-staging",
+ "host_tail": "-2.aws.neon.tech",
+ "parent": "br-green-leaf-b5prdn7n",
+ "preserved_md5": "e0598b21333af5062a36ecbf6aaf8af6",
+ "snapshot_checks": {
+  "alembic": true,
+  "preserved_md5": true,
+  "tables": true,
+  "total_n": true
+ },
+ "total_n": 8420
+}

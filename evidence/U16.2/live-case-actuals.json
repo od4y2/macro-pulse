@@ -1,0 +1,242 @@
+{
+ "all_passed": true,
+ "gdpc1_revision": {
+  "api_chain": [
+   [
+    "2026-10-29",
+    "24611.077"
+   ],
+   [
+    "2026-11-25",
+    "24665.201"
+   ]
+  ],
+  "expected_chain": [
+   [
+    "2026-10-29",
+    "24611.077"
+   ],
+   [
+    "2026-11-25",
+    "24665.201"
+   ]
+  ],
+  "note": "release_calendar has no API endpoint; calendar verified via SQL in live-case-expected.json; API release_time checked per vintage.",
+  "passed": true,
+  "release_time_equals_vintage": true
+ },
+ "missingness": {
+  "null_values_by_indicator": [
+   [
+    "account_ownership_pct",
+    610
+   ],
+   [
+    "cpi_inflation",
+    49
+   ],
+   [
+    "digital_payments_made_pct",
+    625
+   ],
+   [
+    "gdp_real_growth",
+    10
+   ],
+   [
+    "health_expenditure_pct_gdp",
+    417
+   ],
+   [
+    "internet_users_pct",
+    311
+   ],
+   [
+    "mobile_subscriptions_per100",
+    136
+   ],
+   [
+    "neet_rate",
+    449
+   ],
+   [
+    "tertiary_enrollment",
+    393
+   ],
+   [
+    "unemployment_rate",
+    310
+   ],
+   [
+    "youth_unemployment_rate",
+    310
+   ]
+  ],
+  "passed": true,
+  "usa_policy_rows_2025_2026": 21
+ },
+ "non_us_policy": {
+  "api_definition_fields": [
+   "name",
+   "unit"
+  ],
+  "definitions_match": true,
+  "full_definitions": "rendered expander text, CHN+BRA (browser evidence)",
+  "passed": true,
+  "series": {
+   "BRA": [
+    [
+     "2026-11-01",
+     "13.75"
+    ],
+    [
+     "2026-10-01",
+     "13.75"
+    ],
+    [
+     "2026-09-01",
+     "13.75"
+    ],
+    [
+     "2026-08-01",
+     "14.0"
+    ],
+    [
+     "2026-07-01",
+     "14.25"
+    ],
+    [
+     "2026-06-01",
+     "14.25"
+    ],
+    [
+     "2026-05-01",
+     "14.5"
+    ],
+    [
+     "2026-04-01",
+     "14.5"
+    ],
+    [
+     "2026-03-01",
+     "14.75"
+    ],
+    [
+     "2026-02-01",
+     "15.0"
+    ],
+    [
+     "2026-01-01",
+     "15.0"
+    ],
+    [
+     "2025-12-01",
+     "15.0"
+    ]
+   ],
+   "CHN": [
+    [
+     "2026-11-01",
+     "3.0"
+    ],
+    [
+     "2026-10-01",
+     "3.0"
+    ],
+    [
+     "2026-09-01",
+     "3.0"
+    ],
+    [
+     "2026-08-01",
+     "3.0"
+    ],
+    [
+     "2026-07-01",
+     "3.0"
+    ],
+    [
+     "2026-06-01",
+     "3.0"
+    ],
+    [
+     "2026-05-01",
+     "3.0"
+    ],
+    [
+     "2026-04-01",
+     "3.0"
+    ],
+    [
+     "2026-03-01",
+     "3.0"
+    ],
+    [
+     "2026-02-01",
+     "3.0"
+    ],
+    [
+     "2026-01-01",
+     "3.0"
+    ],
+    [
+     "2025-12-01",
+     "3.0"
+    ]
+   ]
+  }
+ },
+ "regression_chn_on_year_index": {
+  "expected": {
+   "intercept": -2420.295322977822,
+   "r2": 0.7520576807979086,
+   "slope": 157.98212751826125
+  },
+  "intercept": -2420.2953229778213,
+  "passed": true,
+  "r2": 0.7520576807979085,
+  "slope": 157.98212751826122
+ },
+ "usa_2025_full_year_mean": {
+  "expected": {
+   "mean": "4.2125",
+   "n": 12
+  },
+  "mean": "4.2125",
+  "n": 12,
+  "passed": true
+ },
+ "usa_chn_base100": {
+  "base_year": "1960-01-01",
+  "common_years": 66,
+  "first_last": {
+   "CHN": [
+    100.0,
+    12049.075093777876
+   ],
+   "USA": [
+    100.0,
+    676.808045539138
+   ]
+  },
+  "passed": true,
+  "tolerance": "rel_tol=1e-9 (API serves float64; expected is Decimal)"
+ },
+ "usa_sep_2026": {
+  "api_rows": [
+   [
+    "2026-09-01",
+    "2026-10-01",
+    "3.75"
+   ]
+  ],
+  "expected_rows": [
+   [
+    "2026-09-01",
+    "2026-10-01",
+    "3.75"
+   ]
+  ],
+  "passed": true
+ }
+}

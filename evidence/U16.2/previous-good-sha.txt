@@ -1,0 +1,19 @@
+U16.2 previous good SHA / rollback target (U16, verified remote):
+9f9482a3ecc3758478b49225e9d66be560d1833e
+
+Verified at checkpoint preflight (2026-12-17 local):
+- git rev-parse HEAD == 9f9482a3ecc3758478b49225e9d66be560d1833e
+- git ls-remote origin refs/heads/innovationlab-upgrade == same SHA
+- annotated tag macropulse/r20261215a/U16 remote object 1f9d1d974107e522ad48aa745cf8d591503f0f58,
+  peeled ^{} == 9f9482a3ecc3758478b49225e9d66be560d1833e (unmoved)
+- tag macropulse/r20261215a/U16.2 absent locally and remotely before this checkpoint
+  (git ls-remote --tags exit 0, lookup succeeded; U16.1 was a read-only audit, no tag by design)
+
+U16.1 audit artifacts (scripts/u16_1_parity_audit.py, evidence/U16.1/) were accepted
+without a code checkpoint; they are included in the U16.2 commit because
+scripts/u16_2_staging_union.py imports the audit module. The U16.1 cloud/*.png captures
+predate the current no-capture directive and are preserved as accepted audit evidence
+(audit-report.md cites them); U16.2 itself produced zero screenshots/traces/video.
+
+Remote status at write time: PENDING (push + tag verification recorded in the external
+receipt ~/.local/state/macropulse/r20261215a/U16.2/receipt.txt after the guarded push).

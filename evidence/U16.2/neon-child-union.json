@@ -1,0 +1,174 @@
+{
+ "all_passed": true,
+ "apply": {
+  "inserted": 7645,
+  "payload_sha256": "c2d0ca1cca93fce14c9e86642115acc6f51d740fc2199c45f4695ea372b4cd9e",
+  "skipped": 0
+ },
+ "aux": {
+  "batches_inserted": 42,
+  "batches_local_rows": 42,
+  "containment": {
+   "derived_metrics": {
+    "local_subset": true,
+    "neon_subset": true,
+    "staging_n": 3534
+   },
+   "indicators": {
+    "local_subset": true,
+    "neon_subset": true,
+    "staging_n": 15
+   },
+   "release_calendar": {
+    "local_subset": true,
+    "neon_subset": true,
+    "staging_n": 15
+   }
+  },
+  "countries_inserted": 0,
+  "derived_inserted": 0,
+  "derived_local_rows": 9,
+  "indicators_inserted": 0,
+  "metric_versions_inserted": 0,
+  "not_unioned": {
+   "reason": "event/AI-evidence logs need observation-id remap design; Neon briefing base retained; AI generation stays disabled in smoke; disclosed limitation, no invented rows.",
+   "tables": [
+    "briefing_runs",
+    "briefing_claims",
+    "refresh_runs",
+    "data_quality_flags"
+   ]
+  },
+  "raw_inserted": 10060,
+  "raw_local_rows": 10060,
+  "release_calendar_inserted": 15,
+  "release_calendar_local_rows": 15
+ },
+ "aux_rerun_inserts": {
+  "batches_inserted": 0,
+  "countries_inserted": 0,
+  "derived_inserted": 0,
+  "indicators_inserted": 0,
+  "metric_versions_inserted": 0,
+  "raw_inserted": 0,
+  "release_calendar_inserted": 0
+ },
+ "conflicts": 0,
+ "ddl_equal_to_local": {
+  "columns": true,
+  "enums": true,
+  "fks": true,
+  "indexes": true,
+  "sequences": true
+ },
+ "dims_inserted": {
+  "countries": 0,
+  "indicators": 0
+ },
+ "drill": {
+  "manifest_absent": true,
+  "raised": "fail_after drill: rollback after 100",
+  "rolled_back": true,
+  "rows_after": 8420,
+  "rows_before": 8420
+ },
+ "gdpc1_chains": {
+  "local_eq_staging": true,
+  "n_local": 638,
+  "n_neon": 0,
+  "n_staging": 638,
+  "neon_subset_of_staging": true
+ },
+ "guards": {
+  "cross_store_ref_mismatch": 0,
+  "none_vs_value_shared": 0,
+  "shared_keys": 8126
+ },
+ "inserts_from_local": 7645,
+ "inserts_from_neon": 294,
+ "phase": "union",
+ "refs_remapped": 15,
+ "rerun": {
+  "inserted": 0,
+  "skipped": 7645
+ },
+ "sequences": [
+  [
+   "briefing_claims_id_seq",
+   5532,
+   true
+  ],
+  [
+   "briefing_runs_id_seq",
+   16,
+   true
+  ],
+  [
+   "data_quality_flags_id_seq",
+   null,
+   false
+  ],
+  [
+   "derived_metrics_id_seq",
+   5566,
+   true
+  ],
+  [
+   "metric_versions_id_seq",
+   5561,
+   true
+  ],
+  [
+   "normalized_observations_id_seq",
+   29158,
+   true
+  ],
+  [
+   "raw_observations_id_seq",
+   26577,
+   true
+  ],
+  [
+   "refresh_runs_id_seq",
+   6,
+   true
+  ],
+  [
+   "release_calendar_id_seq",
+   30,
+   true
+  ],
+  [
+   "source_catalog_id_seq",
+   15,
+   true
+  ],
+  [
+   "vintage_import_batches_id_seq",
+   44,
+   true
+  ]
+ ],
+ "skips": {
+  "local": 15771,
+  "neon": 8420
+ },
+ "staging_total": 16065,
+ "union_expected": 16065,
+ "usa_sep_2026_rows": [
+  [
+   "2026-09-01",
+   "2026-10-01",
+   "3.75"
+  ]
+ ],
+ "verify_union": {
+  "all_passed": true,
+  "inputs_present_in_target": true,
+  "no_orphan_sources": true,
+  "no_unresolved_conflicts": true,
+  "sequences_ready": true,
+  "target_within_union": true,
+  "vintage_chains_preserved": true
+ }
+}

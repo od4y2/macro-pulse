@@ -1,0 +1,14 @@
+{
+ "all_passed": true,
+ "checks": {
+  "alembic": true,
+  "keys_equal": true,
+  "preserved_md5": true,
+  "tables": true,
+  "total_n": true
+ },
+ "phase": "restore-verify",
+ "restore_alembic": "c9af6b543047",
+ "restore_md5": "e0598b21333af5062a36ecbf6aaf8af6",
+ "restore_total": 8420
+}

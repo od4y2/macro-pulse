@@ -1,0 +1,17 @@
+{
+ "CHN": {
+  "name_present": true,
+  "comparability_present": true,
+  "limitations_present": true,
+  "text_len": 1421,
+  "passed": true
+ },
+ "BRA": {
+  "name_present": true,
+  "comparability_present": true,
+  "limitations_present": true,
+  "text_len": 1421,
+  "passed": true
+ },
+ "all_passed": true
+}

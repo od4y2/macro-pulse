@@ -1,0 +1,778 @@
+{
+  "usaCards": [
+    {
+      "label": "Real GDP growth",
+      "value": "2.16 % per year",
+      "caption": "2025-01-01 \u00b7 -0.63 pp vs 2024-01-01 (down)"
+    },
+    {
+      "label": "Consumer price inflation",
+      "value": "2.95 % per year",
+      "caption": "2024-01-01 \u00b7 -1.17 pp vs 2023-01-01 (down)"
+    },
+    {
+      "label": "Unemployment rate",
+      "value": "4.2 %",
+      "caption": "2025-01-01 \u00b7 +0.18 pp vs 2024-01-01 (up)"
+    },
+    {
+      "label": "Short-term policy rate",
+      "value": "3.75 % per annum",
+      "caption": "2026-09-01 \u00b7 +0.12 pp vs 2026-08-01 (up)"
+    }
+  ],
+  "braCards": [
+    {
+      "label": "Real GDP growth",
+      "value": "2.29 % per year",
+      "caption": "2025-01-01 \u00b7 -1.13 pp vs 2024-01-01 (down)"
+    },
+    {
+      "label": "Consumer price inflation",
+      "value": "5.02 % per year",
+      "caption": "2025-01-01 \u00b7 +0.65 pp vs 2024-01-01 (up)"
+    },
+    {
+      "label": "Unemployment rate",
+      "value": "5.97 %",
+      "caption": "2025-01-01 \u00b7 -0.83 pp vs 2024-01-01 (down)"
+    },
+    {
+      "label": "Short-term policy rate",
+      "value": "Unavailable",
+      "caption": "No observations served for this economy. The catalog covers USA only."
+    }
+  ],
+  "diagnosticsUrl": "127.0.0.1:8001",
+  "registered": [
+    "BRA",
+    "CHN",
+    "DEU",
+    "GBR",
+    "IND",
+    "JPN",
+    "KOR",
+    "MEX",
+    "USA",
+    "ZAF"
+  ],
+  "survey": {
+    "observedValues": 5,
+    "gridPeriods": 66,
+    "sourceGaps": 61,
+    "waves": [
+      "2011-01-01",
+      "2014-01-01",
+      "2017-01-01",
+      "2021-01-01",
+      "2024-01-01"
+    ],
+    "bridgesPerCountry": 4,
+    "totalBridges": 40,
+    "mexEndpoints": [
+      [
+        "2011-01-01",
+        "2014-01-01"
+      ],
+      [
+        "2014-01-01",
+        "2017-01-01"
+      ],
+      [
+        "2017-01-01",
+        "2022-01-01"
+      ],
+      [
+        "2022-01-01",
+        "2024-01-01"
+      ]
+    ],
+    "fullHistoryStart": "1960-01-01",
+    "fullHistoryEnd": "2025-01-01"
+  },
+  "u05": {
+    "defaultSelection": [
+      "BRA",
+      "CHN",
+      "DEU"
+    ],
+    "accountCommonPeriod": "2024-01-01",
+    "cpiCommonPeriod": "2024-01-01",
+    "usaCpiLatest": "2024-01-01",
+    "otherCpiLatest": "2025-01-01",
+    "policyLatest": "2026-09-01",
+    "gdpFirstPeriod": "1960-01-01"
+  },
+  "u06": {
+    "accountBase": "2011-01-01",
+    "accountBases": [
+      "2011-01-01",
+      "2014-01-01",
+      "2017-01-01",
+      "2021-01-01",
+      "2024-01-01"
+    ],
+    "gapPeriod": "2012-01-01",
+    "braHandPeriod": "2024-01-01",
+    "bra2024Indexed": 154.63763556988297,
+    "altBase": "2014-01-01",
+    "internetBase": "1993-01-01",
+    "internetExcludedZeroBase": "1990-01-01"
+  },
+  "u07": {
+    "phillipsCount": 34,
+    "phillipsHand": {
+      "period": "2024-01-01",
+      "x": 4.022,
+      "y": 2.94952520485207,
+      "xVintage": "2026-09-10",
+      "yVintage": "2026-09-10"
+    },
+    "lag1Count": 33,
+    "lag1First": {
+      "y": "1992-01-01",
+      "x": "1991-01-01"
+    },
+    "okunCount": 34,
+    "okunHand": {
+      "period": "2025-01-01",
+      "y": 0.17600000000000016,
+      "x": 2.16138195623856
+    },
+    "policyCount": 65,
+    "policyHand2024": {
+      "period": "2024-01-01",
+      "x": 5.1433333333333335,
+      "n": 12,
+      "quality": "ungraded",
+      "evidence": "real"
+    },
+    "policyHand1960": {
+      "period": "1960-01-01",
+      "x": 3.2158333333333338,
+      "n": 12
+    },
+    "fiCount": 10,
+    "fiCommon": "2024-01-01",
+    "fiUsa": {
+      "x": 94.69380188,
+      "y": 97.0230983290589
+    },
+    "reversedWindow": {
+      "start": "2024-01-01",
+      "end": "1991-01-01"
+    }
+  },
+  "u08": {
+    "realFull": {
+      "n": 34,
+      "df": 32,
+      "status": "ok",
+      "slope": -0.31036725485670086,
+      "intercept": 4.394686101169984,
+      "r": -0.3592389274397287,
+      "r2": 0.129052606988047,
+      "se": 0.14253236013932527,
+      "ciLow": -0.6006961722619515,
+      "ciHigh": -0.020038337451450172
+    },
+    "realWindows": [
+      {
+        "label": "1990-2007",
+        "coverage": "1991-2007",
+        "n": 17,
+        "df": 15,
+        "status": "ok",
+        "slope": 0.15556213555913426,
+        "ciLow": -0.19934673318333926,
+        "ciHigh": 0.5104710043016077,
+        "r2": 0.05498828050278515
+      },
+      {
+        "label": "2008-2019",
+        "coverage": "2008-2019",
+        "n": 12,
+        "df": 10,
+        "status": "ok",
+        "slope": -0.07676421705812066,
+        "ciLow": -0.4496479964753998,
+        "ciHigh": 0.29611956235915854,
+        "r2": 0.02060687893127
+      },
+      {
+        "label": "2020-2024",
+        "coverage": "2020-2024",
+        "n": 5,
+        "df": 3,
+        "status": "ok",
+        "slope": -0.9014399572642909,
+        "ciLow": -2.710652022303134,
+        "ciHigh": 0.9077721077745521,
+        "r2": 0.45595980667174685
+      }
+    ],
+    "windowEdit": {
+      "startYear": 2021,
+      "label": "2021-2024",
+      "n": 4
+    },
+    "window3Start": 2020
+  },
+  "u09": {
+    "cpi": {
+      "nMulti": 31,
+      "nVintages": 2,
+      "disclosureNeedles": [
+        "latest stored value minus the earliest comparable stored value",
+        "not a causal effect",
+        "not a confirmed first release",
+        "retrieval proxy"
+      ],
+      "noMultivintageAlert": null,
+      "coverageVisible": false,
+      "singleVintage": {
+        "vintages": "1",
+        "status": "single_vintage",
+        "revision": "unavailable (single vintage)",
+        "deltaRepr": ""
+      },
+      "multiVintage": {
+        "1960-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1962-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1967-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1970-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1971-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1972-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1975-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1978-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1981-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-13"
+        },
+        "1982-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1983-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1986-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1987-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1990-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1991-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1992-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1993-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1994-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1995-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1998-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "1999-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "2003-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "2004-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "2008-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "2012-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "2013-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "2015-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-15"
+        },
+        "2016-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "2018-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "2019-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        },
+        "2023-01-01": {
+          "vintages": "2",
+          "status": "ok",
+          "revision": "-<0.01 pp",
+          "deltaRepr": "-1e-14"
+        }
+      },
+      "multiPeriods": [
+        "1960-01-01",
+        "1962-01-01",
+        "1967-01-01",
+        "1970-01-01",
+        "1971-01-01",
+        "1972-01-01",
+        "1975-01-01",
+        "1978-01-01",
+        "1981-01-01",
+        "1982-01-01",
+        "1983-01-01",
+        "1986-01-01",
+        "1987-01-01",
+        "1990-01-01",
+        "1991-01-01",
+        "1992-01-01",
+        "1993-01-01",
+        "1994-01-01",
+        "1995-01-01",
+        "1998-01-01",
+        "1999-01-01",
+        "2003-01-01",
+        "2004-01-01",
+        "2008-01-01",
+        "2012-01-01",
+        "2013-01-01",
+        "2015-01-01",
+        "2016-01-01",
+        "2018-01-01",
+        "2019-01-01",
+        "2023-01-01"
+      ],
+      "bar": {
+        "traces": 1,
+        "x": [
+          "1960-01-01",
+          "1962-01-01",
+          "1967-01-01",
+          "1970-01-01",
+          "1971-01-01",
+          "1972-01-01",
+          "1975-01-01",
+          "1978-01-01",
+          "1981-01-01",
+          "1982-01-01",
+          "1983-01-01",
+          "1986-01-01",
+          "1987-01-01",
+          "1990-01-01",
+          "1991-01-01",
+          "1992-01-01",
+          "1993-01-01",
+          "1994-01-01",
+          "1995-01-01",
+          "1998-01-01",
+          "1999-01-01",
+          "2003-01-01",
+          "2004-01-01",
+          "2008-01-01",
+          "2012-01-01",
+          "2013-01-01",
+          "2015-01-01",
+          "2016-01-01",
+          "2018-01-01",
+          "2019-01-01",
+          "2023-01-01"
+        ],
+        "y": [
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-13,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-15,
+          -1e-14,
+          -1e-14,
+          -1e-14,
+          -1e-14
+        ],
+        "customdata": [
+          [
+            "1960-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1962-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1967-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1970-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1971-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1972-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1975-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1978-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1981-01-01",
+            "-1e-13",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1982-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1983-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1986-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1987-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1990-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1991-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1992-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1993-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1994-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1995-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1998-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "1999-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "2003-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "2004-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "2008-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "2012-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "2013-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "2015-01-01",
+            "-1e-15",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "2016-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "2018-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "2019-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ],
+          [
+            "2023-01-01",
+            "-1e-14",
+            "ok",
+            "World Bank FP.CPI.TOTL.ZG"
+          ]
+        ]
+      },
+      "summaryOkNeedle": "31 with a comparable revision (status ok)",
+      "barCaptionNeedles": [
+        "Plotted 31 periods with a comparable revision",
+        "Unavailable 35 periods - named, never plotted as zero (each named in the history table)"
+      ],
+      "historyCaptionNeedle": "Coverage 66 periods \u00b7 97 stored vintages",
+      "step1Name": "cpi-multi-vintage-ok-chains-bar-identity+named-unavailable",
+      "step4Name": "revision-csv-export-per-point-ok-delta-repr"
+    },
+    "gdp": {
+      "nMulti": 0,
+      "nVintages": 2,
+      "singleVintage": {
+        "status": "single_vintage",
+        "revision": "unavailable (single vintage)"
+      },
+      "multiVintage": {},
+      "bar": {
+        "traces": 0
+      },
+      "coverageVisible": true
+    }
+  },
+  "u10": {
+    "cpiConfirmedCount": 0,
+    "archiveState": "unavailable",
+    "chartTraces": 0,
+    "historyStatus": "no_confirmed_release",
+    "confirmedDisplay": "unavailable",
+    "nConfirmed": "0",
+    "nAvailable": "0",
+    "headlineAvailability": "unavailable",
+    "headlineConfirmedDisplay": "unavailable (no confirmed release date)",
+    "unavailableAlert": "History is UNAVAILABLE",
+    "archiveUnavailableNeedle": "Archive unavailable",
+    "unavailableSeriesNeedle": "Unavailable series"
+  },
+  "u12": {
+    "gdpConfirmedCount": 0,
+    "gdpArchiveState": "unavailable",
+    "unavailableAlert": "History is UNAVAILABLE"
+  },
+  "u14": {
+    "threePointPeriod": "2024-01-01",
+    "firstValue": "22768.866",
+    "firstDate": "2024-04-25",
+    "revValue": "22749.846",
+    "revDate": "2024-05-30",
+    "delta": "-19.020",
+    "archiveBefore": "2023-04-26",
+    "archiveToday": "2026-12-17"
+  },
+  "u15": {
+    "gdpBase": "1960-01-01",
+    "minCommonBases": 10
+  },
+  "sentinel": {
+    "alias": "staging-local",
+    "normalizedObservations": 16065,
+    "alembicHead": "b7e3f1a9c2d4"
+  }
+}

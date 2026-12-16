@@ -46,6 +46,8 @@ else:
 from macropulse.briefing.prose import display_value
 from macropulse.case_study.macro_episodes import MACRO_EPISODES
 from macropulse.catalog import CATALOG
+from macropulse.db.base import make_engine
+from macropulse.ops.db_sentinel import build_sentinel
 from macropulse.views.annotations import (
     episode_captions,
     episodes_in_range,
@@ -2715,6 +2717,26 @@ with tab_provenance:
                     "No confirmed public release dates for this selection "
                     "(release_time is an ingestion proxy) - archive-only."
                 )
+
+    # --- U16.2: sanitized database sentinel (additive, read-only) -------------
+    # Branch-identity panel at the BOTTOM of the Provenance tab: non-secret
+    # alias/branch labels, host TAIL only, dbname, alembic head, row count and
+    # (when cheap) the preserved-subset md5. Never renders passwords, URLs or
+    # full hosts; any failure degrades to a note naming only the error class.
+    with st.expander("Database sentinel"):
+        st.caption(
+            "Sanitized DB identity for local / staging / website branch "
+            "verification - read-only queries, no secrets."
+        )
+        try:
+            sentinel_engine = make_engine()
+            try:
+                sentinel = build_sentinel(sentinel_engine)
+            finally:
+                sentinel_engine.dispose()
+            st.json(sentinel)
+        except Exception as exc:  # noqa: BLE001 - degrade to a note; never leak details
+            st.info(f"Database sentinel unavailable ({type(exc).__name__}).")
 
 # --- AI briefing: on-demand structured document for one country ----------------
 
