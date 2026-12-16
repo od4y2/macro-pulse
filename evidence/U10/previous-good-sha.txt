@@ -1,0 +1,2 @@
+U09 (previous good / U10 rollback target): 6154d1f417c65e11fa1b3a103554156bfe61f7ce
+Rollback ONLY via a separately authorized `git revert 6154d1f417c65e11fa1b3a103554156bfe61f7ce` on a recovery branch; never auto-revert, never force-push, never move existing tags.

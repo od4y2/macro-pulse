@@ -2470,6 +2470,25 @@ const REVISION_HISTORY_HEADERS = [
 const VINTAGE_COVERAGE_HEADERS = [
   "Indicator code", "Vintage", "Periods", "First period", "Last period",
 ];
+// U10: the replay audit CSV (19 cols; replay_mode/replay_cutoff carry context),
+// the replay history table (one row per period), the exclusions report (every
+// unverifiable / after-cutoff period named) and the Overview latest-releases
+// panel (latest STORED snapshot kept distinct from confirmed PUBLIC availability).
+const REPLAY_CSV_HEADER =
+  "country_iso3,indicator_id,unit,period,replay_mode,replay_cutoff," +
+  "selected_vintage,selected_value,confirmed_release,retrieval_time,status," +
+  "n_vintages,n_confirmed,n_available_at_cutoff,source_system,source_code," +
+  "evidence_label,quality_grade,missing_reason";
+const REPLAY_HISTORY_HEADERS = [
+  "Period", "Unit", "Selected vintage", "Selected value", "Confirmed release",
+  "Status", "Confirmed releases", "Available at cutoff", "Source", "Source link",
+];
+const REPLAY_EXCLUSIONS_HEADERS = ["Period", "Reason", "Detail", "Stored vintages"];
+const LATEST_RELEASES_HEADERS = [
+  "Indicator code", "Indicator", "Stored vintage", "Stored period",
+  "Confirmed public release", "Public availability", "Source", "Source link",
+];
+const REPLAY_MODE_OPTIONS = ["Latest available", "Historical cutoff"];
 // Published two-sided 95% Student-t critical values — INDEPENDENT of B's
 // incomplete-beta inverse (cross-checked vs numerical integration to ~1e-9 in
 // evidence/U08/real-data-pins.txt). df 8 covers the 10-economy cross-section.
@@ -3748,6 +3767,317 @@ async function runU09Session(browser, name) {
   };
 }
 
+// --- U10 helpers: replay mode/cutoff controls, independent reference, chart/CSV -
+
+// Independently re-derive the replay expectation from the live API: a stored
+// vintage has a CONFIRMED public release ONLY when release_time is a genuine
+// publication timestamp DISTINCT from retrieval_time (equal -> ingestion proxy ->
+// unverifiable). This is the browser's OWN reference (it does not import the
+// engine). On the verified real data release_time == retrieval_time for EVERY row,
+// so confirmedCount is 0 and the archive is UNAVAILABLE — nothing is fabricated.
+function replayExpectation(rows) {
+  const groups = new Map();
+  let confirmedCount = 0;
+  for (const r of rows) {
+    const k = `${r.country_iso3}|${r.indicator_id}|${r.unit}|${r.period}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+    const rel = Date.parse(r.release_time);
+    const ret = Date.parse(r.retrieval_time);
+    if (Number.isFinite(rel) && Number.isFinite(ret) && rel !== ret) confirmedCount += 1;
+  }
+  const archiveState = confirmedCount === 0 ? "unavailable" : "available-or-incomplete";
+  return { rows: rows.length, groups: groups.size, confirmedCount, archiveState };
+}
+
+// Drive the keyed "Replay mode" radio (st-key-replay-mode). The exact option
+// set/order is asserted and the selection must land (checked input).
+async function setReplayMode(page, label, scope) {
+  const group = page.locator(".st-key-replay-mode").first();
+  await group.waitFor({ timeout: STEP_TIMEOUT });
+  const opts = group.locator('[data-testid="stRadioOption"]');
+  const texts = await opts.evaluateAll((els) => els.map((el) => (el.textContent || "").trim()));
+  if (!sameJson(texts, REPLAY_MODE_OPTIONS))
+    throw new Error(`${scope}: replay-mode options ${JSON.stringify(texts)} != ${JSON.stringify(REPLAY_MODE_OPTIONS)}`);
+  await opts.nth(REPLAY_MODE_OPTIONS.indexOf(label)).click();
+  await page.waitForFunction((lbl) => {
+    const els = [...document.querySelectorAll('.st-key-replay-mode [data-testid="stRadioOption"]')];
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return hit && (hit.textContent || "").trim() === lbl;
+  }, label, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1500);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`${scope}: stException after replay mode "${label}"`);
+  log(`replay mode -> ${label} (${scope})`);
+}
+
+// Drive the keyed historical-cutoff date_input (native input[type=date],
+// st-key-replay-cutoff). SEPARATE from the sidebar freshness as-of date. The
+// native input is visually hidden (bbox -1,-1): fill() focuses it programmatically
+// and sets the value, but Streamlit commits ONLY on a GENUINE user-activation blur
+// (a real mouse click). Enter / Tab / programmatic el.blur() / dispatched
+// input+change events do NOT fire the trusted native change event (verified by
+// probe). So: fill, then real-click the neutral "Historical replay" heading (main
+// area, right of the sidebar) to blur the input and commit, then wait until the
+// replay chart title carries the new cutoff (the commit landed). The replay is a
+// pure client-side filter (no extra fetch).
+async function setReplayCutoff(page, isoDate, scope) {
+  const input = page.locator(".st-key-replay-cutoff input").first();
+  await input.waitFor({ timeout: STEP_TIMEOUT });
+  await input.scrollIntoViewIfNeeded();
+  await input.fill(isoDate);
+  const heading = page.getByRole("heading", { name: /Historical replay/ }).first();
+  await heading.scrollIntoViewIfNeeded();
+  await heading.click();
+  await page.waitForFunction((d) => {
+    const el = document.querySelector(".st-key-provenance-replay-chart .js-plotly-plot");
+    const t = el && el.layout && el.layout.title ? el.layout.title.text : "";
+    return t.includes(d);
+  }, isoDate, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(800);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`${scope}: stException after cutoff ${isoDate}`);
+  log(`replay cutoff -> ${isoDate} (${scope})`);
+}
+
+// The replay chart REUSES the frozen line_chart (scatter). On real data with no
+// confirmed releases it is honestly EMPTY (no fabricated series). The cutoff
+// travels in the title so the replay context is visible in the chart.
+async function extractReplayChart(page) {
+  const loc = page.locator(".st-key-provenance-replay-chart .js-plotly-plot").first();
+  await loc.waitFor({ timeout: STEP_TIMEOUT });
+  return loc.evaluate((el) => ({
+    title: (el.layout && el.layout.title && el.layout.title.text) || "",
+    shapes: (el.layout && el.layout.shapes) || [],
+    traces: (el.data || []).map((t) => ({
+      type: t.type, mode: t.mode, name: t.name,
+      x: Array.from(t.x || []), y: Array.from(t.y || []),
+    })),
+  }));
+}
+
+// Capture the replay CSV: exact 19-column header, one row PER GROUP, with the
+// replay_mode/replay_cutoff context on every row.
+async function captureReplayCsv(page, scope) {
+  const btn = page.locator(".st-key-provenance-replay-export button").first();
+  await btn.waitFor({ timeout: STEP_TIMEOUT });
+  const label = (await btn.innerText()).trim();
+  if (label !== "Download replay CSV") throw new Error(`${scope}: replay export label "${label}" != "Download replay CSV"`);
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: STEP_TIMEOUT }),
+    btn.click(),
+  ]);
+  const suggested = download.suggestedFilename();
+  const content = fs.readFileSync(await download.path(), "utf8");
+  const lines = content.split(/\r\n/).filter((l) => l.length > 0);
+  if (lines[0] !== REPLAY_CSV_HEADER) throw new Error(`${scope}: replay CSV header != the pinned 19-column header`);
+  return { suggested, dataRows: lines.length - 1, content, lines };
+}
+
+// U10 changed-flow session on REAL data. The dev database has NO confirmed public
+// release dates (release_time == retrieval_time for every row; release_calendar
+// unpopulated — evidence/U10/real-release-coverage.txt), so the browser verifies
+// the HONEST UNAVAILABLE history state in BOTH latest and historical-cutoff modes
+// (every period unverifiable + excluded + reported; the replay chart is empty),
+// the Overview latest-releases panel (stored snapshot distinct from public
+// availability, every series unavailable), the cutoff control (separate from
+// freshness, cache-neutral) and the replay CSV export. The synthetic
+// Jan/Feb-10/Mar-15 look-ahead-prevention MATH is pinned in pytest (engine + views
+// + AppTest), not here. Briefing NEVER clicked.
+async function runU10Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  let apiRequests = 0;
+  page.on("request", (r) => { if (r.url().includes("/observations")) apiRequests += 1; });
+
+  log(`session ${name} (u10-replay): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Step 1: Provenance -> USA / Consumer price inflation. The historical-replay
+  // panel renders the honest UNAVAILABLE state in default latest mode: every
+  // history row no_confirmed_release / confirmed release "unavailable" (NEVER a
+  // fabricated date), the replay chart is EMPTY, every period is named in the
+  // exclusions report, and the descriptive + UTC-timezone disclosures render.
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance-default`, shots, observations, { checkSummary: true });
+  await selectProvenance(page, "provenance-country", "USA", "u10-country");
+  await selectProvenance(page, "provenance-indicator", "Consumer price inflation", "u10-cpi");
+  const exp = replayExpectation(await provObs("cpi_inflation", "USA"));
+  if (exp.confirmedCount !== 0) throw new Error(`real USA cpi has ${exp.confirmedCount} confirmed releases (expected 0 — release_time is an ingestion proxy)`);
+  if (exp.archiveState !== "unavailable") throw new Error(`real USA cpi archive "${exp.archiveState}" != unavailable`);
+  const replayMd = await page.locator('[data-testid="stMarkdownContainer"]:visible')
+    .filter({ hasText: SUMMARY_PREAMBLE }).filter({ hasText: "Historical replay" }).first().innerText();
+  if (!replayMd.includes(SUMMARY_PREAMBLE)) throw new Error("replay summary does not embed the preamble");
+  if (!normText(replayMd).includes("Archive unavailable")) throw new Error("replay summary does not name the unavailable archive");
+  const replayLower = normText(replayMd).toLowerCase();
+  for (const bad of ["causes", "causal effect identified", "proves that", "drives"]) {
+    if (replayLower.includes(bad)) throw new Error(`replay summary makes a causal claim: "${bad}"`);
+  }
+  const caps = (await visibleCaptions(page)).map(normText).join("\n");
+  for (const needle of [
+    "latest confirmed public release at or before the chosen UTC-day cutoff", // REPLAY_NOTE
+    "Confirmed release timestamps are UTC; the cutoff is a UTC day (inclusive).", // REPLAY_TIMEZONE_NOTE
+    "Latest mode: each period shows its latest confirmed public release", // REPLAY_LATEST_NOTE
+    "A period with no confirmed public release date is unverifiable and excluded", // REPLAY_NO_RELEASE_NOTE
+  ]) {
+    if (!caps.includes(needle)) throw new Error(`replay disclosure missing: "${needle}"`);
+  }
+  const alerts = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!alerts.includes("History is UNAVAILABLE")) throw new Error("REPLAY_UNAVAILABLE_NOTE alert missing");
+  const histGrid = await readGridByHeaders(page, REPLAY_HISTORY_HEADERS, "u10-cpi-history");
+  // glide-data-grid virtualizes rows: aria-rowcount is the authoritative total
+  // (data rows + 1 header); every period's content is proven via the CSV (step 5).
+  if (histGrid.ariaRowCount !== exp.groups + 1) throw new Error(`cpi replay history aria-rowcount ${histGrid.ariaRowCount} != independent groups ${exp.groups} + 1 header`);
+  if (histGrid.rows.length === 0) throw new Error("cpi replay history grid painted no readable rows");
+  for (const row of histGrid.rows) {
+    // cols: Period,Unit,SelectedVintage,SelectedValue,ConfirmedRelease,Status,ConfirmedReleases,AvailableAtCutoff,Source,SourceLink
+    if (row[5] !== "no_confirmed_release") throw new Error(`cpi replay Status "${row[5]}" != no_confirmed_release`);
+    if (row[4] !== "unavailable") throw new Error(`cpi replay Confirmed release "${row[4]}" != unavailable (never a fabricated date)`);
+    if (row[6] !== "0") throw new Error(`cpi replay Confirmed releases "${row[6]}" != 0`);
+    if (row[7] !== "0") throw new Error(`cpi replay Available at cutoff "${row[7]}" != 0`);
+    if (!String(row[9]).includes("://")) throw new Error(`cpi replay Source link not retained: "${row[9]}"`);
+  }
+  const exclGrid = await readGridByHeaders(page, REPLAY_EXCLUSIONS_HEADERS, "u10-cpi-exclusions");
+  if (exclGrid.ariaRowCount !== exp.groups + 1) throw new Error(`cpi exclusions aria-rowcount ${exclGrid.ariaRowCount} != ${exp.groups} + 1 header (every period excluded + reported)`);
+  for (const row of exclGrid.rows) if (row[1] !== "no_confirmed_release") throw new Error(`cpi exclusion Reason "${row[1]}" != no_confirmed_release`);
+  const chart1 = await extractReplayChart(page);
+  if (chart1.shapes.length !== 0) throw new Error(`replay chart carries shapes (${chart1.shapes.length})`);
+  if (chart1.traces.length !== 0) throw new Error(`real unavailable replay chart must be EMPTY, got ${chart1.traces.length} traces (no fabricated series)`);
+  if (!normText(chart1.title).includes("Historical replay")) throw new Error(`replay chart title "${chart1.title}" missing "Historical replay"`);
+  observations.push({ u10CpiUnavailable: { groups: exp.groups, confirmedCount: exp.confirmedCount, archiveState: exp.archiveState, historyAriaRowCount: histGrid.ariaRowCount, exclusionsAriaRowCount: exclGrid.ariaRowCount, chartTraces: chart1.traces.length } });
+  await chartShot(page, "provenance-replay-chart", `${name}-step1-cpi-replay-chart-empty`, shots);
+  await fullShot(page, `${name}-step1-cpi-unavailable`, shots);
+  steps.push("cpi-replay-unavailable-not-fabricated-empty-chart+exclusions-reported");
+
+  // Step 2: Overview latest-releases panel — ACTUAL confirmed release dates only;
+  // every headline series reports public availability UNAVAILABLE (no confirmed
+  // release date) while the latest STORED snapshot is still named (distinct).
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview-releases`, shots, observations);
+  const relGrid = await readGridByHeaders(page, LATEST_RELEASES_HEADERS, "u10-latest-releases");
+  if (relGrid.rows.length === 0) throw new Error("latest-releases panel painted no rows");
+  for (const row of relGrid.rows) {
+    // cols: IndicatorCode,Indicator,StoredVintage,StoredPeriod,ConfirmedPublicRelease,PublicAvailability,Source,SourceLink
+    if (row[5] !== "unavailable") throw new Error(`latest-releases Public availability "${row[5]}" != unavailable`);
+    if (row[4] !== "unavailable (no confirmed release date)") throw new Error(`latest-releases Confirmed public release "${row[4]}" != unavailable display`);
+    if (!row[2] || row[2] === "unavailable") throw new Error(`latest-releases Stored vintage not named: "${row[2]}" (stored snapshot must be distinct from public availability)`);
+  }
+  const relMd = await page.locator('[data-testid="stMarkdownContainer"]:visible')
+    .filter({ hasText: SUMMARY_PREAMBLE }).filter({ hasText: "Latest releases" }).first().innerText();
+  if (!relMd.includes(SUMMARY_PREAMBLE)) throw new Error("latest-releases summary does not embed the preamble");
+  if (!normText(relMd).includes("Unavailable series")) throw new Error("latest-releases summary does not name the unavailable series");
+  observations.push({ u10LatestReleases: { rows: relGrid.rows.length, publicAvailability: "unavailable", ariaRowCount: relGrid.ariaRowCount } });
+  await fullShot(page, `${name}-step2-overview-latest-releases`, shots);
+  steps.push("overview-latest-releases-stored-distinct-from-public-unavailable");
+
+  // Step 3: historical-cutoff mode — the cutoff control appears (SEPARATE from the
+  // sidebar freshness as-of). On real data the unavailable state is cutoff-
+  // independent: setting Feb 10 then Mar 15 keeps every period unverifiable, the
+  // chart empty, and costs ZERO extra /observations (pure client-side filter).
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance-cutoff`, shots, observations, { checkSummary: true });
+  await setReplayMode(page, "Historical cutoff", "u10-mode-historical");
+  await page.locator(".st-key-replay-cutoff").first().waitFor({ timeout: STEP_TIMEOUT });
+  const reqBeforeCutoff = apiRequests;
+  await setReplayCutoff(page, "2026-02-10", "u10-cutoff-feb10");
+  if (apiRequests !== reqBeforeCutoff) throw new Error(`cutoff Feb10 cost ${apiRequests - reqBeforeCutoff} extra API requests (replay must be cache-neutral)`);
+  await setReplayCutoff(page, "2026-03-15", "u10-cutoff-mar15");
+  if (apiRequests !== reqBeforeCutoff) throw new Error(`cutoff Mar15 cost ${apiRequests - reqBeforeCutoff} extra API requests (replay must be cache-neutral)`);
+  const histCut = await readGridByHeaders(page, REPLAY_HISTORY_HEADERS, "u10-cutoff-history");
+  for (const row of histCut.rows) if (row[5] !== "no_confirmed_release") throw new Error(`cutoff replay Status "${row[5]}" != no_confirmed_release (real data is cutoff-independent)`);
+  const chartCut = await extractReplayChart(page);
+  if (chartCut.traces.length !== 0) throw new Error("cutoff replay chart must stay empty on real unavailable data");
+  if (!normText(chartCut.title).includes("2026-03-15")) throw new Error(`replay chart title "${chartCut.title}" does not carry the cutoff 2026-03-15`);
+  const alertsCut = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!alertsCut.includes("History is UNAVAILABLE")) throw new Error("unavailable alert missing in historical-cutoff mode");
+  observations.push({ u10CutoffCacheNeutrality: { extraApiRequests: apiRequests - reqBeforeCutoff, cutoffs: ["2026-02-10", "2026-03-15"], chartTraces: chartCut.traces.length } });
+  await fullShot(page, `${name}-step3-historical-cutoff-unavailable`, shots);
+  steps.push("historical-cutoff-separate-from-freshness-cache-neutral-unavailable");
+
+  // Step 4: toggle BACK to latest — the cutoff control disappears, REPLAY_LATEST_NOTE
+  // returns, and the unavailable state persists (no fabricated history).
+  await setReplayMode(page, "Latest available", "u10-mode-latest");
+  if ((await page.locator(".st-key-replay-cutoff").count()) !== 0) throw new Error("cutoff date_input persists in latest mode");
+  const capsLatest = (await visibleCaptions(page)).map(normText).join("\n");
+  if (!capsLatest.includes("Latest mode: each period shows its latest confirmed public release")) throw new Error("REPLAY_LATEST_NOTE missing after toggle back to latest");
+  steps.push("toggle-back-to-latest-cutoff-control-removed");
+
+  // Step 5: replay CSV export — pinned 19-column header, one row PER GROUP, the
+  // replay_mode/replay_cutoff context on every row, every period no_confirmed_release
+  // with NO fabricated value/vintage/release. Evidence label travels verbatim (real
+  // data exports 'real'; the synthetic isolation is pinned in pytest).
+  await setReplayMode(page, "Historical cutoff", "u10-export-mode");
+  await setReplayCutoff(page, "2026-03-15", "u10-export-cutoff");
+  const csv = await captureReplayCsv(page, "u10-replay-export");
+  if (csv.suggested !== "macropulse-replay-cpi_inflation-USA.csv") throw new Error(`replay CSV filename ${csv.suggested} incorrect`);
+  if (csv.dataRows !== exp.groups) throw new Error(`replay CSV data rows ${csv.dataRows} != independent groups ${exp.groups} (one row per group)`);
+  const expPeriods = new Set((await provObs("cpi_inflation", "USA")).map((r) => r.period));
+  const csvPeriods = new Set();
+  for (const line of csv.lines.slice(1)) {
+    const f = line.split(",");
+    if (f[0] !== "USA" || f[1] !== "cpi_inflation") throw new Error(`replay CSV row scope "${f[0]}/${f[1]}" != USA/cpi_inflation`);
+    if (f[4] !== "historical") throw new Error(`replay CSV replay_mode "${f[4]}" != historical`);
+    if (f[5] !== "2026-03-15") throw new Error(`replay CSV replay_cutoff "${f[5]}" != 2026-03-15`);
+    if (f[10] !== "no_confirmed_release") throw new Error(`replay CSV status "${f[10]}" != no_confirmed_release`);
+    if (f[6] !== "" || f[7] !== "" || f[8] !== "") throw new Error(`replay CSV fabricated selected vintage/value/release on an unverifiable row: "${f[6]}/${f[7]}/${f[8]}"`);
+    if (f[12] !== "0" || f[13] !== "0") throw new Error(`replay CSV n_confirmed/n_available "${f[12]}/${f[13]}" != 0/0`);
+    if (f[16] !== "real") throw new Error(`replay CSV evidence_label "${f[16]}" != real (real data exports verbatim)`);
+    csvPeriods.add(f[3]);
+  }
+  if (csvPeriods.size !== expPeriods.size || [...expPeriods].some((p) => !csvPeriods.has(p))) throw new Error(`replay CSV periods (${csvPeriods.size}) != independent API periods (${expPeriods.size}) — every period exported once`);
+  observations.push({ u10ReplayCsv: { suggested: csv.suggested, dataRows: csv.dataRows, distinctPeriods: csvPeriods.size, replayMode: "historical", replayCutoff: "2026-03-15", header: REPLAY_CSV_HEADER } });
+  steps.push("replay-csv-export-per-group-context-no-fabricated-release");
+
+  // Step 6: mobile 390x844 — history + exclusions grids render, the (empty) chart
+  // survives, no horizontal overflow, no stException.
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  await readGridByHeaders(page, REPLAY_HISTORY_HEADERS, "u10-mobile-history");
+  await readGridByHeaders(page, REPLAY_EXCLUSIONS_HEADERS, "u10-mobile-exclusions");
+  const mobChart = await extractReplayChart(page);
+  if (mobChart.traces.length !== 0) throw new Error("mobile unavailable replay chart must stay empty");
+  const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u10 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("stException on mobile replay panel");
+  const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
+  await page.screenshot({ path: mobileShot, fullPage: false });
+  shots.push(mobileShot);
+  observations.push({ u10MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-replay-no-overflow");
+
+  // Step 7: revisit all tabs; briefing inspected only (NO paid generation).
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison`, shots, observations, { checkSummary: true });
+  await clickTab(page, RESEARCH_TAB, `${name}-research`, shots, observations, { checkSummary: true });
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview`, shots, observations);
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  observations.push({ u10TotalApiRequests: apiRequests });
+  steps.push("all-tabs-revisited-briefing-inspected-only");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u10-replay",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // One isolated session. mode: 'cold' | 'warm-switch' | 'asset-block'.
 async function runSession(browser, name, { mode, mobile = false }) {
   const context = await browser.newContext({ viewport: DESKTOP });
@@ -3887,6 +4217,10 @@ function sessionPassed(r) {
     // U09: the revision-explorer changed flow on real data (honest unavailable
     // state + gdp disjoint-vintage verified alternative; synthetic math in pytest).
     results.push(await runU09Session(browser, "u09-revision"));
+    // U10: the historical-replay-and-releases changed flow on real data (honest
+    // unavailable history + Overview latest-releases panel; synthetic look-ahead
+    // math in pytest).
+    results.push(await runU10Session(browser, "u10-replay"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -3906,7 +4240,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 13) failed = true; // a session never completed
+  if (results.length < 14) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -3927,6 +4261,7 @@ function sessionPassed(r) {
     u07ResearchLabFlow: results.some((r) => r.mode === "u07-research-lab"),
     u08RegressionFlow: results.some((r) => r.mode === "u08-regression"),
     u09RevisionFlow: results.some((r) => r.mode === "u09-revision"),
+    u10ReplayFlow: results.some((r) => r.mode === "u10-replay"),
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,

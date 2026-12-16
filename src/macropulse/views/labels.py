@@ -1028,3 +1028,157 @@ def revision_history_caption(rows: list[dict]) -> str:
         ),
     ]
     return "  \n".join(lines)
+
+
+# --- U10: historical replay and latest-releases notes and captions ---------------
+
+# Exact strings pinned by the U10 contract (evidence/U10/contract.md, section A):
+# the dashboard and the tests assert them verbatim. The ASCII " - " hyphens are
+# part of the contract - do not "fix" them to en dashes. REPLAY_TIMEZONE_NOTE is
+# pinned word-for-word (UTC timestamps + an inclusive UTC-day cutoff).
+
+REPLAY_NOTE = (
+    "Historical replay selects, for each observation period, the latest confirmed "
+    "public release at or before the chosen UTC-day cutoff - a historical view "
+    "separate from freshness. Rows without a verifiable confirmed release are "
+    "excluded and reported, never filled or implied. Replay is descriptive; no "
+    "causal claim is made."
+)
+REPLAY_TIMEZONE_NOTE = (
+    "Confirmed release timestamps are UTC; the cutoff is a UTC day (inclusive)."
+)
+REPLAY_UNAVAILABLE_NOTE = (
+    "History is UNAVAILABLE: no confirmed public release metadata exists for this "
+    "selection. release_time is an ingestion proxy (it equals retrieval_time) and "
+    "the release calendar is unpopulated, so no confirmed release date is claimed "
+    "and nothing is fabricated. Every period is unverifiable and excluded."
+)
+REPLAY_INCOMPLETE_NOTE = (
+    "Incomplete archive: some observation periods have a confirmed public release "
+    "and are replayed; others have no verifiable release at or before the cutoff "
+    "and are excluded. Every excluded period is named in the exclusions report - "
+    "never filled or implied."
+)
+REPLAY_NO_RELEASE_NOTE = (
+    "A period with no confirmed public release date is unverifiable and excluded "
+    "from the replay - never shown as a value, a zero or an implied release."
+)
+REPLAY_LATEST_NOTE = (
+    "Latest mode: each period shows its latest confirmed public release, with no "
+    "historical cutoff. This is not a historical replay; choose a cutoff to see "
+    "what was demonstrably available at an earlier date."
+)
+
+# Fixed order for naming replay exclusion reasons (deterministic text regardless
+# of the exclusions' own order); mirrors the closed REPLAY_STATUSES vocabulary
+# (every non-ok status). An unexpected reason is still named, never dropped.
+_REPLAY_EXCLUSION_REASONS = ("no_confirmed_release", "after_cutoff", "empty")
+
+
+def replay_history_caption(rows: list[dict]) -> str:
+    """Caption for the replay history table (U10): one row per observation
+    period - the selected vintage and value, its confirmed public release date
+    and the replay status. ``rows`` are ``replay.replay_history_rows`` output
+    (period, unit, selected_vintage, selected_value, confirmed_release, status,
+    n_confirmed, n_available_at_cutoff, source, source_url). Every count and
+    period name derives from the rows passed in; excluded periods are named,
+    never filled or implied. Pure: no I/O, no streamlit/plotly.
+    """
+    if not rows:
+        return "No observations to replay."
+    ok = [r for r in rows if r["status"] == "ok"]
+    excluded = [r for r in rows if r["status"] != "ok"]
+    ok_word = "period" if len(ok) == 1 else "periods"
+    lines = [
+        (
+            "**Replay history** one row per observation period: the selected "
+            "vintage and value, its confirmed public release date and the replay "
+            "status."
+        ),
+        (
+            f"**Replayed** {len(ok)} {ok_word} with a confirmed public release "
+            "(status ok)"
+        ),
+    ]
+    if excluded:
+        ex_word = "period" if len(excluded) == 1 else "periods"
+        if len(excluded) <= OBSERVED_PERIODS_LIST_MAX:
+            detail = " (" + ", ".join(r["period"] for r in excluded) + ")"
+        else:
+            detail = " (each named in the exclusions report)"
+        lines.append(
+            f"**Excluded** {len(excluded)} {ex_word} - named, never filled or "
+            f"implied{detail}"
+        )
+    return "  \n".join(lines)
+
+
+def replay_exclusions_caption(rows: list[dict]) -> str:
+    """Caption for the replay exclusions report (U10): one row per excluded
+    period with its reason and stored-vintage count. ``rows`` are
+    ``replay.replay_exclusions_rows`` output (period, reason, detail,
+    n_vintages). Reasons are counted in a fixed order and periods named (beyond
+    OBSERVED_PERIODS_LIST_MAX they are counted and named in the table instead).
+    Every count derives from the rows passed in; nothing is filled or implied.
+    Pure: no I/O, no streamlit/plotly.
+    """
+    if not rows:
+        return "No excluded periods to report."
+    n = len(rows)
+    period_word = "period" if n == 1 else "periods"
+    reasons: dict[str, int] = {}
+    for r in rows:
+        reasons[r["reason"]] = reasons.get(r["reason"], 0) + 1
+    ordered = [reason for reason in _REPLAY_EXCLUSION_REASONS if reason in reasons]
+    ordered += sorted(set(reasons) - set(_REPLAY_EXCLUSION_REASONS))
+    reason_text = " · ".join(f"{reason} x{reasons[reason]}" for reason in ordered)
+    lines = [
+        (
+            f"**Exclusions** {n} {period_word} excluded from the replay - named, "
+            "never filled or implied."
+        ),
+        f"**Reasons** {reason_text}",
+    ]
+    if n <= OBSERVED_PERIODS_LIST_MAX:
+        lines.append("**Periods** " + ", ".join(r["period"] for r in rows))
+    else:
+        lines.append(f"**Periods** {n} periods (each named in the exclusions table)")
+    return "  \n".join(lines)
+
+
+def latest_releases_caption(rows: list[dict]) -> str:
+    """Caption for the Overview latest-releases panel (U10): per headline
+    indicator, the latest STORED snapshot (vintage) is shown separately from
+    confirmed PUBLIC availability. ``rows`` are ``replay.latest_releases_rows``
+    output (indicator_id, title, latest_stored_vintage, latest_stored_period,
+    latest_confirmed_release, public_availability, source, source_url). Series
+    with no confirmed release date are named unavailable, never implied. Every
+    count derives from the rows passed in. Pure: no I/O, no streamlit/plotly.
+    """
+    if not rows:
+        return "No headline indicators to report."
+    confirmed = [r for r in rows if r["public_availability"] == "confirmed"]
+    unavailable = [r for r in rows if r["public_availability"] != "confirmed"]
+    conf_word = "indicator" if len(confirmed) == 1 else "indicators"
+    lines = [
+        (
+            "**Latest releases** per headline indicator: the latest stored "
+            "snapshot (vintage) is shown separately from confirmed public "
+            "availability."
+        ),
+        (
+            f"**Confirmed** {len(confirmed)} {conf_word} with a confirmed public "
+            "release date"
+        ),
+    ]
+    if unavailable:
+        un_word = "indicator" if len(unavailable) == 1 else "indicators"
+        if len(unavailable) <= OBSERVED_PERIODS_LIST_MAX:
+            detail = " (" + ", ".join(r["title"] for r in unavailable) + ")"
+        else:
+            detail = " (each named in the panel)"
+        lines.append(
+            f"**Unavailable** {len(unavailable)} {un_word} - no confirmed release "
+            f"date, named never implied{detail}"
+        )
+    return "  \n".join(lines)

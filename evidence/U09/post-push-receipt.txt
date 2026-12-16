@@ -1,0 +1,49 @@
+U09 — POST-PUSH RECEIPT (reported OUTSIDE the tested commit)
+RUN r20261215a · branch innovationlab-upgrade · REMOTE origin
+A commit cannot contain its own hash, so the verified U09 commit SHA + remote-branch
++ peeled-tag equality is recorded HERE, outside the tested commit, and carried into
+U10 gate-1 (mirroring U07/U08). This file is written post-push; it is staged at the
+U10 checkpoint so the U09 tested commit stays pure and the tree returns to clean.
+
+VERIFIED U09 TESTED COMMIT
+  SHA      6154d1f417c65e11fa1b3a103554156bfe61f7ce
+  subject  U09: Revision Explorer
+  files    171 changed, 13567 insertions(+), 4 deletions(-)
+
+REMOTE VERIFICATION (measured post-push)
+  git push origin HEAD:refs/heads/innovationlab-upgrade
+    f3ba79c..6154d1f  HEAD -> innovationlab-upgrade
+  git ls-remote origin refs/heads/innovationlab-upgrade
+    6154d1f417c65e11fa1b3a103554156bfe61f7ce  refs/heads/innovationlab-upgrade
+  BRANCH VERIFY: PASS (remote branch == local HEAD == tested commit)
+
+  git tag -a macropulse/r20261215a/U09 6154d1f... -m "U09 verified smoke checkpoint"
+  git cat-file -t macropulse/r20261215a/U09  -> tag (ANNOTATED)
+  tag object SHA  3ba04ecfbeff0a836927f6fee2486e22334414d6
+  git push origin refs/tags/macropulse/r20261215a/U09  -> [new tag]
+  git ls-remote origin 'refs/tags/macropulse/r20261215a/U09^{}'
+    6154d1f417c65e11fa1b3a103554156bfe61f7ce  (peeled)
+  PEELED VERIFY: PASS (peeled tag == tested commit == remote branch)
+
+  EQUALITY: remote branch == peeled annotated tag == local HEAD == 6154d1f417c65e11fa1b3a103554156bfe61f7ce
+
+PRIOR TAGS UNMOVED (remote peeled == recorded accepted SHA)
+  U01   b344c79d121bd0d654419a63f55a27b36ad8486f  UNMOVED
+  U02   7448445d6b319e2a3a12424e5e8232b6d7b49f13  UNMOVED
+  U03   2a9face89eddf22b8966df65c8b56d53013ba4e5  UNMOVED
+  U04   3f6631d8ac18eea5024114e8b6963a0a3fcf0872  UNMOVED
+  U04.1 809ae92e1ca7a04de00d1f37d278f60b96c1b4c2  UNMOVED
+  U05   03fc920d40b8c4d39256c2b284988183c15b4bac  UNMOVED
+  U06   2a62f5c5260df5577dcc8c70fd105a6faf7bd35a  UNMOVED
+  U07   fc751504f103faa9650eaf21abd3d822b2d60c75  UNMOVED
+  U08   f3ba79c112633eee1d115b3a73cd560494da18e4  UNMOVED
+
+ROLLBACK
+  Previous good SHA / rollback target = f3ba79c112633eee1d115b3a73cd560494da18e4 (U08)
+  (also recorded in the committed evidence/U09/previous-good-sha.txt).
+  Rollback ONLY via a separately authorized `git revert 6154d1f417c65e11fa1b3a103554156bfe61f7ce`
+  on a recovery branch; never auto-revert, never force-push, never move existing tags.
+
+U09 ACCEPTED. Next: U10 (Historical Replay and Releases), strategy main + <=2
+(look-ahead prevention; observation != publication != ingestion != vintage dates),
+starting from this verified U09 checkpoint 6154d1f. Do not rerun U01-U09.

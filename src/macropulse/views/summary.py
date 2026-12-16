@@ -669,3 +669,113 @@ def revision_text_summary(chains: list[RevisionChain]) -> str:
         lines.append(CONFLICTING_TIMESTAMP_NOTE)
     lines.append(REVISION_NOTE)
     return "\n".join(lines)
+
+
+# --- U10: historical replay / latest-releases fallbacks (component-free, FIRST) ---
+
+
+def replay_text_summary(result) -> str:
+    """Component-free fallback for the U10 historical replay panel, rendered
+    FIRST (U02).
+
+    Starts with ``SUMMARY_PREAMBLE``, then names the mode ("latest" or the
+    historical cutoff date), the replayed/excluded period counts and the archive
+    state (available / incomplete / unavailable). ``result`` is a ReplayResult-
+    shaped object (attribute access: mode, cutoff, n_ok, n_groups,
+    n_excluded_no_release, n_excluded_after_cutoff, archive_state,
+    confirmed_release_count, selections) - duck-typed so this module never
+    imports the concurrently-built replay engine at module load. When the
+    archive is unavailable it explicitly reports UNAVAILABLE history (no
+    confirmed release metadata; nothing fabricated). Closes with the
+    descriptive / no-causal-claim caveat. Pure: no component bundle, no I/O, no
+    clock; deterministic.
+    """
+    if result.mode == "latest":
+        mode_text = "latest (no historical cutoff)"
+    else:
+        mode_text = f"historical cutoff {result.cutoff.isoformat()}"
+    n_excluded = result.n_excluded_no_release + result.n_excluded_after_cutoff
+    ok_word = "period" if result.n_ok == 1 else "periods"
+    group_word = "group" if result.n_groups == 1 else "groups"
+    lines = [
+        SUMMARY_PREAMBLE,
+        f"**Historical replay** — mode {mode_text}.",
+        (
+            f"- **Replayed** {result.n_ok} {ok_word} (status ok) of "
+            f"{result.n_groups} period {group_word}"
+        ),
+        (
+            f"- **Excluded** {n_excluded} - no confirmed release "
+            f"{result.n_excluded_no_release} · after cutoff "
+            f"{result.n_excluded_after_cutoff}"
+        ),
+        (
+            f"- **Archive** {result.archive_state} · "
+            f"{result.confirmed_release_count} confirmed release dates"
+        ),
+    ]
+    if result.archive_state == "unavailable":
+        lines.append(
+            "- **History unavailable** - no confirmed public release metadata; "
+            "every period is unverifiable and excluded (nothing fabricated)."
+        )
+        lines.append(
+            "History is UNAVAILABLE: release_time is an ingestion proxy (it equals "
+            "retrieval_time) and the release calendar is unpopulated, so no "
+            "confirmed release date is claimed."
+        )
+    elif result.archive_state == "incomplete":
+        lines.append(
+            "Incomplete archive: some periods have a confirmed public release and "
+            "are replayed; others are excluded and named in the exclusions report "
+            "- never filled or implied."
+        )
+    lines.append(
+        "Replay is descriptive: it shows which observations were demonstrably "
+        "available at the cutoff. No causal claim is made."
+    )
+    return "\n".join(lines)
+
+
+def latest_releases_text_summary(rows: list[dict]) -> str:
+    """Component-free fallback for the U10 Overview latest-releases panel,
+    rendered FIRST (U02).
+
+    Starts with ``SUMMARY_PREAMBLE``, then distinguishes the latest STORED
+    snapshot (vintage + period) from confirmed PUBLIC availability per headline
+    indicator, and names every series whose public availability is unavailable
+    (no confirmed release date - never implied). ``rows`` are
+    ``replay.latest_releases_rows`` output (indicator_id, title,
+    latest_stored_vintage, latest_stored_period, latest_confirmed_release,
+    public_availability, source, source_url). Empty rows yield an explicit
+    no-indicator line, still preamble-first. Pure: no component bundle, no I/O,
+    no clock; deterministic.
+    """
+    lines = [
+        SUMMARY_PREAMBLE,
+        (
+            "**Latest releases** — per headline indicator, the latest stored "
+            "snapshot (vintage) is distinct from confirmed public availability:"
+        ),
+    ]
+    if not rows:
+        lines.append("- No headline indicators to report.")
+        return "\n".join(lines)
+    for r in rows:
+        stored = (
+            f"stored vintage {r['latest_stored_vintage']} "
+            f"(period {r['latest_stored_period']})"
+        )
+        if r["public_availability"] == "confirmed":
+            public = f"public release {r['latest_confirmed_release']} (confirmed)"
+        else:
+            public = "public availability unavailable (no confirmed release date)"
+        lines.append(f"- **{r['title']}**: {stored} · {public}")
+    unavailable = [r["title"] for r in rows if r["public_availability"] != "confirmed"]
+    if unavailable:
+        lines.append(
+            "**Unavailable series** (no confirmed public release date): "
+            + ", ".join(unavailable)
+            + "."
+        )
+    return "\n".join(lines)

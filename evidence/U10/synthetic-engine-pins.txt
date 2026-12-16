@@ -1,0 +1,49 @@
+PASS: closed REPLAY_STATUSES
+PASS: closed REPLAY_MODES
+PASS: closed ARCHIVE_STATES
+PASS: CSV header 19 cols
+PASS: index has 3 confirmed (proxy excluded)
+PASS: proxy absent from index
+PASS: Feb9 January after_cutoff
+PASS: Feb9 January selected_row None
+PASS: Feb9 selected_rows empty
+PASS: Feb9 mode historical
+PASS: Feb10 January ok
+PASS: Feb10 January value 2.1
+PASS: Feb10 January vintage 2026-02-10
+PASS: Feb10 January confirmed 2026-02-10
+PASS: Feb10 trap NOT selected (look-ahead prevented)
+PASS: Mar15 January value 2.4 (revision)
+PASS: Mar15 January confirmed 2026-03-15
+PASS: Mar15 trap STILL excluded
+PASS: Apr1 January value 2.9 (trap)
+PASS: Apr1 January confirmed 2026-04-01
+PASS: latest mode value 2.9
+PASS: latest mode confirmed 2026-04-01
+PASS: latest mode label
+PASS: proxy no_confirmed_release
+PASS: proxy excluded reported
+PASS: proxy archive incomplete (some ok some excluded)
+PASS: real confirmed_release_count 0
+PASS: real archive unavailable
+PASS: real every group no_confirmed_release
+PASS: real selected_rows empty
+PASS: real exclusions reported
+PASS: CSV header exact
+PASS: CSV one row per group (2)
+PASS: CSV replay_cutoff context
+PASS: CSV replay_mode historical
+PASS: CSV evidence synthetic preserved (no real)
+PASS: history rows == groups
+PASS: history ok value matches selected
+PASS: exclusions rows == non-ok
+PASS: real panel public_availability unavailable
+PASS: real panel no fabricated release
+PASS: real panel stored vintage distinct
+PASS: synthetic panel confirmed
+PASS: synthetic panel latest confirmed 2026-04-01
+PASS: 23:59Z cutoff-day release available
+PASS: equal-instant different-offset is proxy
+PASS: source rows not mutated
+
+TOTAL FAILS=0

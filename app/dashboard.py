@@ -117,6 +117,12 @@ from macropulse.views.labels import (
     PAIRING_NOTE,
     QUALITY_BADGES,
     REGRESSION_NOTE,
+    REPLAY_INCOMPLETE_NOTE,
+    REPLAY_LATEST_NOTE,
+    REPLAY_NO_RELEASE_NOTE,
+    REPLAY_NOTE,
+    REPLAY_TIMEZONE_NOTE,
+    REPLAY_UNAVAILABLE_NOTE,
     REVISION_NOTE,
     SAMPLE_POLICY_NOTE,
     SINGLE_VINTAGE_NOTE,
@@ -134,6 +140,7 @@ from macropulse.views.labels import (
     freshness_summary,
     index_exclusion_message,
     indexed_base_caption,
+    latest_releases_caption,
     merge_freshness,
     missingness_note,
     mixed_units_message,
@@ -141,6 +148,8 @@ from macropulse.views.labels import (
     pair_caption,
     quality_badge,
     regression_caption,
+    replay_exclusions_caption,
+    replay_history_caption,
     revision_bar_caption,
     revision_history_caption,
     survey_wave_note,
@@ -182,6 +191,13 @@ from macropulse.views.regression import (
     fit_sample,
     regression_export_csv,
 )
+from macropulse.views.replay import (
+    latest_releases_rows,
+    replay_at_cutoff,
+    replay_exclusions_rows,
+    replay_export_csv,
+    replay_history_rows,
+)
 from macropulse.views.revisions import (
     build_revision_chains,
     no_multivintage_message,
@@ -199,10 +215,12 @@ from macropulse.views.summary import (
     failure_recovery_message,
     heatmap_text_summary,
     indexed_text_summary,
+    latest_releases_text_summary,
     no_common_period_message,
     pair_text_summary,
     provenance_text_summary,
     regression_text_summary,
+    replay_text_summary,
     revision_text_summary,
     window_comparison_summary,
 )
@@ -421,6 +439,46 @@ _VINTAGE_COVERAGE_COLUMNS = {
     "n_periods": _CC.NumberColumn("Periods", width="small"),
     "first_period": _CC.TextColumn("First period", width="small"),
     "last_period": _CC.TextColumn("Last period", width="small"),
+}
+
+# U10: the historical-replay history table (one row per observation period: the
+# selected vintage/value, its CONFIRMED public release date and the replay
+# status), the exclusions report (every unverifiable / after-cutoff period named)
+# and the Overview latest-releases panel (latest STORED snapshot kept distinct
+# from confirmed PUBLIC availability). Display-only headers - the exported CSV
+# keeps the pinned field names, full precision and the replay_cutoff/replay_mode
+# context; source links are retained.
+_REPLAY_HISTORY_COLUMNS = {
+    "period": _CC.TextColumn("Period", width="small"),
+    "unit": _CC.TextColumn("Unit", width="small"),
+    "selected_vintage": _CC.TextColumn("Selected vintage", width="small"),
+    "selected_value": _CC.TextColumn("Selected value", width="medium"),
+    "confirmed_release": _CC.TextColumn("Confirmed release", width="small"),
+    "status": _CC.TextColumn("Status", width="small"),
+    "n_confirmed": _CC.NumberColumn("Confirmed releases", width="small"),
+    "n_available_at_cutoff": _CC.NumberColumn("Available at cutoff", width="small"),
+    "source": _CC.TextColumn("Source", width="large"),
+    "source_url": _CC.LinkColumn("Source link", width="medium"),
+}
+
+_REPLAY_EXCLUSIONS_COLUMNS = {
+    "period": _CC.TextColumn("Period", width="small"),
+    "reason": _CC.TextColumn("Reason", width="medium"),
+    "detail": _CC.TextColumn("Detail", width="large"),
+    "n_vintages": _CC.NumberColumn("Stored vintages", width="small"),
+}
+
+_LATEST_RELEASES_COLUMNS = {
+    "indicator_id": _CC.TextColumn("Indicator code", width="medium"),
+    "title": _CC.TextColumn("Indicator", width="medium"),
+    "latest_stored_vintage": _CC.TextColumn("Stored vintage", width="small"),
+    "latest_stored_period": _CC.TextColumn("Stored period", width="small"),
+    "latest_confirmed_release": _CC.TextColumn(
+        "Confirmed public release", width="medium"
+    ),
+    "public_availability": _CC.TextColumn("Public availability", width="small"),
+    "source": _CC.TextColumn("Source", width="large"),
+    "source_url": _CC.LinkColumn("Source link", width="medium"),
 }
 
 _BRIEFING_CLAIM_COLUMNS = {
@@ -706,6 +764,35 @@ with tab_overview:
                             key=f"overview-heatmap-{card['indicator_id']}",
                         )
                         st.caption(coverage_caption(rows_i))
+
+        # U10: Latest releases panel — ACTUAL confirmed public release dates
+        # only, distinguishing the latest STORED snapshot (vintage) from PUBLIC
+        # availability. Built from the already-fetched overview_obs (latest
+        # vintage) — zero extra API requests. Real data carries no confirmed
+        # release dates (release_time is an ingestion proxy; release_calendar
+        # unpopulated), so every series honestly reports unavailable public
+        # availability. The text summary is a markdown body that STARTS with
+        # SUMMARY_PREAMBLE; NO standalone st.caption(SUMMARY_PREAMBLE) — the
+        # count-of-4 invariant is preserved.
+        st.subheader("Latest releases")
+        release_rows = latest_releases_rows(overview_obs, indicator_by_id)
+        st.markdown(latest_releases_text_summary(release_rows))
+        st.dataframe(
+            release_rows,
+            width="stretch",
+            hide_index=True,
+            column_config=_LATEST_RELEASES_COLUMNS,
+            key="overview-latest-releases",
+        )
+        st.caption(latest_releases_caption(release_rows))
+        st.caption(
+            "**Stored snapshot** (vintage) is when this dashboard last captured "
+            "the series; **public availability** is the latest CONFIRMED public "
+            "release date. They are distinct: a stored snapshot alone never "
+            "establishes a historical release. Without confirmed release "
+            "metadata, public availability is reported unavailable - never "
+            "inferred from ingestion."
+        )
 
         st.markdown(
             "**Where to go next**  \n"
@@ -1947,6 +2034,108 @@ with tab_provenance:
             file_name=f"macropulse-revisions-{prov_indicator}-{prov_iso3}.csv",
             mime="text/csv",
             key="provenance-revision-export",
+        )
+
+        # --- U10 Historical replay: which observations were demonstrably ------
+        # available at a chosen cutoff. Pure client-side over the SAME all-vintage
+        # obs fetched above (vintage_mode="all" — a DISTINCT cache key from the
+        # latest-only read; zero extra API requests). Selection is by CONFIRMED
+        # PUBLIC RELEASE (release_time only when distinct from retrieval_time),
+        # never by stored vintage or ingestion alone, so no future revision can
+        # appear before its release. The cutoff is SEPARATE from the sidebar
+        # freshness as-of date. Real data carries no confirmed release dates
+        # (release_time is an ingestion proxy; release_calendar unpopulated), so
+        # history is honestly UNAVAILABLE and every period is excluded + reported.
+        # The text summary is a markdown body STARTING with SUMMARY_PREAMBLE; NO
+        # standalone st.caption(SUMMARY_PREAMBLE) — count-of-4 invariant preserved.
+        st.subheader("Historical replay")
+        replay_mode_label = st.radio(
+            "Replay mode",
+            ["Latest available", "Historical cutoff"],
+            key="replay-mode",
+            help=(
+                "Latest available shows the latest confirmed public release per "
+                "period. Historical cutoff restricts to releases at or before a "
+                "chosen UTC day - separate from the freshness as-of date."
+            ),
+        )
+        replay_cutoff = None
+        if replay_mode_label == "Historical cutoff":
+            replay_cutoff = st.date_input(
+                "Historical cutoff (UTC day, inclusive)",
+                value=date.today(),
+                key="replay-cutoff",
+                help=(
+                    "Only observations with a CONFIRMED public release on or "
+                    "before this UTC day are available. Unverifiable rows are "
+                    "excluded and reported."
+                ),
+            )
+        result = replay_at_cutoff(obs, replay_cutoff)
+        st.markdown(replay_text_summary(result))
+        st.caption(REPLAY_NOTE)
+        st.caption(REPLAY_TIMEZONE_NOTE)
+        if result.mode == "latest":
+            st.caption(REPLAY_LATEST_NOTE)
+        if result.archive_state == "unavailable":
+            st.info(REPLAY_UNAVAILABLE_NOTE)
+        elif result.archive_state == "incomplete":
+            st.info(REPLAY_INCOMPLETE_NOTE)
+        history_rows = replay_history_rows(result)
+        st.dataframe(
+            history_rows,
+            width="stretch",
+            hide_index=True,
+            column_config=_REPLAY_HISTORY_COLUMNS,
+            key="provenance-replay-history",
+        )
+        st.caption(replay_history_caption(history_rows))
+        exclusion_rows = replay_exclusions_rows(result)
+        if exclusion_rows:
+            st.markdown("**Excluded periods (reported, never silently dropped)**")
+            st.dataframe(
+                exclusion_rows,
+                width="stretch",
+                hide_index=True,
+                column_config=_REPLAY_EXCLUSIONS_COLUMNS,
+                key="provenance-replay-exclusions",
+            )
+            st.caption(replay_exclusions_caption(exclusion_rows))
+            st.caption(REPLAY_NO_RELEASE_NOTE)
+        # Replay chart REUSES the frozen line_chart over the selected rows (the
+        # observations demonstrably available at the cutoff). The cutoff travels
+        # in the title so the replay context is visible in the chart. Empty-safe:
+        # on real data selected_rows is empty and line_chart([]) draws an honest
+        # empty figure rather than inferring a series.
+        replay_traces = chart_traces(list(result.selected_rows), [prov_iso3])
+        cutoff_label = (
+            replay_cutoff.isoformat() if replay_cutoff is not None else "latest"
+        )
+        replay_title = wrap_title(
+            "Historical replay — "
+            f"{display_name(prov_indicator, indicator_by_id.get(prov_indicator, {}).get('name', prov_indicator))}"
+            f" ({prov_iso3}) · cutoff {cutoff_label}"
+        )
+        replay_unit = (
+            result.selected_rows[0]["unit"] if result.selected_rows else obs[0]["unit"]
+        )
+        st.plotly_chart(
+            line_chart(
+                replay_traces,
+                replay_title,
+                unit_display(replay_unit),
+                focus=prov_iso3,
+                display_mode=display_mode,
+            ),
+            width="stretch",
+            key="provenance-replay-chart",
+        )
+        st.download_button(
+            "Download replay CSV",
+            data=replay_export_csv(result),
+            file_name=f"macropulse-replay-{prov_indicator}-{prov_iso3}.csv",
+            mime="text/csv",
+            key="provenance-replay-export",
         )
 
 # --- AI briefing: on-demand structured document for one country ----------------

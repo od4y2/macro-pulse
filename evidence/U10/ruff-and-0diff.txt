@@ -1,0 +1,25 @@
+U10 gate 10/11/12 — scoped ruff + frozen 0-diff pins (vs U09 HEAD 6154d1f)
+
+== gate 10: scoped ruff check + format (owned paths) ==
+paths: src/macropulse/views/replay.py, labels.py, summary.py, app/dashboard.py,
+       tests/test_replay.py, tests/test_replay_views.py, tests/test_replay_lab.py
+ruff check --fix: Found 1 error (1 fixed, 0 remaining)  [I001 import order in dashboard.py]
+ruff check (re-run): All checks passed!  RUFF_EXIT=0
+ruff format --check: 7 files already formatted  FORMAT_EXIT=0
+
+== gate 11: S03 schemas 0-diff ==
+git diff 6154d1f -- src/macropulse/api/schemas.py : 0 lines
+
+== gate 12: api/ + frozen views 0-diff ==
+src/macropulse/api            : diff_lines=0
+src/macropulse/views/pairing.py   (U07) : diff_lines=0
+src/macropulse/views/regression.py (U08) : diff_lines=0
+src/macropulse/views/indexing.py  (U06) : diff_lines=0
+src/macropulse/views/charts.py    : diff_lines=0  (replay REUSES frozen line_chart)
+src/macropulse/views/fetch.py     : diff_lines=0
+src/macropulse/views/client.py    : diff_lines=0
+
+== labels.py / summary.py additions-only (numstat vs U09) ==
+154  0  src/macropulse/views/labels.py
+110  0  src/macropulse/views/summary.py
+(no deletions; existing content + __all__ literals byte-unchanged)

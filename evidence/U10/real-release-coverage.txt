@@ -1,0 +1,18 @@
+=== LIVE API /observations (full pagination, every vintage) ===
+total_rows=8126
+release_time==retrieval_time rows=8126
+release_time!=retrieval_time rows=0
+evidence_label_counts={'real': 8126}
+distinct_vintages=['2026-09-01', '2026-09-10']
+distinct_groups=8126 multi_vintage_groups=0
+=== LOCAL docker DB (NEON unset; localhost macropulse) ===
+release_calendar_total_rows=0
+release_calendar_actual_release_NOT_NULL=0
+release_calendar_scheduled_release_NOT_NULL=0
+normalized_observations_total=8126
+normalized_release_time!=retrieval_time=0
+CROSS_CHECK api_total==db_normalized_total: True (8126 vs 8126)
+=== U10 VERDICT ===
+confirmed_public_release_dates_available=False
+release_time_is_retrieval_proxy=True
+replay_history_on_real_data=UNAVAILABLE (no confirmed public release dates)
