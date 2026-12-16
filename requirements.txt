@@ -1,4 +1,8 @@
 # Streamlit Community Cloud installs from this file. `.` builds the
 # macropulse package (and every runtime dependency it declares) from
 # pyproject.toml - single source of truth, no PYTHONPATH needed.
+# U16.2-fix01: version bumped 0.1.0 -> 0.1.1 to invalidate the cached cloud
+# wheel so the installed package includes the new ops.db_sentinel module
+# (a stale cached wheel crashed the cloud app at import). dashboard.py also
+# guards that import so the sentinel degrades to a note instead of crashing.
 .

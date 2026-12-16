@@ -47,7 +47,13 @@ from macropulse.briefing.prose import display_value
 from macropulse.case_study.macro_episodes import MACRO_EPISODES
 from macropulse.catalog import CATALOG
 from macropulse.db.base import make_engine
-from macropulse.ops.db_sentinel import build_sentinel
+
+# The sentinel is a diagnostic nicety: a stale installed cloud package or a
+# missing dependency must degrade to a note, never crash the whole dashboard.
+try:
+    from macropulse.ops.db_sentinel import build_sentinel
+except ImportError:
+    build_sentinel = None
 from macropulse.views.annotations import (
     episode_captions,
     episodes_in_range,
@@ -2729,6 +2735,8 @@ with tab_provenance:
             "verification - read-only queries, no secrets."
         )
         try:
+            if build_sentinel is None:
+                raise ImportError("macropulse.ops.db_sentinel not importable")
             sentinel_engine = make_engine()
             try:
                 sentinel = build_sentinel(sentinel_engine)
