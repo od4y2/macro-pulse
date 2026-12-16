@@ -312,11 +312,17 @@ def test_catalog_rejects_empty_countries_tuple() -> None:
 
 def test_plan_series_default_covers_primary_sources_with_coverage() -> None:
     targets = plan_series()
-    # 11 panel-wide World Bank primaries x 10 economies + policy_rate USA.
-    assert len(targets) == 11 * 10 + 1
+    # 11 panel-wide World Bank primaries x 10 economies + policy_rate USA
+    # + gdp_real_level_usa USA (U14: the GDPC1 quarterly-level pilot joins
+    # the plan as a second US-only FRED target; explicit contract extension).
+    assert len(targets) == 11 * 10 + 2
     policy = [t for t in targets if t.indicator_id == "policy_rate"]
     assert [(t.country_iso3, t.system, t.code) for t in policy] == [
         ("USA", "fred", "FEDFUNDS")
+    ]
+    level = [t for t in targets if t.indicator_id == "gdp_real_level_usa"]
+    assert [(t.country_iso3, t.system, t.code) for t in level] == [
+        ("USA", "fred", "GDPC1")
     ]
     # No FRED target outside the US: a US-only code never plans for
     # another economy.

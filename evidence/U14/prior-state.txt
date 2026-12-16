@@ -1,0 +1,48 @@
+# U14 prior state — verified 2026-12-16 before any U14 edit (read-only checks)
+
+STARTING CHECKPOINT (U13, accepted + remotely verified):
+  HEAD ca2750219cd152d8383382c899317fb70999b25c  "U13: Source and Coverage Audit"
+  git ls-remote origin refs/heads/innovationlab-upgrade == HEAD  PASS
+  git ls-remote origin refs/tags/macropulse/r20261215a/U13
+    tag object f6337e35a19e76e07947ca37a9e5924abb51a3f4
+    peeled ^{} == HEAD ca2750219cd152d8383382c899317fb70999b25c  PASS
+  Rollback target for U14: U13 ca2750219cd152d8383382c899317fb70999b25c
+  (tag macropulse/r20261215a/U13). Never move existing tags; no force pushes.
+
+WORKING TREE at U14 start:
+  git status --porcelain: ONLY the two pre-existing untracked post-push receipts
+    ?? evidence/U12/post-push-receipt.txt   (PRESERVE, never stage)
+    ?? evidence/U13/post-push-receipt.txt   (PRESERVE, never stage)
+  No other pre-existing work; nothing unrelated to disturb.
+
+BASELINE TEST COUNT (U13 acceptance, evidence/U13/test-results.md):
+  full pytest 1893 passed, 1 warning (pre-existing StarletteDeprecationWarning),
+  exit 0, 121.40s. Browser smoke 16/16 sessions PASS (desktop 1440x900 +
+  mobile 390x844), briefingGenerationTriggered=false.
+
+SERVICES (behavioral identity check):
+  GET http://127.0.0.1:8000/health -> {"status":"ok","data_mode":"database"}
+  GET http://127.0.0.1:8130 -> HTTP 200 (Streamlit; restart REQUIRED after U14
+  view changes; committed evidence/U11/streamlit-8130.log churn restored via
+  git checkout before staging if the app is killed).
+
+LOCAL DATABASE IDENTITY + PANEL-STORE FINGERPRINT (pre-U14, read-only):
+  container macro-pulse-db-1; db=macropulse user=macropulse
+  PostgreSQL 16.15 on aarch64-unknown-linux-musl (local docker; Neon untouched)
+  normalized_observations: rows=8126 valid=4506 wb_nulls=3620
+    value_sum=92653.923200 md5=3dfa76d23b54c559f3c30236b47c7472
+  IDENTICAL to the U13 pre/post measurements — the recovery anchor for the
+  existing panel store. U14 imports ADD a new indicator's rows; the existing
+  8126 rows and their vintages must remain byte-identical (re-verify the same
+  fingerprint restricted to the pre-existing indicator set after import).
+  release_calendar table exists (S07), 0 rows (unpopulated) — U14 populates
+  confirmed first-release entries for the GDPC1 pilot ONLY, with evidence.
+
+DIRECTIVE IN FORCE: Extended Autonomous Execution Directive U13->U16.
+  U14 local DB imports authorized with §4 safeguards: verify local target,
+  recovery snapshot BEFORE writes, preserve existing observations/vintages,
+  immutable batches, idempotency (re-run = zero duplicates), complete
+  provenance; only the main agent runs imports/Git; <=2 subagents with
+  non-overlapping file ownership. No Neon writes, no deletions, no
+  destructive migrations, no paid calls, no credential changes, no
+  fabricated history. Stop after U16; no U17, no merge, no deploy.

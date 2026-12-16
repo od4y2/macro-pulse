@@ -57,6 +57,13 @@ _POLICY_REASON = (
     "a policy interest rate that can sit at or near zero; indexing it "
     "implies relative growth of a policy instrument, which is not meaningful"
 )
+# U14 addition (the six U06-pinned reasons above stay verbatim): the US-only
+# quarterly SAAR level cannot join a CROSS-COUNTRY index; U15's constant-LCU
+# GDP family owns cross-country GDP level indexing.
+_US_LEVEL_REASON = (
+    "a USA-only quarterly SAAR level - cross-country fixed-base indexing "
+    "belongs to the U15 constant-LCU GDP family, not this single-country series"
+)
 _ELIGIBLE_REASON = (
     "a positive level series - relative change from a common base is meaningful"
 )
@@ -72,6 +79,7 @@ INDEX_EXCLUSIONS: dict[str, str] = {
     "youth_unemployment_rate": _RATE_REASON,
     "neet_rate": _RATE_REASON,
     "policy_rate": _POLICY_REASON,
+    "gdp_real_level_usa": _US_LEVEL_REASON,
 }
 
 # The six indexable level series, in the exact order pinned by the contract.

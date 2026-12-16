@@ -2489,6 +2489,29 @@ const LATEST_RELEASES_HEADERS = [
   "Confirmed public release", "Public availability", "Source", "Source link",
 ];
 const REPLAY_MODE_OPTIONS = ["Latest available", "Historical cutoff"];
+// U14: the GDPC1 pilot (gdp_real_level_usa) carries CONFIRMED release-53 calendar
+// mappings and genuine revisions. Four grids: the per-period release-evidence
+// marks (first stored / earliest archive-visible / confirmed first release marked
+// SEPARATELY), the three-point before-release / first-release / revision comparison,
+// the explicitly-labeled ARCHIVE VIEW (latest STORED vintage, NOT public release)
+// and the release-evidence expander (DATE precision only). Exact ordered headers
+// from app/dashboard.py _VINTAGE_MARKS_COLUMNS / _THREE_POINT_COLUMNS /
+// _ARCHIVE_HISTORY_COLUMNS / _RELEASE_EVIDENCE_COLUMNS.
+const VINTAGE_MARKS_HEADERS = [
+  "Country", "Indicator code", "Unit", "Period", "First stored",
+  "Earliest archive-visible", "Confirmed first release", "Vintages",
+  "Value changes", "Same-value transitions",
+];
+const THREE_POINT_HEADERS = [
+  "Timepoint", "Cutoff (UTC day)", "Status", "Vintage", "Value", "Confirmed release",
+];
+const ARCHIVE_HISTORY_HEADERS = [
+  "Period", "Unit", "Selected vintage", "Selected value", "Status",
+  "Visible at cutoff", "Source", "Source link",
+];
+const RELEASE_EVIDENCE_HEADERS = [
+  "Period", "Vintage", "Confirmed release", "Value", "Precision",
+];
 // Published two-sided 95% Student-t critical values — INDEPENDENT of B's
 // incomplete-beta inverse (cross-checked vs numerical integration to ~1e-9 in
 // evidence/U08/real-data-pins.txt). df 8 covers the 10-economy cross-section.
@@ -3573,11 +3596,15 @@ async function captureRevisionCsv(page, scope) {
   return { suggested, dataRows: lines.length - 1, content, lines };
 }
 
-// U09 changed-flow session on REAL data. The dev database has ZERO multi-vintage
-// groups (independently swept: evidence/U09/real-vintage-coverage.txt), so the
-// browser verifies the HONEST UNAVAILABLE state (a single vintage is unavailable,
-// never zero; the bar figure is empty) plus the gdp_real_growth DISJOINT-vintage
-// VERIFIED ALTERNATIVE (separate stored coverage spans, never a fabricated chain).
+// U09 changed-flow session on REAL data, INDICATOR-SCOPED. cpi_inflation is a
+// single-vintage series and gdp_real_growth has DISJOINT stored vintages
+// (independently swept: evidence/U09/real-vintage-coverage.txt), so for THESE
+// selections the browser verifies the HONEST UNAVAILABLE state (a single vintage
+// is unavailable, never zero; the bar figure is empty) plus the gdp_real_growth
+// DISJOINT-vintage VERIFIED ALTERNATIVE (separate stored coverage spans, never a
+// fabricated chain). NOTE: the U14 GDPC1 pilot (gdp_real_level_usa, added later)
+// DOES carry confirmed multi-vintage revisions — that CONFIRMED flow is exercised
+// separately in runU14Session; these cpi/gdp assertions are unchanged by it.
 // The synthetic +0.7 pp revision MATH is pinned in pytest (engine + views +
 // AppTest), not here. The revision explorer is pure client-side over the SAME
 // all-vintage obs the rows table fetched -> cache-neutral. Briefing NEVER clicked.
@@ -3874,16 +3901,21 @@ async function captureReplayCsv(page, scope) {
   return { suggested, dataRows: lines.length - 1, content, lines };
 }
 
-// U10 changed-flow session on REAL data. The dev database has NO confirmed public
-// release dates (release_time == retrieval_time for every row; release_calendar
-// unpopulated — evidence/U10/real-release-coverage.txt), so the browser verifies
-// the HONEST UNAVAILABLE history state in BOTH latest and historical-cutoff modes
+// U10 changed-flow session on REAL data, INDICATOR-SCOPED. cpi_inflation and the
+// headline latest-releases panel series (gdp_real_growth, cpi_inflation,
+// unemployment_rate, policy_rate) have NO confirmed public release dates
+// (release_time == retrieval_time; release_calendar unpopulated for them —
+// evidence/U10/real-release-coverage.txt), so for THESE selections the browser
+// verifies the HONEST UNAVAILABLE history state in BOTH latest and historical-cutoff modes
 // (every period unverifiable + excluded + reported; the replay chart is empty),
 // the Overview latest-releases panel (stored snapshot distinct from public
 // availability, every series unavailable), the cutoff control (separate from
 // freshness, cache-neutral) and the replay CSV export. The synthetic
 // Jan/Feb-10/Mar-15 look-ahead-prevention MATH is pinned in pytest (engine + views
-// + AppTest), not here. Briefing NEVER clicked.
+// + AppTest), not here. NOTE: the U14 GDPC1 pilot (gdp_real_level_usa, NOT a headline
+// series) DOES carry confirmed release-53 dates — that CONFIRMED replay flow is
+// exercised separately in runU14Session; the headline panel stays unavailable.
+// Briefing NEVER clicked.
 async function runU10Session(browser, name) {
   const context = await browser.newContext({ viewport: DESKTOP });
   const record = attachRecorder(context, name);
@@ -4477,6 +4509,218 @@ async function runSession(browser, name, { mode, mobile = false }) {
   };
 }
 
+// Drive the keyed ARCHIVE-VIEW cutoff date_input (st-key-provenance-archive-cutoff).
+// SEPARATE from the U10 official-replay cutoff: this selects the latest STORED
+// vintage (ALFRED archive visibility), NOT confirmed public release. Same native
+// date-input commit semantics as setReplayCutoff (fill + a GENUINE user-activation
+// blur via a real click on the neutral "Confirmed releases & archive view"
+// heading). There is no chart title carrying this cutoff, so the commit is
+// confirmed by polling the archive-history grid until `verify(grid)` holds.
+async function setArchiveCutoff(page, isoDate, scope, verify) {
+  const input = page.locator(".st-key-provenance-archive-cutoff input").first();
+  await input.waitFor({ timeout: STEP_TIMEOUT });
+  await input.scrollIntoViewIfNeeded();
+  await input.fill(isoDate);
+  const heading = page.getByRole("heading", { name: /Confirmed releases/ }).first();
+  await heading.scrollIntoViewIfNeeded();
+  await heading.click();
+  const deadline = Date.now() + STEP_TIMEOUT;
+  for (;;) {
+    await page.waitForTimeout(600);
+    const grid = await readGridByHeaders(page, ARCHIVE_HISTORY_HEADERS, scope);
+    if (!verify || verify(grid)) break;
+    if (Date.now() > deadline) throw new Error(`${scope}: archive cutoff ${isoDate} did not land in the archive-history grid`);
+  }
+  await page.waitForTimeout(500);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`${scope}: stException after archive cutoff ${isoDate}`);
+  log(`archive cutoff -> ${isoDate} (${scope})`);
+}
+
+// U14 changed-flow session on REAL data: the GDPC1 pilot (gdp_real_level_usa / USA)
+// imported via ops/alfred_history.py carries CONFIRMED release-53 calendar mappings
+// and genuine revisions (2024Q1 advance 22768.866 -> second estimate 22749.846, a
+// verified -19.020 revision; a later revision to 23115.975 first carried 2026-09-30).
+// The browser verifies the per-period release-evidence marks (first stored / earliest
+// archive-visible / confirmed first release marked SEPARATELY), the three-point
+// before-release / first-release / revision comparison with the EXACT verified delta,
+// the explicitly-labeled ARCHIVE VIEW (latest STORED vintage, NOT public release) at
+// a before-first-vintage cutoff (every period not_yet_visible + named Excluded) and
+// at today (2024Q1 = 23115.975), and the release-evidence expander (DATE precision
+// only, confirmed_release == vintage). The full 46-vintage chain math + no-look-ahead
+// is pinned in scripts/u14_acceptance.py (18/18) and pytest; here we verify the
+// rendered UI against an INDEPENDENT live-API reference. Briefing NEVER clicked.
+async function runU14Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  let apiRequests = 0;
+  page.on("request", (r) => { if (r.url().includes("/observations")) apiRequests += 1; });
+
+  log(`session ${name} (u14-gdpc1): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Step 1: Provenance -> USA / Real GDP level (US). The confirmed-release section
+  // renders the marks table, the three-point comparison and the archive view. The
+  // live API reference proves this selection HAS confirmed releases (release_time !=
+  // retrieval_time) and multi-vintage groups — the honest CONFIRMED state, not the
+  // unavailable state U09/U10 verify on cpi / gdp_real_growth.
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance-default`, shots, observations, { checkSummary: true });
+  await selectProvenance(page, "provenance-country", "USA", "u14-country");
+  await selectProvenance(page, "provenance-indicator", "Real GDP level", "u14-gdpc1");
+  const obs = await provObs("gdp_real_level_usa", "USA");
+  const exp = replayExpectation(obs);
+  const expProv = provExpectation(obs);
+  if (exp.confirmedCount === 0) throw new Error(`real GDPC1 has 0 confirmed releases (expected > 0 — release-53 calendar mapped)`);
+  if (exp.archiveState === "unavailable") throw new Error(`real GDPC1 archive "${exp.archiveState}" == unavailable (expected confirmed)`);
+  if (expProv.nMulti === 0) throw new Error("real GDPC1 has no multi-vintage groups (expected genuine revisions)");
+  const caps = (await visibleCaptions(page)).map(normText).join("\n");
+  for (const needle of [
+    "release 53, Gross Domestic Product", // CONFIRMED_RELEASE_NOTE
+    "First stored, earliest archive-visible and confirmed first release are marked separately", // FIRST_RELEASE_MARKS_NOTE
+    "not a claim of confirmed public availability", // ARCHIVE_VIEW_NOTE
+    "Three-point comparison: the day before the first confirmed release", // THREE_POINT_NOTE
+    "a republication with an unchanged value is a genuine zero revision", // SAME_VALUE_NOTE
+  ]) {
+    if (!caps.includes(needle)) throw new Error(`u14 disclosure missing: "${needle}"`);
+  }
+  // Marks grid: one row per observation period (319 — the import stored full history
+  // at the latest vintage). glide-data-grid VERTICAL virtualization paints only the
+  // first rows, so the authoritative total is aria-rowcount; the pilot period's exact
+  // marks are proven via the 3-row three-point grid below (all painted). Every stored
+  // GDPC1 vintage is an official release-53 date, so every period has a confirmed first
+  // release (never "unavailable") and the three marks are separate columns.
+  const marksGrid = await readGridByHeaders(page, VINTAGE_MARKS_HEADERS, "u14-marks");
+  if (marksGrid.ariaRowCount !== expProv.groups + 1) throw new Error(`marks aria-rowcount ${marksGrid.ariaRowCount} != independent groups ${expProv.groups} + 1 header`);
+  if (marksGrid.rows.length === 0) throw new Error("marks grid painted no readable rows");
+  for (const row of marksGrid.rows) {
+    if (row[6] === "unavailable") throw new Error(`marks Confirmed first release "unavailable" on a confirmed GDPC1 period "${row[3]}"`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row[6]))) throw new Error(`marks Confirmed first release "${row[6]}" not an official calendar DATE`);
+  }
+  observations.push({ u14Marks: { groups: expProv.groups, nMulti: expProv.nMulti, confirmedCount: exp.confirmedCount, marksAriaRowCount: marksGrid.ariaRowCount } });
+
+  // Three-point comparison for 2024Q1: select the period explicitly, then verify the
+  // EXACT verified delta -19.020 (advance 22768.866 -> second estimate 22749.846) and
+  // the three named timepoints. The metric is the UNCHANGED U10 replay engine's verdict.
+  await selectProvenance(page, "provenance-threepoint-period", "2024-01-01", "u14-threepoint-period");
+  const tpGrid = await readGridByHeaders(page, THREE_POINT_HEADERS, "u14-three-point");
+  if (tpGrid.ariaRowCount !== 4) throw new Error(`three-point aria-rowcount ${tpGrid.ariaRowCount} != 3 timepoints + 1 header`);
+  const tpFirst = tpGrid.rows.find((r) => r[0] === "after_first_release");
+  const tpRev = tpGrid.rows.find((r) => r[0] === "after_revision");
+  const tpBefore = tpGrid.rows.find((r) => r[0] === "before_release");
+  if (!tpFirst || !tpRev || !tpBefore) throw new Error(`three-point timepoints missing: ${JSON.stringify(tpGrid.rows.map((r) => r[0]))}`);
+  if (tpBefore[2] !== "after_cutoff") throw new Error(`three-point before-release Status "${tpBefore[2]}" != after_cutoff (nothing public the day before)`);
+  if (!String(tpFirst[4]).includes("22768.866")) throw new Error(`three-point first-release value "${tpFirst[4]}" != 22768.866`);
+  if (tpFirst[5] !== "2024-04-25") throw new Error(`three-point first-release confirmed date "${tpFirst[5]}" != 2024-04-25`);
+  if (!String(tpRev[4]).includes("22749.846")) throw new Error(`three-point revision value "${tpRev[4]}" != 22749.846`);
+  if (tpRev[5] !== "2024-05-30") throw new Error(`three-point revision confirmed date "${tpRev[5]}" != 2024-05-30`);
+  const metrics = await visibleText(page, '[data-testid="stMetric"]');
+  if (!metrics.includes("Verified revision") || !metrics.includes("-19.020")) throw new Error(`verified-revision metric missing or != -19.020: "${metrics}"`);
+  observations.push({ u14ThreePoint: { period: "2024-01-01", ariaRowCount: tpGrid.ariaRowCount, firstValue: tpFirst[4], revisionValue: tpRev[4], verifiedDelta: "-19.020" } });
+  await fullShot(page, `${name}-step1-confirmed-releases-three-point`, shots);
+  steps.push("gdpc1-confirmed-marks-separate+three-point-verified-exact-delta");
+
+  // Step 2: ARCHIVE VIEW cutoff before the earliest stored vintage (2023-04-27) ->
+  // every period not_yet_visible, named Excluded (never zero-filled). This is the
+  // STORED-vintage archive view, explicitly NOT confirmed public availability.
+  const reqBeforeArchive = apiRequests;
+  await setArchiveCutoff(page, "2023-04-26", "u14-archive-before", (g) => g.rows.length > 0 && g.rows.every((r) => r[4] === "not_yet_visible"));
+  if (apiRequests !== reqBeforeArchive) throw new Error(`archive cutoff cost ${apiRequests - reqBeforeArchive} extra API requests (archive view must be cache-neutral)`);
+  const archBefore = await readGridByHeaders(page, ARCHIVE_HISTORY_HEADERS, "u14-archive-before-grid");
+  if (archBefore.ariaRowCount !== expProv.groups + 1) throw new Error(`archive-before aria-rowcount ${archBefore.ariaRowCount} != ${expProv.groups} + 1 header (every period named)`);
+  for (const row of archBefore.rows) if (row[4] !== "not_yet_visible") throw new Error(`archive-before Status "${row[4]}" != not_yet_visible`);
+  const capsBefore = (await visibleCaptions(page)).map(normText).join("\n");
+  // st.caption renders markdown: "**Excluded**" becomes bold "Excluded" in innerText
+  // (the AppTest asserts the raw .value WITH asterisks; the browser sees rendered text).
+  if (!capsBefore.includes("Excluded") || !capsBefore.includes("named, never filled or implied")) throw new Error(`archive-before caption does not name Excluded periods: "${capsBefore}"`);
+  if (!capsBefore.includes("not confirmed public availability")) throw new Error("archive view does not disclaim confirmed public availability");
+  // Reset to today: every period now has a stored vintage <= cutoff (status ok). The
+  // commit is confirmed by the painted rows flipping not_yet_visible -> ok. The pilot
+  // 2024Q1 archive value (23115.975 at the latest stored vintage) is proven precisely
+  // in scripts/u14_acceptance.py; here the grid is 319 rows (vertically virtualized).
+  await setArchiveCutoff(page, "2026-12-16", "u14-archive-today", (g) => g.rows.length > 0 && g.rows.every((r) => r[4] === "ok"));
+  const archToday = await readGridByHeaders(page, ARCHIVE_HISTORY_HEADERS, "u14-archive-today-grid");
+  if (archToday.ariaRowCount !== expProv.groups + 1) throw new Error(`archive-today aria-rowcount ${archToday.ariaRowCount} != ${expProv.groups} + 1 header`);
+  for (const row of archToday.rows) {
+    if (row[4] !== "ok") throw new Error(`archive-today Status "${row[4]}" != ok`);
+    if (!String(row[7]).includes("://")) throw new Error(`archive Source link not retained: "${row[7]}"`);
+  }
+  observations.push({ u14ArchiveView: { beforeCutoff: "2023-04-26", beforeStatus: "not_yet_visible", todayCutoff: "2026-12-16", todayStatus: "ok", archiveAriaRowCount: archToday.ariaRowCount, extraApiRequests: apiRequests - reqBeforeArchive } });
+  await fullShot(page, `${name}-step2-archive-view`, shots);
+  steps.push("archive-view-stored-vintage-not-public-before-excluded-today-revised");
+
+  // Step 3: release-evidence expander — confirmed publication DATES (date precision
+  // only), confirmed_release == vintage convention. Expand and verify the grid.
+  const evExpander = page.locator('[data-testid="stExpander"]').filter({ hasText: "Release evidence" }).first();
+  await evExpander.waitFor({ timeout: STEP_TIMEOUT });
+  const evGridProbe = page.locator(".st-key-provenance-release-evidence").first();
+  if (!(await evGridProbe.isVisible().catch(() => false))) {
+    await evExpander.locator("summary").click();
+    await page.waitForTimeout(1500);
+  }
+  const evGrid = await readGridByHeaders(page, RELEASE_EVIDENCE_HEADERS, "u14-release-evidence");
+  // One evidence row per confirmed vintage-point (638); aria-rowcount is authoritative.
+  if (evGrid.ariaRowCount !== exp.confirmedCount + 1) throw new Error(`release-evidence aria-rowcount ${evGrid.ariaRowCount} != confirmed ${exp.confirmedCount} + 1 header`);
+  if (evGrid.rows.length === 0) throw new Error("release-evidence grid painted no readable rows");
+  for (const row of evGrid.rows) {
+    if (row[4] !== "date") throw new Error(`release-evidence Precision "${row[4]}" != date (calendar publishes dates, not timestamps)`);
+    if (row[2] !== row[1]) throw new Error(`release-evidence confirmed_release "${row[2]}" != vintage "${row[1]}" (confirmed convention)`);
+  }
+  observations.push({ u14ReleaseEvidence: { ariaRowCount: evGrid.ariaRowCount, confirmedCount: exp.confirmedCount, precision: "date", confirmedEqualsVintage: true } });
+  await fullShot(page, `${name}-step3-release-evidence`, shots);
+  steps.push("release-evidence-date-precision-confirmed-equals-vintage");
+
+  // Step 4: mobile 390x844 — marks + three-point + archive grids render, no
+  // horizontal overflow, no stException.
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  await readGridByHeaders(page, VINTAGE_MARKS_HEADERS, "u14-mobile-marks");
+  await readGridByHeaders(page, THREE_POINT_HEADERS, "u14-mobile-three-point");
+  await readGridByHeaders(page, ARCHIVE_HISTORY_HEADERS, "u14-mobile-archive");
+  const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u14 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("stException on mobile u14 panel");
+  const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
+  await page.screenshot({ path: mobileShot, fullPage: false });
+  shots.push(mobileShot);
+  observations.push({ u14MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-u14-no-overflow");
+
+  // Step 5: revisit all tabs; briefing inspected only (NO paid generation).
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison`, shots, observations, { checkSummary: true });
+  await clickTab(page, RESEARCH_TAB, `${name}-research`, shots, observations, { checkSummary: true });
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview`, shots, observations);
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  observations.push({ u14TotalApiRequests: apiRequests });
+  steps.push("all-tabs-revisited-briefing-inspected-only");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u14-gdpc1",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // Per-mode pass criteria. Normal sessions must have zero uncaught page errors.
 // The asset-block session deliberately breaks a frontend asset, so its
 // invariant is "readable fallback survives + no stException", and the blocked
@@ -4547,6 +4791,12 @@ function sessionPassed(r) {
     // Comparison against the API, the three U04.1 display modes on the Country
     // chart, Research/Provenance(Replay)/Briefing inspect-only, zero paid calls.
     results.push(await runU12Session(browser, "u12-integration"));
+    // U14: the GDPC1 revision-chain changed flow on real data — confirmed release-53
+    // marks (first stored / earliest archive-visible / confirmed first release marked
+    // separately), the three-point verified -19.020 revision, the explicitly-labeled
+    // archive view (stored-vintage visibility, not public release) and the release-
+    // evidence expander (date precision). Full 46-vintage chain math in u14_acceptance.
+    results.push(await runU14Session(browser, "u14-gdpc1"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -4566,7 +4816,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 16) failed = true; // a session never completed
+  if (results.length < 17) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -4590,6 +4840,7 @@ function sessionPassed(r) {
     u10ReplayFlow: results.some((r) => r.mode === "u10-replay"),
     u11BriefingFlow: results.some((r) => r.mode === "u11-briefing"),
     u12IntegrationFlow: results.some((r) => r.mode === "u12-integration"),
+    u14Gdpc1Flow: results.some((r) => r.mode === "u14-gdpc1"),
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,

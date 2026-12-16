@@ -1,0 +1,28 @@
+# U14 pre-import recovery snapshot — created 2026-12-16 (local time 14:35) BEFORE any U14 DB write
+
+TARGET IDENTITY (verified behaviorally + by container):
+  local docker container macro-pulse-db-1, db=macropulse user=macropulse
+  PostgreSQL 16.15 aarch64-linux-musl. Neon production NOT touched.
+
+SNAPSHOT (full logical dump, custom format; kept OUTSIDE the repo, never committed):
+  path:   /tmp/mp_u14_snapshot/u14_pre_import.dump
+  bytes:  7220078
+  sha256: 70a6adf9e4f51210e94324d8ee61309d288feca4ef36ebac3c12ed85f5b42195
+  method: docker exec macro-pulse-db-1 pg_dump -U macropulse -d macropulse -Fc
+          (docker cp out; the in-container temp copy removed)
+
+PANEL-STORE FINGERPRINT AT SNAPSHOT TIME (read-only, matches U13 acceptance):
+  rows=8126 valid=4506 wb_nulls=3620 value_sum=92653.923200
+  md5=3dfa76d23b54c559f3c30236b47c7472
+
+RESTORE (recovery rehearsal / disaster recovery; run ONLY against a local
+disposable database, never Neon; main-agent operation):
+  createdb macropulse_u14_restore
+  pg_restore -U macropulse -d macropulse_u14_restore --no-owner \
+    /tmp/mp_u14_snapshot/u14_pre_import.dump
+  (or docker exec equivalents; the isolated-copy rollback rehearsal uses
+  ops.alfred_history.rollback_import_batch on a restored copy instead)
+
+Git recovery point remains U13 ca2750219cd152d8383382c899317fb70999b25c
+(tag macropulse/r20261215a/U13); data recovery is THIS snapshot (Git cannot
+restore database rows).

@@ -3,7 +3,8 @@
 Machine-readable sources of truth: `src/macropulse/db/models.py` (schema) and
 `src/macropulse/api/schemas.py` (API contract). Alembic migration
 `bcc78be651f0` implements the schema on PostgreSQL 16 (docker-compose);
-`c9af6b543047` adds the S17 `refresh_runs` table (see the dated note below).
+`c9af6b543047` adds the S17 `refresh_runs` table; `f2a9c4e71b38` adds the U14
+`vintage_import_batches` table (see the dated notes below).
 The S13 FastAPI service must implement the API contract below without
 changing response shapes; changes require a new decision entry.
 
@@ -33,7 +34,7 @@ the S06 pipeline (writing raw + normalized through them) and additionally
 writes its own `refresh_runs` audit rows — it adds no new observation tables
 or paths.
 
-## Tables (12)
+## Tables (13)
 
 | Table | Purpose | Key constraints |
 |---|---|---|
@@ -49,11 +50,23 @@ or paths.
 | briefing_runs | one row per AI briefing attempt | model + prompt_version recorded |
 | briefing_claims | atomic claims with evidence refs | FK briefing_run; validated flag |
 | refresh_runs | one row per scheduled-refresh cycle (S17) | append-only lifecycle; outcomes JSON with closed reason vocabulary |
+| vintage_import_batches | one immutable row per deliberate ALFRED vintage-chain import (U14) | unique batch_key; per-vintage manifest JSON with payload sha256 + inserted row ids; status running/succeeded/failed |
 
 Dated note (S17, 2026-09-10): the twelfth table `refresh_runs` was added by
 migration `c9af6b543047` — the operational audit layer. It breaks no S03
 lock: observation identity, provenance fields, and evidence governance are
 untouched (verified by the unchanged S03 model tests plus the S13 pin).
+
+Dated note (U14, 2026-12-16): the thirteenth table `vintage_import_batches`
+was added by additive migration `f2a9c4e71b38` — the immutable provenance
+record for a deliberate multi-vintage ALFRED import (`ops/alfred_history.py`),
+distinct from the scheduled refresh. It breaks no S03 lock: it adds no
+observation table or path, alters no existing table, and writes normalized
+rows only through the existing S06 pipeline under the unchanged
+`uq_observation_identity` (skip-existing, never update/delete). The manifest
+records per-vintage counts, payload sha256 and inserted row ids so
+`rollback_import_batch` can remove exactly what a batch added (refusing
+altered/missing data). The 12 S03/S17 core entities are unchanged.
 
 Governance enforced at the schema level:
 

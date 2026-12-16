@@ -37,6 +37,8 @@ UNIT_DISPLAY = {
     "percent_of_adults": "% of adults",
     "percent_of_gdp": "% of GDP",
     "per_100_people": "per 100 people",
+    # U14: the GDPC1 pilot unit (quarterly SAAR level, chained 2017 dollars).
+    "billions_chained_2017_usd_saar": "bn chained 2017 USD, SAAR",
 }
 
 # Curated short display names, one per indicator whose meaning stays
@@ -57,6 +59,9 @@ SHORT_NAMES = {
     "digital_payments_made_pct": "Digital payments (past year)",
     "health_expenditure_pct_gdp": "Current health expenditure",
     "policy_rate": "Short-term policy rate",
+    # U14: the US-only quarterly level keeps its country qualifier - the
+    # meaning is NOT unambiguous without it (vs the WB annual growth series).
+    "gdp_real_level_usa": "Real GDP level (US)",
 }
 
 

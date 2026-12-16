@@ -362,6 +362,43 @@ CATALOG: tuple[Indicator, ...] = (
         ),
         limitations="Coverage outside the US is a known gap; resolve during S04/S05 audits",
     ),
+    # --- U14: US real GDP LEVEL pilot for the revision/replay chain ----------
+    # Deliberately DISTINCT from gdp_real_growth (World Bank annual growth):
+    # GDPC1 is a quarterly SAAR LEVEL in chained 2017 dollars. The 2023+
+    # ALFRED vintage chain is imported by ops.alfred_history with confirmed
+    # release-53 calendar mapping; older quarters are single-vintage.
+    Indicator(
+        indicator_id="gdp_real_level_usa",
+        direction="higher_is_better",
+        name="Real GDP level (quarterly, chained 2017 dollars)",
+        module="traditional-indicators",
+        unit="billions_chained_2017_usd_saar",
+        frequency="quarterly",
+        seasonal_adjustment="seasonally_adjusted",
+        primary_source=SourceRef(
+            system="fred",
+            code="GDPC1",
+            verified="confirmed",
+            coverage=(
+                "United States only; quarterly SAAR, billions of chained 2017 "
+                "dollars (BEA via FRED/ALFRED); full history 1947Q1->latest; "
+                "U14 imports the 2023+ vintage chain"
+            ),
+            countries=("USA",),
+        ),
+        fallback_source=None,
+        fallback_status="primary-only",
+        comparability_notes=(
+            "US-only quarterly level; NOT the World Bank annual growth series "
+            "(gdp_real_growth) and NOT comparable across countries (SAAR USD); "
+            "U15's constant-LCU family owns cross-country GDP level indexing"
+        ),
+        limitations=(
+            "Levels are not growth rates; vintage chain imported for 2023+ only "
+            "(older quarters single-vintage); confirmed release dates are DATE "
+            "precision (official calendar dates, midnight-UTC storage convention)"
+        ),
+    ),
 )
 
 

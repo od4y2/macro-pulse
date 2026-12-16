@@ -1,0 +1,75 @@
+U14 ROLLBACK REHEARSAL — isolated disposable copies only (dev/Neon never touched)
+================================================================================
+Date: 2026-12-16 (UTC)
+Runner: scripts/u14_rollback_rehearsal.py (MAIN agent only)
+Engine under test: macropulse.ops.alfred_history.rollback_import_batch (UNCHANGED)
+
+Method
+------
+The post-import dev database was dumped (pg_dump custom format) to a local
+/tmp snapshot and restored into TWO disposable databases on the SAME local
+docker PostgreSQL instance (container macro-pulse-db-1). The rehearsal script
+derives each disposable URL from database_url() by swapping ONLY the database
+name, asserts a loopback host, and never prints the URL or credentials. The
+dev database (macropulse) was never written by the rehearsal.
+
+Pre-import anchor (evidence/U13/coverage-measurements.sql §F):
+  normalized_observations rows = 8126
+  row_fingerprint md5          = 3dfa76d23b54c559f3c30236b47c7472
+  release_calendar rows        = 0   (S07 table empty before U14)
+  GDPC1 raw_observations rows  = 0
+  vintage_import_batches rows  = 0
+
+Post-import state restored into each disposable copy:
+  rows = 8764, md5 = f1690d1101d2ca5321f290d0af022137,
+  release_calendar = 15, GDPC1 raw = 1306, batches = 2
+
+PATH 1 — successful rollback (database macropulse_u14_restore)
+--------------------------------------------------------------
+  rollback u14-gdpc1-20261216a-rerun:
+    n_normalized_deleted = 0    (idempotent re-run inserted no observations)
+    n_raw_deleted        = 653  (append-only re-archive of the same fetch)
+    n_calendar_deleted   = 0
+  rollback u14-gdpc1-20261216a:
+    n_normalized_deleted = 638
+    n_raw_deleted        = 653
+    n_calendar_deleted   = 15
+  AFTER: rows = 8126, md5 = 3dfa76d23b54c559f3c30236b47c7472,
+         release_calendar = 0, GDPC1 raw = 0, batches = 0
+  PRE-IMPORT STATE RESTORED: True   (exit 0)
+
+  Interpretation: rollback removes EXACTLY what each batch added — the 638
+  inserted observations, all 1306 raw archive rows (653 per fetch event), the
+  15 confirmed-release calendar entries and both batch records — and restores
+  the existing 8126-row panel byte-for-byte (fingerprint matches the U13
+  anchor). No pre-existing observation or vintage is touched.
+
+PATH 2 — refusal on altered data (database macropulse_u14_refuse)
+-----------------------------------------------------------------
+  One manifest-recorded observation (id 8127) had its value altered (+1.0)
+  and committed BEFORE attempting rollback of u14-gdpc1-20261216a.
+  rollback_import_batch raised PersistError:
+    "recorded observation 8127 differs from the manifest (altered data is
+     never deleted) - refusing rollback"
+  rows before = 8764, rows after = 8764  -> nothing deleted: True (exit 0)
+
+  Interpretation: the engine verifies EVERY manifest inserted_rows record
+  (indicator/country/source/period/vintage/release_time/missing_reason/value)
+  BEFORE any delete; a single mismatch aborts the whole rollback in one
+  transaction, deleting nothing. Altered data is never silently removed.
+
+Cleanup
+-------
+Both disposable databases (macropulse_u14_restore, macropulse_u14_refuse)
+were dropped after the rehearsal. Remaining databases: macropulse (dev),
+macropulse_test (pytest-managed). The dev database was re-verified INTACT at
+the accepted post-import state: rows = 8764,
+md5 = f1690d1101d2ca5321f290d0af022137, batches = 2, release_calendar = 15.
+
+Recovery points retained
+------------------------
+  /tmp/mp_u14_snapshot/u14_pre_import.dump   (pre-import dev snapshot)
+  /tmp/mp_u14_snapshot/u14_post_import.dump  (accepted post-import snapshot)
+These local dumps are NEVER committed (raw local data; contract).
+
+RESULT: PASS — both rollback and refusal paths verified on isolated copies.

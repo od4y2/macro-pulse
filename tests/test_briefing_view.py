@@ -227,9 +227,10 @@ def test_closed_vocabularies_exact() -> None:
     )
 
 
-def test_indicator_theme_covers_all_12_catalog_indicators() -> None:
+def test_indicator_theme_covers_all_13_catalog_indicators() -> None:
+    # U14: catalog 12 -> 13 (gdp_real_level_usa joins the growth theme).
     catalog_ids = {i.indicator_id for i in CATALOG}
-    assert len(catalog_ids) == 12
+    assert len(catalog_ids) == 13
     assert set(INDICATOR_THEME) == catalog_ids
     assert set(INDICATOR_THEME.values()) <= set(BRIEFING_THEMES)
 
@@ -239,6 +240,7 @@ def test_indicator_theme_covers_all_12_catalog_indicators() -> None:
 
 def test_theme_for_indicator_normal() -> None:
     assert theme_for_indicator("gdp_real_growth") == "growth"
+    assert theme_for_indicator("gdp_real_level_usa") == "growth"
     assert theme_for_indicator("unemployment_rate") == "labour"
     assert theme_for_indicator("youth_unemployment_rate") == "labour"
     assert theme_for_indicator("neet_rate") == "labour"

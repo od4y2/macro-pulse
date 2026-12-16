@@ -1,0 +1,9 @@
+U13 (previous good / U14 rollback target): ca2750219cd152d8383382c899317fb70999b25c
+Rollback ONLY via a separately authorized `git revert <U14 commit SHA>` (U14's OWN commit, recorded in evidence/U14/post-push-receipt.txt; reverting it returns the tree to the U13 target above) on a recovery branch; never auto-revert, never force-push, never move existing tags.
+Data recovery points (U14 DOES import verified public observations into the ISOLATED LOCAL dev DB; Neon production untouched):
+  - PRE-IMPORT dev snapshot:  /tmp/mp_u14_snapshot/u14_pre_import.dump  (sha256 70a6adf9...5b42195, evidence/U14/snapshot-receipt.txt)
+  - POST-IMPORT dev snapshot: /tmp/mp_u14_snapshot/u14_post_import.dump (accepted state)
+  These local pg_dump files are NEVER committed (contract: never publish database dumps / raw local data).
+Pre-import panel anchor (== U13 acceptance): rows=8126 valid=4506 wb_nulls=3620 value_sum=92653.923200 md5=3dfa76d23b54c559f3c30236b47c7472.
+Accepted post-import state: FULL store rows=8764 md5=f1690d1101d2ca5321f290d0af022137; EXISTING panel (indicator_id<>'gdp_real_level_usa') rows=8126 md5=3dfa76d23b54c559f3c30236b47c7472 BYTE-IDENTICAL (no pre-existing observation or vintage altered); GDPC1 normalized=638 (319 distinct periods), raw=1306, release_calendar=15, vintage_import_batches=2.
+A data rollback restores the pre-import panel exactly via ops.alfred_history.rollback_import_batch (manifest-verified, refuses altered data) — rehearsed on ISOLATED disposable copies, both paths PASS (evidence/U14/rollback-rehearsal.txt); the dev DB was never written by the rehearsal.

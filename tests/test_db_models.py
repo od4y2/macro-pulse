@@ -29,6 +29,11 @@ def test_all_core_entities_present() -> None:
         # 12th table, added by S17 (scheduled refresh run audit);
         # migration c9af6b543047, docs/DatabaseContract.md updated with it.
         "refresh_runs",
+        # 13th table, added by U14 (immutable provenance record for a
+        # deliberate ALFRED vintage-chain import); additive migration
+        # f2a9c4e71b38, docs/DatabaseContract.md updated with it. No existing
+        # table is altered; the 12 S03/S17 core entities above are unchanged.
+        "vintage_import_batches",
     }
     assert set(Base.metadata.tables) == expected
 

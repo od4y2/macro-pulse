@@ -110,15 +110,18 @@ from macropulse.views.indexing import (
     indexed_series,
 )
 from macropulse.views.labels import (
+    ARCHIVE_VIEW_NOTE,
     ASSUMPTIONS_NOTE,
     BRIEFING_CONFLICT_NOTE,
     BRIEFING_METHODOLOGY_NOTE,
     BRIEFING_PREVIEW_NOTE,
     BRIEFING_STALE_NOTE,
     BRIEFING_THEMATIC_NOTE,
+    CONFIRMED_RELEASE_NOTE,
     CONFLICTING_TIMESTAMP_NOTE,
     COVARIANCE_NOTE,
     CROSS_SECTION_NOTE,
+    FIRST_RELEASE_MARKS_NOTE,
     FIRST_STORED_NOTE,
     FRESHNESS_LAG_STEPS,
     GRADE_MEANINGS,
@@ -138,11 +141,14 @@ from macropulse.views.labels import (
     REPLAY_TIMEZONE_NOTE,
     REPLAY_UNAVAILABLE_NOTE,
     REVISION_NOTE,
+    SAME_VALUE_NOTE,
     SAMPLE_POLICY_NOTE,
     SINGLE_VINTAGE_NOTE,
+    THREE_POINT_NOTE,
     VALUE_MODE_LABELS,
     WINDOW_NOTE,
     aggregation_note,
+    archive_history_caption,
     chart_caption,
     common_period_caption,
     coverage_caption,
@@ -167,7 +173,9 @@ from macropulse.views.labels import (
     revision_bar_caption,
     revision_history_caption,
     survey_wave_note,
+    three_point_caption,
     value_mode_for_label,
+    vintage_marks_caption,
     window_caption,
     window_unavailable_message,
 )
@@ -238,6 +246,13 @@ from macropulse.views.summary import (
     replay_text_summary,
     revision_text_summary,
     window_comparison_summary,
+)
+from macropulse.views.vintage_archive import (
+    archive_at_cutoff,
+    archive_history_rows,
+    release_evidence_rows,
+    three_timepoints,
+    vintage_marks,
 )
 
 st.set_page_config(page_title="MacroPulse", page_icon="🌍", layout="wide")
@@ -494,6 +509,60 @@ _LATEST_RELEASES_COLUMNS = {
     "public_availability": _CC.TextColumn("Public availability", width="small"),
     "source": _CC.TextColumn("Source", width="large"),
     "source_url": _CC.LinkColumn("Source link", width="medium"),
+}
+
+# U14: the vintage marks table (first stored / earliest archive-visible /
+# confirmed first release marked SEPARATELY, with value-change vs same-value
+# transition counts), the three-point before-release / first-release / revision
+# comparison, the ARCHIVE VIEW history (latest STORED vintage visible at a cutoff,
+# explicitly NOT confirmed public availability) and the release-evidence table
+# (confirmed publication DATES, date precision). Display-only headers; an absent
+# confirmed_first_release is rendered "unavailable" (never a fabricated date).
+# The archive-history status column + caption name every excluded period, so no
+# separate exclusions grid is needed (nothing is silently dropped).
+_VINTAGE_MARKS_COLUMNS = {
+    "country_iso3": _CC.TextColumn("Country", width="small"),
+    "indicator_id": _CC.TextColumn("Indicator code", width="medium"),
+    "unit": _CC.TextColumn("Unit", width="small"),
+    "period": _CC.TextColumn("Period", width="small"),
+    "first_stored": _CC.TextColumn("First stored", width="small"),
+    "earliest_archive_visible": _CC.TextColumn(
+        "Earliest archive-visible", width="small"
+    ),
+    "confirmed_first_release": _CC.TextColumn("Confirmed first release", width="small"),
+    "n_vintages": _CC.NumberColumn("Vintages", width="small"),
+    "n_value_changes": _CC.NumberColumn("Value changes", width="small"),
+    "n_same_value_transitions": _CC.NumberColumn(
+        "Same-value transitions", width="small"
+    ),
+}
+
+_THREE_POINT_COLUMNS = {
+    "timepoint": _CC.TextColumn("Timepoint", width="medium"),
+    "cutoff": _CC.TextColumn("Cutoff (UTC day)", width="small"),
+    "status": _CC.TextColumn("Status", width="small"),
+    "vintage": _CC.TextColumn("Vintage", width="small"),
+    "value": _CC.TextColumn("Value", width="medium"),
+    "confirmed_release": _CC.TextColumn("Confirmed release", width="small"),
+}
+
+_ARCHIVE_HISTORY_COLUMNS = {
+    "period": _CC.TextColumn("Period", width="small"),
+    "unit": _CC.TextColumn("Unit", width="small"),
+    "selected_vintage": _CC.TextColumn("Selected vintage", width="small"),
+    "selected_value": _CC.TextColumn("Selected value", width="medium"),
+    "status": _CC.TextColumn("Status", width="small"),
+    "n_visible_at_cutoff": _CC.NumberColumn("Visible at cutoff", width="small"),
+    "source": _CC.TextColumn("Source", width="large"),
+    "source_url": _CC.LinkColumn("Source link", width="medium"),
+}
+
+_RELEASE_EVIDENCE_COLUMNS = {
+    "period": _CC.TextColumn("Period", width="small"),
+    "vintage": _CC.TextColumn("Vintage", width="small"),
+    "confirmed_release": _CC.TextColumn("Confirmed release", width="small"),
+    "value": _CC.TextColumn("Value", width="medium"),
+    "precision": _CC.TextColumn("Precision", width="small"),
 }
 
 _BRIEFING_CLAIM_COLUMNS = {
@@ -2124,9 +2193,12 @@ with tab_provenance:
         # PUBLIC RELEASE (release_time only when distinct from retrieval_time),
         # never by stored vintage or ingestion alone, so no future revision can
         # appear before its release. The cutoff is SEPARATE from the sidebar
-        # freshness as-of date. Real data carries no confirmed release dates
-        # (release_time is an ingestion proxy; release_calendar unpopulated), so
-        # history is honestly UNAVAILABLE and every period is excluded + reported.
+        # freshness as-of date. Most selections carry no confirmed release dates
+        # (release_time is an ingestion proxy), so history is honestly UNAVAILABLE
+        # and every period is excluded + reported. The U14 GDPC1 pilot
+        # (gdp_real_level_usa) is the EXCEPTION: its 2023+ vintages map to official
+        # release-53 calendar dates, so replay selects by confirmed public release
+        # (see "Confirmed releases & archive view" below).
         # The text summary is a markdown body STARTING with SUMMARY_PREAMBLE; NO
         # standalone st.caption(SUMMARY_PREAMBLE) — count-of-4 invariant preserved.
         st.subheader("Historical replay")
@@ -2218,6 +2290,137 @@ with tab_provenance:
             mime="text/csv",
             key="provenance-replay-export",
         )
+
+        # --- U14: confirmed release evidence, vintage marks, three-point ------
+        # comparison and the explicitly-labeled ARCHIVE VIEW. Pure client-side
+        # over the SAME all-vintage obs fetched above (zero extra API requests).
+        # The GDPC1 pilot (gdp_real_level_usa) carries CONFIRMED release-53
+        # calendar mappings; other selections may have none (honest unavailable).
+        # The archive view selects by the latest STORED vintage (ALFRED archive
+        # visibility) and is NEVER a public-availability claim - official replay
+        # above selects by confirmed public release. Four date kinds stay separate.
+        st.subheader("Confirmed releases & archive view")
+        marks = vintage_marks(obs)
+        if any(m["confirmed_first_release"] is not None for m in marks):
+            st.caption(CONFIRMED_RELEASE_NOTE)
+        st.caption(FIRST_RELEASE_MARKS_NOTE)
+        marks_display = [
+            {
+                **m,
+                "confirmed_first_release": (
+                    m["confirmed_first_release"]
+                    if m["confirmed_first_release"] is not None
+                    else "unavailable"
+                ),
+            }
+            for m in marks
+        ]
+        st.dataframe(
+            marks_display,
+            width="stretch",
+            hide_index=True,
+            column_config=_VINTAGE_MARKS_COLUMNS,
+            key="provenance-vintage-marks",
+        )
+        st.caption(vintage_marks_caption(marks))
+        if any(m["n_same_value_transitions"] > 0 for m in marks):
+            st.caption(SAME_VALUE_NOTE)
+
+        # Three-point comparison for one period (default: the earliest period
+        # with a genuine multi-vintage value change; else the earliest multi-
+        # vintage period). Every verdict is the UNCHANGED U10 replay engine's.
+        multi_periods = sorted({m["period"] for m in marks if m["n_vintages"] > 1})
+        if multi_periods:
+            change_periods = sorted(
+                {m["period"] for m in marks if m["n_value_changes"] > 0}
+            )
+            default_period = (change_periods or multi_periods)[0]
+            tp_period = st.selectbox(
+                "Three-point comparison period",
+                multi_periods,
+                index=multi_periods.index(default_period),
+                key="provenance-threepoint-period",
+                help=(
+                    "The day before the first confirmed release, the first "
+                    "confirmed release, and the first later confirmed release "
+                    "with a different value."
+                ),
+            )
+            tp_unit = next(
+                (m["unit"] for m in marks if m["period"] == tp_period),
+                obs[0]["unit"],
+            )
+            comparison = three_timepoints(
+                obs, prov_iso3, prov_indicator, tp_unit, tp_period
+            )
+            st.caption(THREE_POINT_NOTE)
+            st.dataframe(
+                list(comparison.rows),
+                width="stretch",
+                hide_index=True,
+                column_config=_THREE_POINT_COLUMNS,
+                key="provenance-three-point",
+            )
+            st.caption(three_point_caption(list(comparison.rows)))
+            if comparison.verified:
+                st.metric(
+                    "Verified revision (first release → revision)",
+                    f"{comparison.delta:+.3f}",
+                    help=(
+                        f"{tp_period}: {comparison.first_value} at "
+                        f"{comparison.first_release} → {comparison.revision_value} "
+                        f"at {comparison.revision_cutoff} (exact delta)"
+                    ),
+                )
+            else:
+                st.info(
+                    "No verified revision for this period (fewer than two "
+                    "confirmed releases, or a missing endpoint) - named, never "
+                    "zero-filled."
+                )
+
+        # Archive view: the latest STORED vintage visible at a chosen UTC day
+        # (ALFRED archive visibility) - explicitly NOT confirmed public release.
+        st.markdown("**Archive view (stored-vintage visibility, not public release)**")
+        archive_cutoff = st.date_input(
+            "Archive cutoff (UTC day, inclusive)",
+            value=date.today(),
+            key="provenance-archive-cutoff",
+            help=(
+                "The latest STORED vintage at or before this UTC day (ALFRED "
+                "archive visibility). This is an archive view, NOT confirmed "
+                "public availability - official replay above selects by "
+                "confirmed public release."
+            ),
+        )
+        archive_result = archive_at_cutoff(obs, archive_cutoff)
+        st.caption(ARCHIVE_VIEW_NOTE)
+        archive_rows = archive_history_rows(archive_result)
+        st.dataframe(
+            archive_rows,
+            width="stretch",
+            hide_index=True,
+            column_config=_ARCHIVE_HISTORY_COLUMNS,
+            key="provenance-archive-history",
+        )
+        st.caption(archive_history_caption(archive_rows))
+
+        # Release evidence: confirmed publication DATES (date precision only).
+        evidence_rows = release_evidence_rows(obs)
+        with st.expander(f"Release evidence ({len(evidence_rows)} confirmed vintages)"):
+            if evidence_rows:
+                st.dataframe(
+                    evidence_rows,
+                    width="stretch",
+                    hide_index=True,
+                    column_config=_RELEASE_EVIDENCE_COLUMNS,
+                    key="provenance-release-evidence",
+                )
+            else:
+                st.info(
+                    "No confirmed public release dates for this selection "
+                    "(release_time is an ingestion proxy) - archive-only."
+                )
 
 # --- AI briefing: on-demand structured document for one country ----------------
 

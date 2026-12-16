@@ -325,3 +325,53 @@ class RefreshRun(Base):
     series_failed: Mapped[int] = mapped_column(nullable=False, default=0)
     outcomes: Mapped[list] = mapped_column(JSON, nullable=False)  # per-series records
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class VintageImportBatch(Base):
+    """One deliberate ALFRED vintage-chain import (U14).
+
+    The immutable provenance record for a historical import run (distinct
+    from the scheduled ``refresh_runs`` revision-diff path): what window was
+    imported, when, how many vintages/points/rows were fetched, inserted,
+    skipped as duplicate identities, raw-archived and release-calendar
+    mapped, plus a per-vintage ``manifest`` carrying counts, payload sha256
+    and the exact inserted identities used by the recovery-rehearsal
+    rollback.
+
+    Closed status vocabulary: ``running`` -> ``succeeded`` | ``failed``. A
+    batch is inserted ``running`` and finished in place; once finished its
+    counts and manifest are the immutable audit trail (a re-run uses a NEW
+    ``batch_key`` and skips existing identities, never mutates this row).
+    ``batch_key`` is UNIQUE: one key, one run.
+    """
+
+    __tablename__ = "vintage_import_batches"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    batch_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    indicator_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    country_iso3: Mapped[str] = mapped_column(String(3), nullable=False)
+    source_system: Mapped[str] = mapped_column(String(20), nullable=False)
+    source_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    observation_start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    observation_end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    vintage_start: Mapped[date] = mapped_column(Date, nullable=False)
+    vintage_end: Mapped[date] = mapped_column(Date, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="running")
+    n_vintages_fetched: Mapped[int] = mapped_column(nullable=False, default=0)
+    n_points_fetched: Mapped[int] = mapped_column(nullable=False, default=0)
+    n_rows_inserted: Mapped[int] = mapped_column(nullable=False, default=0)
+    n_rows_skipped_duplicate: Mapped[int] = mapped_column(nullable=False, default=0)
+    n_raw_archived: Mapped[int] = mapped_column(nullable=False, default=0)
+    n_release_calendar_entries: Mapped[int] = mapped_column(nullable=False, default=0)
+    manifest: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    __table_args__ = (
+        UniqueConstraint("batch_key", name="uq_vintage_import_batch_key"),
+    )

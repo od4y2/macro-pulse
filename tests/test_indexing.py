@@ -259,6 +259,9 @@ def test_index_exclusions_exact_ids_and_verbatim_reasons() -> None:
         "youth_unemployment_rate",
         "neet_rate",
         "policy_rate",
+        # U14 extension: the USA-only quarterly SAAR level is excluded from
+        # CROSS-COUNTRY indexing (U15's constant-LCU family owns that).
+        "gdp_real_level_usa",
     }
     growth_reason = (
         "already a transformed growth series (annual % change); indexing a "
@@ -278,6 +281,11 @@ def test_index_exclusions_exact_ids_and_verbatim_reasons() -> None:
     assert INDEX_EXCLUSIONS["youth_unemployment_rate"] == rate_reason
     assert INDEX_EXCLUSIONS["neet_rate"] == rate_reason
     assert INDEX_EXCLUSIONS["policy_rate"] == policy_reason
+    # The six U06-pinned reasons above stay verbatim; U14 adds its own.
+    assert INDEX_EXCLUSIONS["gdp_real_level_usa"] == (
+        "a USA-only quarterly SAAR level - cross-country fixed-base indexing "
+        "belongs to the U15 constant-LCU GDP family, not this single-country series"
+    )
 
 
 def test_index_eligible_exact_tuple_contract_order() -> None:
@@ -304,9 +312,11 @@ def test_eligibility_partition_covers_catalog_both_directions() -> None:
     assert excluded & eligible == set()  # disjoint
     assert excluded <= catalog_ids  # no phantom exclusion
     assert eligible <= catalog_ids  # no phantom eligible id
-    assert len(INDEX_EXCLUSIONS) == 6
+    # U14: catalog 12 -> 13 (gdp_real_level_usa), exclusions 6 -> 7;
+    # INDEX_ELIGIBLE stays the six pinned cross-country level series.
+    assert len(INDEX_EXCLUSIONS) == 7
     assert len(INDEX_ELIGIBLE) == 6
-    assert len(catalog_ids) == 12
+    assert len(catalog_ids) == 13
 
 
 def test_index_eligibility_eligible_reason_exact() -> None:

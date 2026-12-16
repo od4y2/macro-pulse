@@ -1,0 +1,281 @@
+{
+  "generated_at": "2026-12-16T06:28:29.808225+00:00",
+  "series_id": "GDPC1",
+  "host": "https://api.stlouisfed.org",
+  "requests": [
+    {
+      "endpoint": "fred/series/release",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/release/series[offset=0]",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/release/series[offset=1000]",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/release/series[offset=2000]",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/release/series[offset=3000]",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/release/series[offset=4000]",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/release/series[offset=5000]",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/release/series[offset=6000]",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/release/series[offset=7000]",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/release/dates",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/series/vintagedates",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/series/observations[first_release_window]",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/series/observations[old_vintage]",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/series/observations[new_vintage]",
+      "http_status": 200
+    },
+    {
+      "endpoint": "fred/series/observations[default-realtime]",
+      "http_status": 200
+    }
+  ],
+  "release_identity": {
+    "release_id": 53,
+    "name": "Gross Domestic Product",
+    "press_release": true,
+    "link": "https://www.bea.gov/data/gdp/gross-domestic-product",
+    "n_releases_for_series": 1
+  },
+  "release_membership": {
+    "gdpc1_in_release": true,
+    "gdpc1_record": {
+      "id": "GDPC1",
+      "title": "Real Gross Domestic Product",
+      "units": "Billions of Chained 2017 Dollars",
+      "frequency": "Quarterly",
+      "seasonal_adjustment": "Seasonally Adjusted Annual Rate"
+    },
+    "pages_scanned": 8
+  },
+  "official_release_dates": [
+    "2023-01-26",
+    "2023-02-23",
+    "2023-03-30",
+    "2023-04-27",
+    "2023-05-25",
+    "2023-06-29",
+    "2023-07-27",
+    "2023-08-30",
+    "2023-09-28",
+    "2023-10-26",
+    "2023-11-17",
+    "2023-11-29",
+    "2023-12-21",
+    "2024-01-25",
+    "2024-02-28",
+    "2024-03-28",
+    "2024-04-25",
+    "2024-05-30",
+    "2024-06-27",
+    "2024-07-25",
+    "2024-08-29",
+    "2024-09-26",
+    "2024-10-02",
+    "2024-10-30",
+    "2024-11-27",
+    "2024-12-19",
+    "2025-01-30",
+    "2025-02-27",
+    "2025-03-27",
+    "2025-04-30",
+    "2025-05-29",
+    "2025-06-26",
+    "2025-07-30",
+    "2025-08-28",
+    "2025-09-25",
+    "2025-12-23",
+    "2026-01-22",
+    "2026-02-20",
+    "2026-03-13",
+    "2026-04-09",
+    "2026-04-30",
+    "2026-05-28",
+    "2026-06-25",
+    "2026-07-30",
+    "2026-08-26",
+    "2026-09-30",
+    "2026-10-29",
+    "2026-11-25"
+  ],
+  "vintage_dates": [
+    "2023-01-26",
+    "2023-02-23",
+    "2023-03-30",
+    "2023-04-27",
+    "2023-05-25",
+    "2023-06-29",
+    "2023-07-27",
+    "2023-08-30",
+    "2023-09-28",
+    "2023-10-26",
+    "2023-11-29",
+    "2023-12-21",
+    "2024-01-25",
+    "2024-02-28",
+    "2024-03-28",
+    "2024-04-25",
+    "2024-05-30",
+    "2024-06-27",
+    "2024-07-25",
+    "2024-08-29",
+    "2024-09-26",
+    "2024-10-30",
+    "2024-11-27",
+    "2024-12-19",
+    "2025-01-30",
+    "2025-02-27",
+    "2025-03-27",
+    "2025-04-30",
+    "2025-05-29",
+    "2025-06-26",
+    "2025-07-30",
+    "2025-08-28",
+    "2025-09-25",
+    "2025-12-23",
+    "2026-01-22",
+    "2026-02-20",
+    "2026-03-13",
+    "2026-04-09",
+    "2026-04-30",
+    "2026-05-28",
+    "2026-06-25",
+    "2026-07-30",
+    "2026-08-26",
+    "2026-09-30",
+    "2026-10-29",
+    "2026-11-25"
+  ],
+  "mapping": {
+    "n_vintages": 46,
+    "n_release_dates": 48,
+    "n_vintages_on_official_release_dates": 46,
+    "mapped_vintages": [
+      "2023-01-26",
+      "2023-02-23",
+      "2023-03-30",
+      "2023-04-27",
+      "2023-05-25",
+      "2023-06-29",
+      "2023-07-27",
+      "2023-08-30",
+      "2023-09-28",
+      "2023-10-26",
+      "2023-11-29",
+      "2023-12-21",
+      "2024-01-25",
+      "2024-02-28",
+      "2024-03-28",
+      "2024-04-25",
+      "2024-05-30",
+      "2024-06-27",
+      "2024-07-25",
+      "2024-08-29",
+      "2024-09-26",
+      "2024-10-30",
+      "2024-11-27",
+      "2024-12-19",
+      "2025-01-30",
+      "2025-02-27",
+      "2025-03-27",
+      "2025-04-30",
+      "2025-05-29",
+      "2025-06-26",
+      "2025-07-30",
+      "2025-08-28",
+      "2025-09-25",
+      "2025-12-23",
+      "2026-01-22",
+      "2026-02-20",
+      "2026-03-13",
+      "2026-04-09",
+      "2026-04-30",
+      "2026-05-28",
+      "2026-06-25",
+      "2026-07-30",
+      "2026-08-26",
+      "2026-09-30",
+      "2026-10-29",
+      "2026-11-25"
+    ],
+    "n_vintages_not_on_release_dates": 0,
+    "unmapped_vintages_archive_only": [],
+    "release_dates_without_gdpc1_vintage": [
+      "2023-11-17",
+      "2024-10-02"
+    ]
+  },
+  "pilot_snapshots_2024Q1": {
+    "first_release_window": [
+      {
+        "period": "2024-01-01",
+        "vintage": "2024-04-25",
+        "value": "22768.866"
+      },
+      {
+        "period": "2024-01-01",
+        "vintage": "2024-05-30",
+        "value": "22749.846"
+      }
+    ],
+    "old_vintage": [
+      {
+        "period": "2024-01-01",
+        "vintage": "2025-12-23",
+        "value": "23082.119"
+      }
+    ],
+    "new_vintage": [
+      {
+        "period": "2024-01-01",
+        "vintage": "2026-11-25",
+        "value": "23115.975"
+      }
+    ]
+  },
+  "default_realtime_behavior": {
+    "returned_realtime_start": [
+      "2026-12-16"
+    ],
+    "returned_realtime_end": [
+      "2026-12-16"
+    ],
+    "value": [
+      "23115.975"
+    ]
+  }
+}

@@ -1,0 +1,84 @@
+U14 REAL-DATA IMPORT RECEIPT — local development database only (MAIN agent)
+===========================================================================
+Date: 2026-12-16 (UTC)
+Runner: scripts/u14_import.py (loads ONLY FRED_API_KEY from .env.local; forces
+        NEON_DATABASE_URL / DATABASE_URL UNSET; asserts loopback host + db name
+        BEFORE any write; never prints credentials, DB URLs or raw payloads).
+Engine: macropulse.ops.alfred_history.import_vintage_chain (tested CLI).
+Target: local docker container macro-pulse-db-1, db=macropulse (PostgreSQL
+        16.15 aarch64-linux-musl). Neon production NOT touched.
+
+Indicator: gdp_real_level_usa  (FRED GDPC1, quarterly, USA-only)
+Unit:      billions_chained_2017_usd_saar  (seasonally adjusted, annual rate)
+Release:   FRED release 53 "Gross Domestic Product" (press_release=true)
+Window:    vintages 2023-01-01 .. 2026-12-16; observations from 2023-01-01,
+           plus --include-latest-full-history (full quarterly history at the
+           latest vintage, so every period back to 1947Q1 is held).
+
+PRE-IMPORT GUARD
+----------------
+  Recovery snapshot created BEFORE any write (evidence/U14/snapshot-receipt.txt):
+    /tmp/mp_u14_snapshot/u14_pre_import.dump  sha256 70a6adf9...5b42195
+  Pre-import panel fingerprint (matches U13 acceptance anchor):
+    rows=8126 valid=4506 wb_nulls=3620 value_sum=92653.923200
+    md5=3dfa76d23b54c559f3c30236b47c7472
+  Dry-run first: 2 metadata GETs, ZERO observation/raw/calendar/batch writes.
+
+REAL IMPORT — batch u14-gdpc1-20261216a (status succeeded, exit 0)
+------------------------------------------------------------------
+  planned_vintages        = 46   (official release-53 dates in window)
+  vintages_fetched        = 47   (46 in-window + 1 latest full-history fetch)
+  points_fetched          = 653
+  rows_inserted           = 638  (new normalized observations)
+  rows_skipped_duplicate  = 15   (full-history latest vintage overlaps 15
+                                  in-window quarters; skip-existing, NEVER update)
+  raw_archived            = 653  (append-only raw records, one fetch event)
+  release_calendar_entries= 15   (one per in-window quarter 2023Q1..2026Q3;
+                                  insert-if-missing, confirmed vintages only)
+  Internally consistent: 653 fetched = 638 inserted + 15 skipped.
+  43 distinct in-window vintages stored (3 early-2023 vintages predate 2023Q1
+  publication -> 0 in-window points). Every stored vintage is an official
+  release-53 date (46/46 mapped, 0 unmapped — probe/release-evidence.json).
+
+IDEMPOTENCY RE-RUN — batch u14-gdpc1-20261216a-rerun (succeeded, exit 0)
+----------------------------------------------------------------------
+  rows_inserted           = 0    (uq_observation_identity skip-existing)
+  rows_skipped_duplicate  = 653
+  raw_archived            = 653  (append-only: each batch is a distinct fetch
+                                  event; raw GDPC1 total 1306 = 653 x 2)
+  release_calendar_entries= 0    (insert-if-missing; all 15 already present)
+  Full-store fingerprint UNCHANGED by the re-run (no normalized drift).
+
+POST-IMPORT VERIFICATION (read-only)
+------------------------------------
+  Full store:   rows=8764  md5=f1690d1101d2ca5321f290d0af022137
+                release_calendar=15  vintage_import_batches=2  GDPC1 raw=1306
+  Existing panel (WHERE indicator_id <> 'gdp_real_level_usa'):
+                rows=8126  md5=3dfa76d23b54c559f3c30236b47c7472  (BYTE-IDENTICAL
+                to the U13 anchor — no pre-existing observation or vintage altered)
+  GDPC1 normalized rows served by the live API: 638 (319 distinct periods).
+
+PROVENANCE / DATE KINDS (kept separate; never inferred from retrieval)
+----------------------------------------------------------------------
+  observation period | official release date (release-53 calendar) |
+  ALFRED archive-visible vintage date | ingestion retrieval_time.
+  Confirmed vintage -> release_time = vintage DATE at midnight UTC (DATE
+  precision disclosed); release_time != retrieval_time so the UNCHANGED U10
+  replay engine treats it as confirmed. Immutable batch manifest records every
+  inserted row id + payload sha256 + raw row ids + calendar entry ids, enabling
+  exact rollback (evidence/U14/rollback-rehearsal.txt).
+
+REAL REVISION CHAIN (2024Q1, six genuinely different values)
+------------------------------------------------------------
+  22749.846, 22758.752, 22768.866, 23053.545, 23082.119, 23115.975
+  2024-04-25 = 22768.866 (advance estimate, first confirmed release)
+  2024-05-30 = 22749.846 (second estimate, VERIFIED -19.020 revision)
+  2024-06-27/07-25/08-29 = 22758.752
+  2024-09-26 .. 2025-08-28 = 23053.545
+  2025-09-25 .. 2026-08-26 = 23082.119
+  2026-09-30/10-29/11-25 = 23115.975 (FIRST appears 2026-09-30; the read-only
+    probe sampled 2026-11-25 which republishes it UNCHANGED — acceptance pins
+    reflect the full chain, actual observed data, not the incomplete sample).
+
+RESULT: PASS — real verified import, idempotent re-run, existing panel intact,
+        complete provenance, full official replay (acceptance.json 18/18).

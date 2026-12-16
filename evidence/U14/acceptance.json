@@ -1,0 +1,193 @@
+{
+  "all_pass": true,
+  "api_url": "http://127.0.0.1:8000",
+  "checks": [
+    {
+      "check": "indicator_registered",
+      "detail": {
+        "indicator_id": "gdp_real_level_usa"
+      },
+      "passed": true
+    },
+    {
+      "check": "rows_served",
+      "detail": {
+        "n_rows": 638
+      },
+      "passed": true
+    },
+    {
+      "check": "evidence_label_real_every_row",
+      "detail": {
+        "n_real": 638,
+        "n_rows": 638
+      },
+      "passed": true
+    },
+    {
+      "check": "two_genuinely_different_values_2024Q1",
+      "detail": {
+        "n_distinct_values": 6,
+        "values": [
+          "22749.846",
+          "22758.752",
+          "22768.866",
+          "23053.545",
+          "23082.119",
+          "23115.975"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "check": "replay_before_first_release_after_cutoff",
+      "detail": {
+        "cutoff": "2024-04-24",
+        "status": "after_cutoff"
+      },
+      "passed": true
+    },
+    {
+      "check": "replay_first_release_boundary",
+      "detail": {
+        "cutoff": "2024-04-25",
+        "status": "ok",
+        "value": 22768.866,
+        "vintage": "2024-04-25"
+      },
+      "passed": true
+    },
+    {
+      "check": "replay_day_before_revision_value",
+      "detail": {
+        "cutoff": "2026-09-29",
+        "status": "ok",
+        "value": 23082.119,
+        "vintage": "2026-08-26"
+      },
+      "passed": true
+    },
+    {
+      "check": "replay_new_release_boundary",
+      "detail": {
+        "cutoff": "2026-09-30",
+        "status": "ok",
+        "value": 23115.975,
+        "vintage": "2026-09-30"
+      },
+      "passed": true
+    },
+    {
+      "check": "archive_before_first_vintage_not_yet_visible",
+      "detail": {
+        "cutoff": "2024-04-24",
+        "status": "not_yet_visible"
+      },
+      "passed": true
+    },
+    {
+      "check": "archive_first_release_boundary",
+      "detail": {
+        "cutoff": "2024-04-25",
+        "status": "ok",
+        "value": 22768.866,
+        "vintage": "2024-04-25"
+      },
+      "passed": true
+    },
+    {
+      "check": "archive_day_before_revision_value",
+      "detail": {
+        "cutoff": "2026-09-29",
+        "status": "ok",
+        "value": 23082.119,
+        "vintage": "2026-08-26"
+      },
+      "passed": true
+    },
+    {
+      "check": "archive_new_release_boundary",
+      "detail": {
+        "cutoff": "2026-09-30",
+        "status": "ok",
+        "value": 23115.975,
+        "vintage": "2026-09-30"
+      },
+      "passed": true
+    },
+    {
+      "check": "three_point_verified_exact_delta",
+      "detail": {
+        "before_cutoff": "2024-04-24",
+        "delta": -19.02,
+        "first_release": "2024-04-25",
+        "first_value": 22768.866,
+        "revision_cutoff": "2024-05-30",
+        "revision_value": 22749.846,
+        "verified": true
+      },
+      "passed": true
+    },
+    {
+      "check": "marks_distinct_and_independent_recount",
+      "detail": {
+        "confirmed_first_release": "2024-04-25",
+        "earliest_archive_visible": "2024-04-25",
+        "engine_changes": 5,
+        "engine_same": 25,
+        "first_stored": "2024-04-25",
+        "n_vintages": 31,
+        "recount_changes": 5,
+        "recount_same": 25
+      },
+      "passed": true
+    },
+    {
+      "check": "no_lookahead_replay",
+      "detail": {
+        "cutoffs": [
+          "2024-04-24",
+          "2024-04-25",
+          "2026-09-29",
+          "2026-09-30"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "check": "no_lookahead_archive",
+      "detail": {
+        "cutoffs": [
+          "2024-04-24",
+          "2024-04-25",
+          "2026-09-29",
+          "2026-09-30"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "check": "release_evidence_date_precision_and_convention",
+      "detail": {
+        "all_precision_date": true,
+        "n_evidence_rows": 638,
+        "n_pilot_evidence_rows": 31,
+        "pilot_confirmed_equals_vintage": true
+      },
+      "passed": true
+    },
+    {
+      "check": "null_rows_named_never_zero_filled",
+      "detail": {
+        "all_have_missing_reason": true,
+        "n_null_rows": 0
+      },
+      "passed": true
+    }
+  ],
+  "country_iso3": "USA",
+  "indicator_id": "gdp_real_level_usa",
+  "n_checks": 18,
+  "n_passed": 18,
+  "unit": "U14"
+}

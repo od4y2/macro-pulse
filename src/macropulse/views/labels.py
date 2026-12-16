@@ -1221,3 +1221,165 @@ BRIEFING_STALE_NOTE = (
     "The stored briefing was invalidated: its context (economy / as-of date / "
     "data version) changed. Press Generate briefing to run the current context."
 )
+
+
+# --- U14: vintage archive, release-evidence marks and three-point notes ------------
+
+# Exact strings pinned by the U14 contract (evidence/U14/contract.md, Subagent A):
+# the dashboard and the tests assert them verbatim. The ASCII " - " hyphens are
+# part of the contract - do not "fix" them to en dashes. The archive view is
+# STORED-snapshot visibility (ALFRED), never a public-availability claim; the
+# official replay stays the U10 confirmed-release engine.
+
+ARCHIVE_VIEW_NOTE = "Archive view as of the cutoff: the latest STORED vintage visible at that date (ALFRED archive visibility). This is an archive view, not a claim of confirmed public availability - official replay above selects by confirmed public release."
+CONFIRMED_RELEASE_NOTE = "Confirmed releases for this selection come from the official FRED release calendar (release 53, Gross Domestic Product) mapped to ALFRED vintages: a vintage whose date is an official release date carries that publication DATE. Date precision only - the calendar publishes dates, not timestamps; stored at midnight UTC and replayed at UTC-day granularity. Vintages without an official release date stay archive-only."
+FIRST_RELEASE_MARKS_NOTE = "First stored, earliest archive-visible and confirmed first release are marked separately. First stored is the earliest vintage held in the database; earliest archive-visible is the earliest ALFRED vintage carrying the period; confirmed first release is the earliest official-calendar-mapped publication - never inferred from ingestion."
+SAME_VALUE_NOTE = "Same-value vintages are retained and annotated separately: a republication with an unchanged value is a genuine zero revision, not a missing revision."
+THREE_POINT_NOTE = "Three-point comparison: the day before the first confirmed release (nothing public yet), the first confirmed release, and the first later confirmed release with a different value. Deltas are exact; an unavailable point is named, never zero-filled."
+
+
+def archive_history_caption(rows: list[dict]) -> str:
+    """Caption for the archive-history table (U14): one row per observation
+    period - the latest STORED vintage visible at the cutoff, its value and
+    the archive status. ``rows`` are ``vintage_archive.archive_history_rows``
+    output (period, unit, selected_vintage, selected_value, status,
+    n_visible_at_cutoff, source, source_url). This is the ARCHIVE VIEW
+    (ALFRED stored-snapshot visibility), NOT confirmed public availability -
+    official replay by confirmed public release is the separate U10 view.
+    Every count and period name derives from the rows passed in; excluded
+    periods are named, never filled or implied. Pure: no I/O, no
+    streamlit/plotly.
+    """
+    if not rows:
+        return "No observations in the archive view."
+    ok = [r for r in rows if r["status"] == "ok"]
+    excluded = [r for r in rows if r["status"] != "ok"]
+    ok_word = "period" if len(ok) == 1 else "periods"
+    lines = [
+        (
+            "**Archive history** one row per observation period: the latest "
+            "stored vintage visible at the cutoff, its value and the archive "
+            "status - an archive view (ALFRED visibility), not confirmed "
+            "public availability."
+        ),
+        (
+            f"**Visible** {len(ok)} {ok_word} with a stored vintage at or "
+            "before the cutoff (status ok)"
+        ),
+    ]
+    if excluded:
+        ex_word = "period" if len(excluded) == 1 else "periods"
+        if len(excluded) <= OBSERVED_PERIODS_LIST_MAX:
+            detail = " (" + ", ".join(r["period"] for r in excluded) + ")"
+        else:
+            detail = " (each named in the exclusions report)"
+        lines.append(
+            f"**Excluded** {len(excluded)} {ex_word} - named, never filled or "
+            f"implied{detail}"
+        )
+    lines.append(
+        "**Sources** each row links the selected stored vintage's source; "
+        "official replay by confirmed public release is the separate U10 view."
+    )
+    return "  \n".join(lines)
+
+
+def vintage_marks_caption(rows: list[dict]) -> str:
+    """Caption for the release-evidence marks table (U14): per observation
+    period, first stored / earliest archive-visible / confirmed first release
+    are marked SEPARATELY (never inferred from ingestion), with the stored
+    vintage count and the value-change vs same-value transition counts (a
+    same-value republication is a genuine zero revision, annotated
+    separately). ``rows`` are ``vintage_archive.vintage_marks`` output. Every
+    count derives from the rows passed in; periods without a confirmed first
+    release are named unavailable, never implied. Pure: no I/O, no
+    streamlit/plotly.
+    """
+    if not rows:
+        return "No vintage marks to report."
+    n = len(rows)
+    vintages = sum(r["n_vintages"] for r in rows)
+    changes = sum(r["n_value_changes"] for r in rows)
+    same = sum(r["n_same_value_transitions"] for r in rows)
+    confirmed = [r for r in rows if r["confirmed_first_release"] is not None]
+    unconfirmed = [r for r in rows if r["confirmed_first_release"] is None]
+    period_word = "period" if n == 1 else "periods"
+    vintage_word = "vintage" if vintages == 1 else "vintages"
+    change_word = "change" if changes == 1 else "changes"
+    same_word = "transition" if same == 1 else "transitions"
+    conf_word = "period" if len(confirmed) == 1 else "periods"
+    lines = [
+        (
+            "**Vintage marks** per observation period: first stored, earliest "
+            "archive-visible and confirmed first release are marked separately "
+            "- never inferred from ingestion."
+        ),
+        f"**Coverage** {n} {period_word} · {vintages} stored {vintage_word}",
+        (
+            f"**Transitions** {changes} value {change_word} · {same} same-value "
+            f"{same_word} (a genuine zero revision, annotated separately)"
+        ),
+        (
+            f"**Confirmed first release** {len(confirmed)} {conf_word} with an "
+            "official-calendar-mapped publication date"
+        ),
+    ]
+    if unconfirmed:
+        un_word = "period" if len(unconfirmed) == 1 else "periods"
+        if len(unconfirmed) <= OBSERVED_PERIODS_LIST_MAX:
+            detail = " (" + ", ".join(r["period"] for r in unconfirmed) + ")"
+        else:
+            detail = " (each named in the marks table)"
+        lines.append(
+            f"**Unavailable** {len(unconfirmed)} {un_word} - no confirmed first "
+            f"release, named never implied{detail}"
+        )
+    return "  \n".join(lines)
+
+
+def three_point_caption(comparison_rows: list[dict]) -> str:
+    """Caption for the three-point comparison table (U14): the day before the
+    first confirmed release, the first confirmed release and the first later
+    confirmed release with a different value. ``comparison_rows`` are the
+    THREE display rows of ``vintage_archive.three_timepoints`` (timepoint,
+    cutoff, status, vintage, value, confirmed_release). Every count derives
+    from the rows passed in; an unavailable point is named by its timepoint,
+    never zero-filled. The fixed revision-fallback line discloses (main
+    approval 2026-12-16) that with no later distinct revision the
+    after-revision point falls back to the latest confirmed release, and
+    with only ONE confirmed release the comparison is not verified
+    (verified False) - never a fabricated second value. Pure: no I/O, no
+    streamlit/plotly.
+    """
+    if not comparison_rows:
+        return "No three-point comparison to report."
+    ok = [r for r in comparison_rows if r["status"] == "ok"]
+    unavailable = [r for r in comparison_rows if r["status"] != "ok"]
+    lines = [
+        (
+            "**Three-point comparison** the day before the first confirmed "
+            "release, the first confirmed release and the first later confirmed "
+            "release with a different value - deltas exact, an unavailable "
+            "point named never zero-filled."
+        ),
+        (
+            "**Revision fallback** with no later confirmed release carrying a "
+            "different value, the after-revision point falls back to the latest "
+            "confirmed release (a genuine zero revision when values repeat); "
+            "with only one confirmed release there is no revision point and the "
+            "comparison is not verified (verified False) - never a fabricated "
+            "second value."
+        ),
+        (
+            f"**Points** {len(ok)} of {len(comparison_rows)} with a confirmed "
+            "release at the cutoff (status ok)"
+        ),
+    ]
+    if unavailable:
+        point_word = "point" if len(unavailable) == 1 else "points"
+        names = ", ".join(r["timepoint"] for r in unavailable)
+        lines.append(
+            f"**Unavailable** {len(unavailable)} {point_word} - named, never "
+            f"zero-filled ({names})"
+        )
+    return "  \n".join(lines)

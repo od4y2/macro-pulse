@@ -86,10 +86,12 @@ THEME_LABELS = {
     "other": "Other indicators",
 }
 
-# All 12 catalog indicators; an unknown id -> "other" (never guessed). The
-# coverage of this map against catalog.CATALOG is pinned by a test.
+# All 13 catalog indicators (U14 added gdp_real_level_usa to the growth
+# theme); an unknown id -> "other" (never guessed). The coverage of this map
+# against catalog.CATALOG is pinned by a test.
 INDICATOR_THEME = {
     "gdp_real_growth": "growth",
+    "gdp_real_level_usa": "growth",
     "unemployment_rate": "labour",
     "youth_unemployment_rate": "labour",
     "neet_rate": "labour",
