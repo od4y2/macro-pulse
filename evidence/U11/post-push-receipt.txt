@@ -1,0 +1,58 @@
+U11 — POST-PUSH RECEIPT (reported OUTSIDE the tested commit)
+RUN r20261215a · branch innovationlab-upgrade · REMOTE origin
+A commit cannot contain its own hash, so the verified U11 commit SHA + remote-branch
++ peeled-tag equality is recorded HERE, outside the tested commit, and carried into
+U12 gate-1 (mirroring U07/U08/U09/U10). This file is written post-push; it is staged at
+the U12 checkpoint so the U11 tested commit stays pure and the tree returns to clean.
+
+VERIFIED U11 TESTED COMMIT
+  SHA      c2fb62844b48c121e81870e9a6b7ffe837b5b787
+  subject  U11: Evidence Linked AI Briefing
+  files    186 changed, 7649 insertions(+), 21 deletions(-)
+  parent   39ae4a3c49c8e4c13a84c51af17f345f7b0e3add (U10)
+
+REMOTE VERIFICATION (measured post-push)
+  git push origin HEAD:refs/heads/innovationlab-upgrade
+    39ae4a3..c2fb628  HEAD -> innovationlab-upgrade   (fast-forward, no force)
+  git ls-remote origin refs/heads/innovationlab-upgrade
+    c2fb62844b48c121e81870e9a6b7ffe837b5b787  refs/heads/innovationlab-upgrade
+  BRANCH VERIFY: PASS (remote branch == local HEAD == tested commit)
+
+  git tag -a macropulse/r20261215a/U11 c2fb628... -m "U11 verified smoke checkpoint"
+  git cat-file -t macropulse/r20261215a/U11  -> tag (ANNOTATED)
+  tag object SHA  06a27ba2eb061d1e888bc2d30ceef8b45ecb82b4
+  git push origin refs/tags/macropulse/r20261215a/U11  -> [new tag]
+  git ls-remote origin 'refs/tags/macropulse/r20261215a/U11^{}'
+    c2fb62844b48c121e81870e9a6b7ffe837b5b787  (peeled)
+  PEELED VERIFY: PASS (peeled tag == tested commit == remote branch)
+
+  EQUALITY: remote branch == peeled annotated tag == local HEAD == c2fb62844b48c121e81870e9a6b7ffe837b5b787
+
+PRIOR TAGS UNMOVED (remote peeled == recorded accepted SHA, measured post-push)
+  U01   b344c79d121bd0d654419a63f55a27b36ad8486f  UNMOVED
+  U02   7448445d6b319e2a3a12424e5e8232b6d7b49f13  UNMOVED
+  U03   2a9face89eddf22b8966df65c8b56d53013ba4e5  UNMOVED
+  U04   3f6631d8ac18eea5024114e8b6963a0a3fcf0872  UNMOVED
+  U04.1 809ae92e1ca7a04de00d1f37d278f60b96c1b4c2  UNMOVED
+  U05   03fc920d40b8c4d39256c2b284988183c15b4bac  UNMOVED
+  U06   2a62f5c5260df5577dcc8c70fd105a6faf7bd35a  UNMOVED
+  U07   fc751504f103faa9650eaf21abd3d822b2d60c75  UNMOVED
+  U08   f3ba79c112633eee1d115b3a73cd560494da18e4  UNMOVED
+  U09   6154d1f417c65e11fa1b3a103554156bfe61f7ce  UNMOVED
+  U10   39ae4a3c49c8e4c13a84c51af17f345f7b0e3add  UNMOVED
+
+ROLLBACK
+  Previous good SHA / rollback target = 39ae4a3c49c8e4c13a84c51af17f345f7b0e3add (U10)
+  (also recorded in the committed evidence/U11/previous-good-sha.txt).
+  Rollback ONLY via a separately authorized `git revert c2fb62844b48c121e81870e9a6b7ffe837b5b787`
+  on a recovery branch; never auto-revert, never force-push, never move existing tags.
+
+U11 ACCEPTED. Next: U12 (Integration and Rollback Rehearsal), strategy main + <=3
+(end-to-end incl. U04.1 display modes; NON-DESTRUCTIVE rollback rehearsal in an ISOLATED
+WORKTREE, main tree untouched), starting from this verified U11 checkpoint c2fb628.
+Do not rerun U01-U11. "Generate briefing" is NEVER clicked during smoke (no paid LLM
+request); the briefing flow is exercised only against mocked/offline providers. After
+U12 acceptance: final delivery (verify all remote checkpoints U01-U12, clean tree, start
+the final local API + Streamlit, open the dashboard in the default browser, preserve
+rollback points; no merge to main, no production deploy, original iCloud repository
+preserved). Stop after U12.

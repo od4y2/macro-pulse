@@ -1,0 +1,23 @@
+U12 — REMOTE CHECKPOINT VERIFICATION (measured by MAIN, read-only ls-remote)
+RUN r20261215a · branch innovationlab-upgrade · REMOTE origin · measured 2026-12-16T02:49:19Z
+Starting HEAD (U12 base / rollback target) = c2fb62844b48c121e81870e9a6b7ffe837b5b787 (U11)
+
+REMOTE BRANCH:
+c2fb62844b48c121e81870e9a6b7ffe837b5b787	refs/heads/innovationlab-upgrade
+
+PER-UNIT PEELED TAG vs RECORDED ACCEPTED SHA (UNMOVED check):
+  U01    peeled=b344c79d121bd0d654419a63f55a27b36ad8486f expected=b344c79d121bd0d654419a63f55a27b36ad8486f  UNMOVED (PASS)
+  U02    peeled=7448445d6b319e2a3a12424e5e8232b6d7b49f13 expected=7448445d6b319e2a3a12424e5e8232b6d7b49f13  UNMOVED (PASS)
+  U03    peeled=2a9face89eddf22b8966df65c8b56d53013ba4e5 expected=2a9face89eddf22b8966df65c8b56d53013ba4e5  UNMOVED (PASS)
+  U04    peeled=3f6631d8ac18eea5024114e8b6963a0a3fcf0872 expected=3f6631d8ac18eea5024114e8b6963a0a3fcf0872  UNMOVED (PASS)
+  U04.1  peeled=809ae92e1ca7a04de00d1f37d278f60b96c1b4c2 expected=809ae92e1ca7a04de00d1f37d278f60b96c1b4c2  UNMOVED (PASS)
+  U05    peeled=03fc920d40b8c4d39256c2b284988183c15b4bac expected=03fc920d40b8c4d39256c2b284988183c15b4bac  UNMOVED (PASS)
+  U06    peeled=2a62f5c5260df5577dcc8c70fd105a6faf7bd35a expected=2a62f5c5260df5577dcc8c70fd105a6faf7bd35a  UNMOVED (PASS)
+  U07    peeled=fc751504f103faa9650eaf21abd3d822b2d60c75 expected=fc751504f103faa9650eaf21abd3d822b2d60c75  UNMOVED (PASS)
+  U08    peeled=f3ba79c112633eee1d115b3a73cd560494da18e4 expected=f3ba79c112633eee1d115b3a73cd560494da18e4  UNMOVED (PASS)
+  U09    peeled=6154d1f417c65e11fa1b3a103554156bfe61f7ce expected=6154d1f417c65e11fa1b3a103554156bfe61f7ce  UNMOVED (PASS)
+  U10    peeled=39ae4a3c49c8e4c13a84c51af17f345f7b0e3add expected=39ae4a3c49c8e4c13a84c51af17f345f7b0e3add  UNMOVED (PASS)
+  U11    peeled=c2fb62844b48c121e81870e9a6b7ffe837b5b787 expected=c2fb62844b48c121e81870e9a6b7ffe837b5b787  UNMOVED (PASS)
+
+U12 tag: NOT YET CREATED (correct — U12 checkpoint pending).
+ALL PRIOR TAGS UNMOVED: YES

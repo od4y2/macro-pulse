@@ -440,3 +440,94 @@ the error state.
   visual language on the served figure JSON (including the USA→CHN
   focus switch), the S16 briefing, and the historical case (2020 panel
   values beside the documented WHO window).
+
+## Upgrade views (U06–U12)
+
+Appended by U12 (append-only; the S14–S18 and U04/U04.1/U05 sections
+above are unchanged). Capabilities added after the S14–S18 baseline,
+all as pure, tested view modules over the UNCHANGED S03-pinned query
+service (whole API layer 0 diff across U06–U11). Tab bar order is now
+Overview · Country view · Comparison view · Research lab · Provenance
+view · AI briefing (the Research lab tab is inserted after Comparison
+view, before Provenance view; the original tabs keep their exact
+labels, keys and state). Per-unit contracts, test results and browser
+evidence: `evidence/U06/` … `evidence/U12/`; decisions:
+`docs/decisions.md`; operator guide: `docs/OpsRunbook.md`; release
+summary: `docs/ReleaseNotes.md`.
+
+- **Indexed comparison (U06, `src/macropulse/views/indexing.py`)** — a
+  Raw values / Indexed (base = 100) VALUE MODE within the Line view
+  (not a fourth comparison view). Eligibility is a closed
+  catalog-anchored registry (growth rates, labor-market rates and the
+  policy rate excluded); ONE common base = the earliest common observed
+  period where every selected country is strictly positive, with every
+  eligible alternative offered. I(t) = 100 × X(t) / X(base) at full
+  precision; I(base) = 100.0 exactly by definition; missing stays None;
+  the raw matrix renders byte-identically and a labeled long-format CSV
+  export carries raw + indexed + base + provenance per row.
+  Evidence: `evidence/U06/test-results.md`.
+- **Research lab / pairing (U07, `src/macropulse/views/pairing.py`)** —
+  the new Research lab tab: an auditable paired sample + markers-only
+  scatter. Pairing is on EXACT calendar keys (lag via the S08
+  `transforms._shift_months` primitive, never row index), transforms
+  before pairing, max-vintage resolution before aggregation;
+  incompatible frequencies pair only via the documented annual-mean
+  bridge (contributor count disclosed, quality "ungraded"); a closed
+  7-reason exclusion vocabulary names every dropped candidate.
+  Acceptance: visible scatter points == pairs-table rows == exported
+  CSV rows (21-column header). No regression / fit line / causal claim
+  here. Evidence: `evidence/U07/test-results.md`.
+- **Regression / period comparison (U08,
+  `src/macropulse/views/regression.py`)** — consumes the U07 paired
+  sample UNCHANGED: OLS with intercept, Pearson r, R², n and a labeled
+  95% Student-t slope interval (self-contained incomplete-beta t
+  quantile; no scipy). A closed `FIT_STATUSES` vocabulary labels
+  degenerate samples; undefined estimates are None, never fabricated.
+  The fitted line is an additive trace (the scatter stays markers-only).
+  Editable 1990–2007 / 2008–2019 / 2020–latest windows report ACTUAL
+  coverage. Descriptive association only — no causal claim, no
+  significance inferred from slope differences. Evidence:
+  `evidence/U08/test-results.md`.
+- **Revision explorer (U09, `src/macropulse/views/revisions.py`)** — a
+  Provenance-tab extension over the already-fetched all-vintage rows
+  (zero extra API requests). Chains group by (country, indicator, unit,
+  observation period), ordered by the verified vintage date; FIRST
+  STORED is labeled separately from confirmed first release (the
+  release calendar is unpopulated; `release_time` is a retrieval
+  proxy). Latest-minus-earliest in exact Decimal arithmetic (pp for
+  rates); a single vintage is UNAVAILABLE, never zero; identical
+  repeats are a genuine 0; conflicting timestamps are flagged, never
+  used to reorder. `revision_bar` is an excluded chart type (no display
+  modes, no episode bands). Evidence: `evidence/U09/test-results.md`.
+- **Historical replay / releases (U10,
+  `src/macropulse/views/replay.py`)** — the Provenance "Historical
+  replay" panel + the Overview "Latest releases" panel. Four distinct
+  dates stay separate: observation period, confirmed public release,
+  ingestion/retrieval time, stored vintage. Selection is by CONFIRMED
+  PUBLIC RELEASE only (`release_time != retrieval_time`; equal means an
+  ingestion proxy → excluded AND reported) at a UTC-day inclusive
+  cutoff, separate from the freshness as-of date — look-ahead can never
+  be created. Archive states available / incomplete / unavailable;
+  replay context travels in tables, charts, exports and cache keys.
+  Evidence: `evidence/U10/test-results.md`.
+- **Evidence-linked AI briefing (U11,
+  `src/macropulse/views/briefing_view.py`)** — a PURE presentation layer
+  over the UNCHANGED S16 briefing engine (byte-unchanged, its 140 tests
+  green). Presents only `evidence_label=="real"` observations cited by
+  VALIDATED claims, with period/source/vintage/calculation per claim;
+  conflicting signals are a model-free descriptive direction reading
+  (divergent = opposite, aligned = same) across compatible windows
+  only; the methodology audit records rejected claims without
+  presenting them; output is invalidated when its context changes
+  (stale warning + preview hidden). The Overview preview is a READ-ONLY
+  match of an existing matching verified briefing; ONE explicit
+  Generate action triggers at most one paid request — navigation and
+  preview issue ZERO paid calls. Evidence:
+  `evidence/U11/test-results.md`.
+- **Integration + rollback rehearsal (U12)** — a VERIFICATION unit, no
+  new feature: end-to-end integration tests
+  (`tests/test_integration_journey.py`), a non-destructive
+  detached-worktree rollback rehearsal at the U11 checkpoint, remote
+  checkpoint re-verification, this operator-facing documentation and
+  the evidence audit. Evidence: `evidence/U12/` (contract, baseline,
+  remote-tags, rehearsal and test results, post-push receipt).

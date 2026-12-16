@@ -4198,6 +4198,202 @@ async function runU11Session(browser, name) {
   };
 }
 
+// U12 integration changed-flow session on real data: ONE continuous first-visit
+// journey across every tab in canonical order. It RECONCILES A SHARED VALUE —
+// the USA real-GDP-growth latest OBSERVED value — across the Overview headline
+// card and the Comparison common-period bar against the API ground truth (full
+// pagination), proving the tabs share one underlying dataset/filters in a single
+// user session. It cycles the three U04.1 display modes on the Country chart
+// (canonical BRA sparse survey) with per-mode API data identity, visits the
+// Research lab, Provenance (incl. the honest-unavailable Historical replay panel)
+// and the AI briefing inspect-only. "Generate briefing" is NEVER clicked (zero
+// paid calls); mobile viewport + all-tabs revisit. The exact cross-tab numeric
+// reconciliation on a controlled mock is pinned in tests/test_integration_journey.py.
+async function runU12Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  let briefingRequests = 0;
+  let apiRequests = 0;
+  page.on("request", (r) => {
+    if (r.url().includes("/observations")) apiRequests += 1;
+    if (r.url().includes("/briefing") && r.method() === "POST") briefingRequests += 1;
+  });
+
+  log(`session ${name} (u12-integration): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Step 1: cold start — Overview is the entry point; the full 6-tab bar paints
+  // in order; the USA headline cards render. Ground truth: the USA real-GDP-growth
+  // latest OBSERVED value from the API (the SHARED value reconciled below).
+  await page.waitForFunction(
+    (n) => document.querySelectorAll('[role="tab"]').length >= n,
+    TABS.length + 1,
+    { timeout: STEP_TIMEOUT }
+  );
+  const tabLabels = (await page.getByRole("tab").allInnerTexts()).map((t) => t.trim());
+  if (tabLabels[0] !== OVERVIEW_TAB || JSON.stringify(tabLabels.slice(1)) !== JSON.stringify(TABS))
+    throw new Error(`u12 tab bar must be [Overview, ...TABS], saw ${JSON.stringify(tabLabels)}`);
+  await assertOverviewActive(page, "u12-entry", USA_CARDS[0].value, observations);
+  await assertOverviewCards(page, "u12-USA", USA_CARDS, observations);
+  const gdpRows = await apiObs("gdp_real_growth", "USA");
+  const gdpObserved = gdpRows.filter((r) => r.value !== null);
+  if (!gdpObserved.length) throw new Error("u12: USA gdp_real_growth has no observed value (API ground truth)");
+  const latest = gdpObserved.reduce((a, b) => (b.period > a.period ? b : a));
+  const sharedValue = latest.value;
+  const sharedPeriod = latest.period;
+  // The Overview card rounds to 2 decimals (ROUND_HALF_UP); reconcile it to the
+  // API latest observed value + period (never a fabricated figure).
+  const cardRounded = Math.round(sharedValue * 100) / 100;
+  if (!USA_CARDS[0].value.startsWith(String(cardRounded)))
+    throw new Error(`u12: Overview GDP card "${USA_CARDS[0].value}" != API latest ${sharedValue} (rounded ${cardRounded})`);
+  if (!USA_CARDS[0].caption.includes(sharedPeriod))
+    throw new Error(`u12: Overview GDP card caption missing latest observed period ${sharedPeriod}`);
+  observations.push({ u12SharedValue: { indicator: "gdp_real_growth", country: "USA", period: sharedPeriod, value: sharedValue, overviewCard: USA_CARDS[0].value } });
+  await fullShot(page, `${name}-step1-overview-entry`, shots);
+  steps.push("overview-entry-usa-cards-shared-gdp-value-api-ground-truth");
+
+  // Step 2: Comparison — reconcile the SAME shared value. USA-only selection,
+  // Real GDP growth, Common-period bar: the single bar must equal the API latest
+  // observed value at the latest common period (== the Overview card value/period).
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison`, shots, observations, { checkSummary: true });
+  await selectIndicator(page, "Real GDP growth");
+  await clearSelection(page);
+  await addCountry(page, "USA");
+  await setComparisonView(page, "Common-period bar", observations, "u12-usa-gdp", { expect: "chart" });
+  const barExp = await commonPeriodExpectation("gdp_real_growth", ["USA"]);
+  if (barExp.period !== sharedPeriod)
+    throw new Error(`u12: comparison common period ${barExp.period} != Overview shared period ${sharedPeriod}`);
+  if (barExp.entries.length !== 1 || barExp.entries[0].value !== sharedValue)
+    throw new Error(`u12: comparison bar ${JSON.stringify(barExp.entries)} != shared API value ${sharedValue}`);
+  const barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
+  assertBarChart(barChart, barExp.entries, "u12-usa-gdp-bar", observations, false);
+  observations.push({ u12ComparisonReconcile: { period: barExp.period, value: barExp.entries[0].value, matchesOverviewCard: true, matchesApi: true } });
+  await chartShot(page, VIEW_KEYS["Common-period bar"], `${name}-step2-comparison-usa-gdp-bar`, shots);
+  steps.push("comparison-usa-gdp-bar-reconciled-to-overview-card-and-api");
+
+  // Step 3: Country — the three U04.1 display modes on the canonical BRA sparse
+  // survey (default indicator account_ownership_pct). Per-mode API data identity;
+  // the coverage caption is byte-identical across modes; the visual-only note
+  // appears ONLY in Connect All; the default mode is restored at the end.
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+  await selectCountry(page, "BRA");
+  let countryCharts = await extractCharts(page);
+  if (countryCharts.length !== 1) throw new Error("u12 Country: expected 1 chart");
+  if (!normText(countryCharts[0].title).includes("Account ownership"))
+    throw new Error(`u12 Country default indicator is not the survey series: "${countryCharts[0].title}"`);
+  await setDisplayMode(page, "Connect All Observations", observations, "u12-country/BRA/connect_all");
+  countryCharts = await extractCharts(page);
+  const bra = await assertChartMatchesApi(countryCharts[0], "account_ownership_pct", "BRA", "u12-country/BRA/connect_all", observations, "connect_all");
+  if (bra.bridges.length !== 4) throw new Error(`u12 BRA connect_all bridges ${bra.bridges.length} != 4`);
+  if (!(await noteVisible(page))) throw new Error("u12: Connect All note missing");
+  const covBaseline = await coverageCaptionText(page);
+  await setDisplayMode(page, "Observed Points", observations, "u12-country/BRA/observed_points");
+  countryCharts = await extractCharts(page);
+  const opTraces = countryCharts[0].traces;
+  if (opTraces.length !== 1 || opTraces[0].mode !== "markers")
+    throw new Error("u12 Country Observed Points must be a single markers-only trace");
+  if (!sameJson(opTraces[0].x, bra.rows.map((r) => r.period)) || !sameJson(opTraces[0].y, bra.rows.map((r) => r.value)))
+    throw new Error("u12 Country Observed Points data != served grid");
+  if (await noteVisible(page)) throw new Error("u12: note visible in Observed Points");
+  if ((await coverageCaptionText(page)) !== covBaseline) throw new Error("u12: coverage caption changed across modes (Observed Points)");
+  await setDisplayMode(page, "Continuous Segments", observations, "u12-country/BRA/continuous");
+  countryCharts = await extractCharts(page);
+  const cs = await assertChartMatchesApi(countryCharts[0], "account_ownership_pct", "BRA", "u12-country/BRA/continuous", observations, "continuous_segments");
+  if (cs.bridges.length !== 0) throw new Error("u12 Continuous Segments must draw no bridges");
+  if (await noteVisible(page)) throw new Error("u12: note visible in Continuous Segments");
+  if ((await coverageCaptionText(page)) !== covBaseline) throw new Error("u12: coverage caption changed across modes (Continuous)");
+  if ((await displayModeValue(page)) !== "Continuous Segments") throw new Error("u12: default display mode not restored");
+  await fullShot(page, `${name}-step3-country-display-modes`, shots);
+  steps.push("country-bra-survey-three-display-modes-api-identity-caption-identical-default-restored");
+
+  // Step 4: Research lab — healthy render (paired sample + scatter; descriptive
+  // association only). The text summary preamble survives.
+  await clickTab(page, RESEARCH_TAB, `${name}-research`, shots, observations, { checkSummary: true });
+  steps.push("research-lab-healthy");
+
+  // Step 5: Provenance + Historical replay — the honest UNAVAILABLE archive on
+  // the dev DB (release_time is an ingestion proxy, never a confirmed release):
+  // no fabricated date, the replay chart is EMPTY, every period excluded AND
+  // reported. Reconciled against the API all-vintage ground truth.
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance`, shots, observations, { checkSummary: true });
+  await selectProvenance(page, "provenance-country", "USA", "u12-prov-country");
+  await selectProvenance(page, "provenance-indicator", "Real GDP growth", "u12-prov-indicator");
+  const replayExp = replayExpectation(await provObs("gdp_real_growth", "USA"));
+  if (replayExp.confirmedCount !== 0)
+    throw new Error(`u12: real USA gdp has ${replayExp.confirmedCount} confirmed releases (expected 0 — release_time is an ingestion proxy)`);
+  if (replayExp.archiveState !== "unavailable") throw new Error(`u12: USA gdp replay archive "${replayExp.archiveState}" != unavailable`);
+  const provAlerts = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!provAlerts.includes("History is UNAVAILABLE")) throw new Error("u12: REPLAY_UNAVAILABLE_NOTE alert missing");
+  const replayHeading = await page.getByRole("heading", { name: /Historical replay/ }).count();
+  if (replayHeading === 0) throw new Error("u12: Historical replay panel heading missing in Provenance");
+  observations.push({ u12ReplayUnavailable: { groups: replayExp.groups, confirmedCount: replayExp.confirmedCount, archiveState: replayExp.archiveState } });
+  await fullShot(page, `${name}-step5-provenance-replay-unavailable`, shots);
+  steps.push("provenance-historical-replay-honest-unavailable-not-fabricated");
+
+  // Step 6: AI briefing — inspect ONLY. Generate visible (NOT clicked), honest
+  // empty state, AI-boundary disclosure; zero paid calls.
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  const gen = page.getByRole("button", { name: "Generate briefing" });
+  if (!(await gen.isVisible().catch(() => false))) throw new Error("u12: Generate briefing button not visible");
+  const briefAlerts = (await page.locator('[data-testid="stAlert"]:visible').allInnerTexts()).join("\n");
+  if (!briefAlerts.includes("No briefing generated yet")) throw new Error("u12: briefing honest empty state missing");
+  if (briefingRequests !== 0) throw new Error(`u12: briefing tab made ${briefingRequests} POST /briefing without a click`);
+  observations.push({ u12BriefingInspectOnly: { buttonVisible: true, buttonClicked: false, emptyState: true, briefingRequests } });
+  await fullShot(page, `${name}-step6-briefing-empty-state`, shots);
+  steps.push("briefing-inspect-only-generate-visible-not-clicked-zero-paid");
+
+  // Step 7: mobile 390x844 — no horizontal overflow, no stException.
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u12 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("u12: stException on mobile");
+  const mobileShot = path.join(EVID_DIR, `${name}-mobile-390x844.png`);
+  await page.screenshot({ path: mobileShot, fullPage: false });
+  shots.push(mobileShot);
+  observations.push({ u12MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-no-overflow-no-exception");
+
+  // Step 8: revisit all tabs in the canonical journey order; briefing inspected
+  // only. The complete healthy journey made ZERO paid calls.
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview-final`, shots, observations);
+  await clickTab(page, COUNTRY_TAB, `${name}-country-final`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison-final`, shots, observations, { checkSummary: true });
+  await clickTab(page, RESEARCH_TAB, `${name}-research-final`, shots, observations, { checkSummary: true });
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance-final`, shots, observations, { checkSummary: true });
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing-final`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  if (briefingRequests !== 0) throw new Error(`u12: session made ${briefingRequests} POST /briefing (Generate never clicked)`);
+  observations.push({ u12TotalBriefingRequests: briefingRequests, u12TotalApiRequests: apiRequests, briefingGenerationTriggered: false });
+  steps.push("complete-healthy-journey-all-tabs-revisited-zero-paid");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u12-integration",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // One isolated session. mode: 'cold' | 'warm-switch' | 'asset-block'.
 async function runSession(browser, name, { mode, mobile = false }) {
   const context = await browser.newContext({ viewport: DESKTOP });
@@ -4346,6 +4542,11 @@ function sessionPassed(r) {
     // paid-call neutrality + mobile; "Generate briefing" NEVER clicked, enhanced
     // presentation math pinned in tests/test_briefing_lab.py against a mock).
     results.push(await runU11Session(browser, "u11-briefing"));
+    // U12: the end-to-end integration changed flow on real data — ONE continuous
+    // first-visit journey reconciling a shared USA GDP value across Overview and
+    // Comparison against the API, the three U04.1 display modes on the Country
+    // chart, Research/Provenance(Replay)/Briefing inspect-only, zero paid calls.
+    results.push(await runU12Session(browser, "u12-integration"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -4365,7 +4566,7 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 15) failed = true; // a session never completed
+  if (results.length < 16) failed = true; // a session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -4388,6 +4589,7 @@ function sessionPassed(r) {
     u09RevisionFlow: results.some((r) => r.mode === "u09-revision"),
     u10ReplayFlow: results.some((r) => r.mode === "u10-replay"),
     u11BriefingFlow: results.some((r) => r.mode === "u11-briefing"),
+    u12IntegrationFlow: results.some((r) => r.mode === "u12-integration"),
     entryTab: OVERVIEW_TAB,
     passed: !failed,
     sessions: results,

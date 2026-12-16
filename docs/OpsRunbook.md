@@ -139,3 +139,246 @@ recorded `no_api_key` failure — never mocked data.
 - `cached` evidence label remains RESERVED/unemitted: the refresh layer
   stores live `real` rows or records failure; it never re-labels
   existing data.
+
+## InnovationLab upgrade (U01–U12) — operator guide
+
+Appended by U12 (Integration and Rollback Rehearsal, RUN `r20261215a`,
+branch `innovationlab-upgrade`, remote `origin`). The S17 content above
+is unchanged. This section is the operator's map for the upgraded
+dashboard stack; the measured per-unit results live in `evidence/U01/`
+… `evidence/U12/` and the capability summary in `docs/ReleaseNotes.md`.
+
+**Where the stack runs.** The PERMANENT development directory is
+`~/Developer/macro-pulse` (resident, outside iCloud — the U03 checkpoint
+migration decision in `docs/decisions.md`; the original iCloud repo
+`~/Desktop/y11/macro-pulse` is PRESERVED, not deleted). The verified
+upgrade-track venv is `~/venvs/mp-dev` (editable install bound to this
+clone; U03–U11 evidence). The older `.venv` commands in
+`docs/Dashboard.md` predate that migration; the project `.venv` suffered
+recurring iCloud dataless-eviction stalls (U01/U02 environment records —
+an ENVIRONMENT fault, not an application fault). All commands below run
+from the repo root with `PYTHONPATH=src` (the S01/E01 hidden-flag
+convention).
+
+### Final local stack launch
+
+`.env.local` is git-IGNORED (`.gitignore`) and holds `DATABASE_URL`,
+`NEON_DATABASE_URL` and `FRED_API_KEY` (variable NAMES only here — never
+print or commit secret VALUES; the file is never staged). Test and smoke
+runs explicitly unset `NEON_DATABASE_URL` and `FRED_API_KEY` so the local
+docker Postgres backs the service and no live FRED or paid LLM call is
+made (the recorded test env of every unit, U01–U11).
+
+```bash
+# 0) local backing database: docker Postgres 16 (container macro-pulse-db-1)
+docker compose up -d db
+
+# terminal 1 — the query service (FastAPI) on :8000
+PYTHONPATH=src ~/venvs/mp-dev/bin/python -m uvicorn macropulse.api.main:app --port 8000
+
+# health check — the endpoint is /health (NOT /healthz)
+curl http://127.0.0.1:8000/health
+# expect: {"status":"ok","data_mode":"database"}
+
+# terminal 2 — the Streamlit dashboard on :8130
+PYTHONPATH=src MACROPULSE_API_URL=http://127.0.0.1:8000 \
+  ~/venvs/mp-dev/bin/streamlit run app/dashboard.py --server.port 8130 --server.headless true
+```
+
+- The client default is already `http://127.0.0.1:8000`
+  (`views/client.py` `DEFAULT_BASE_URL`); `MACROPULSE_API_URL` overrides
+  it (`QueryServiceClient.from_env`). The explicit export above is the
+  recorded convention.
+- `macropulse.cloud_runtime.boot()` (imported by `app/dashboard.py`) is
+  dev-safe: it identity-probes `GET /health` and REUSES an already
+  listening standalone service; the in-process service thread is for
+  single-process cloud hosts only (S19 decision).
+- RESTART the :8130 Streamlit process after any dashboard/view-module
+  change — Streamlit caches imported modules (U09/U10/U11 reuse notes).
+  The uvicorn :8000 process needs no restart for view-layer changes.
+
+Verification commands (the recorded gate forms, U03–U11):
+
+```bash
+# CLI smoke: assembles the app and answers GET /health
+env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=src \
+  ~/venvs/mp-dev/bin/python -m macropulse.smoke
+# → MacroPulse query service smoke test passed: {'status': 'ok', 'data_mode': 'database'}
+
+# full suite (--ignore-glob excludes gitignored Finder duplicates
+# 'tests/test_* 2.py' — 20 were present at U01, none remain in tests/ at
+# U12; the flag is kept as the recorded convention)
+env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=src \
+  ~/venvs/mp-dev/bin/python -m pytest --ignore-glob='tests/* 2.py' -q -p no:cacheprovider
+
+# running-app browser smoke (the harness never starts services; it probes
+# API /health and the dashboard URL first; npm install provides
+# playwright-core, which drives the installed system Chrome — no download)
+DASH_URL=http://127.0.0.1:8130 API_URL=http://127.0.0.1:8000 \
+  EVID_DIR=evidence/U12/browser NODE_PATH=/tmp/node_modules node scripts/smoke_browser.js
+```
+
+Browser-smoke exit codes: `0` pass, `1` smoke failure, `2` environment
+unreachable (start the services first). "Generate briefing" is asserted
+visible and NEVER clicked in every session
+(`briefingGenerationTriggered:false` in each `smoke-report.json`).
+
+### First-visit journey
+
+Tab bar order (`app/dashboard.py`): **Overview · Country view ·
+Comparison view · Research lab · Provenance view · AI briefing**. The
+healthy journey walks them in that order; Replay lives INSIDE the
+Provenance tab, not as a separate tab.
+
+1. **Overview** (entry point — Streamlit selects the first tab): four
+   headline cards for one economy (real GDP growth, consumer price
+   inflation, unemployment rate, short-term policy rate; USA default —
+   `policy_rate` is USA-only in the catalog), latest OBSERVED value,
+   previous change only across exactly one frequency step (percentage
+   points for rates), ten-year trend small multiples, component-free
+   text summary FIRST. The U10 **Latest releases** panel distinguishes
+   the latest stored snapshot from confirmed public availability
+   (unavailable on the dev DB — no confirmed release dates); the U11
+   **Briefing preview** appears only as a read-only match of an EXISTING
+   matching verified briefing; the collapsed U05 heatmap expander reuses
+   already-fetched rows. No API key needed, no AI request.
+2. **Country view**: latest-vintage observations with every provenance
+   field; single-indicator line chart; survey-wave markers + missingness
+   note; observed-span default window with the stable-key "Show full
+   history" toggle (U03); the global Chart Display Mode selector applies
+   (U04.1).
+3. **Comparison view**: one indicator across selected countries in three
+   chart views — Line / Common-period bar / Country-by-time heatmap
+   (U05) — with presets and a stable multiselect; the U06 Raw/Indexed
+   value mode is effective in the Line view; the matrix + coverage
+   counts render under every view, byte-identical across views.
+4. **Research lab** (U07/U08): auditable paired sample + markers-only
+   scatter (exact calendar-key pairing; visible point count == pairs
+   table rows == exported CSV rows), then the regression panel (OLS,
+   Pearson r, R², labeled 95% Student-t slope interval, explicit
+   degenerate-sample statuses) and editable window comparison.
+   Descriptive association only — no causal claim, no fit on the U07
+   scatter itself.
+5. **Provenance view**: every stored vintage (RQ4), plus the U09
+   **Revision explorer** (first stored vs latest stored; a single
+   vintage is UNAVAILABLE, never zero) and the U10 **Historical replay**
+   (UTC-day inclusive cutoff; selection by confirmed public release
+   only; unverifiable rows excluded AND reported).
+6. **AI briefing** (U11): inspect-only during smoke. Thematic evidence,
+   conflicting signals and the methodology audit present ONLY
+   real-evidence observations cited by validated claims, over the
+   UNCHANGED S16 engine. On the dev DB the honest empty state shows
+   ("No briefing generated yet … nothing here is cached or replayed").
+
+**Paid boundary.** "Generate briefing" is PAID: one explicit click
+triggers AT MOST ONE `POST /briefing` (never retried, never cache-
+wrapped — U02 pins). It is NEVER clicked during smoke. Navigation and
+the Overview preview issue ZERO paid calls; the deterministic template
+generator is the no-key default (S16), recorded honestly as
+`deterministic-template`.
+
+### Non-destructive rollback rehearsal (U12)
+
+Performed by MAIN only (subagents do NO Git operations). The rehearsal
+proves the previous verified checkpoint still runs green in ISOLATION;
+it never touches the main working tree or any data. U12's rehearsal
+target is U11 `c2fb62844b48c121e81870e9a6b7ffe837b5b787`
+(`evidence/U12/contract.md`, `evidence/U12/remote-tags.txt`).
+
+```bash
+# 1) snapshot the MAIN tree BEFORE (record both outputs verbatim)
+git rev-parse HEAD
+git status --short
+
+# 2) disposable DETACHED worktree at the previous verified checkpoint
+git worktree add --detach /tmp/mp-u12-rehearsal c2fb62844b48c121e81870e9a6b7ffe837b5b787
+
+# 3) run the checkpoint's smoke suite FROM THE WORKTREE, importing ITS src/
+cd /tmp/mp-u12-rehearsal
+env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=/tmp/mp-u12-rehearsal/src \
+  ~/venvs/mp-dev/bin/python -m macropulse.smoke
+env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=/tmp/mp-u12-rehearsal/src \
+  ~/venvs/mp-dev/bin/python -m pytest --ignore-glob='tests/* 2.py' -q -p no:cacheprovider
+
+# 4) record the result under evidence/U12/ (main-owned), then CONFIRM the
+#    main working tree is UNTOUCHED — both outputs must equal step 1
+cd ~/Developer/macro-pulse
+git rev-parse HEAD
+git status --short
+
+# 5) remove the disposable worktree
+git worktree remove /tmp/mp-u12-rehearsal
+```
+
+`PYTHONPATH=<worktree>/src` is load-bearing: the venv's editable install
+is bound to the main clone, so the worktree's own `src/` must lead the
+import path (the pinned U12 contract form). Emphases: the MAIN TREE STAYS
+UNTOUCHED (HEAD + `git status` identical before/after); NO destructive
+migration runs; and REVERTING CODE DOES NOT RESTORE EXTERNAL DATA —
+dev-DB rows, Neon content and provider-side state live outside git, and
+the refresh layer's stores are append-only audit (S17). A code rollback
+undoes code, not ingested observations.
+
+**Recorded U12 result (measured).** The rehearsal is DONE:
+`evidence/U12/rollback-rehearsal.txt` (measured 2026-12-16T02:53:13Z) —
+a disposable DETACHED worktree `/tmp/u12-rollback-rehearsal` at U11
+`c2fb62844b48c121e81870e9a6b7ffe837b5b787`, its smoke suite run with
+`PYTHONPATH=/tmp/u12-rollback-rehearsal/src` →
+`{'status': 'ok', 'data_mode': 'database'}`, SMOKE_EXIT=0; main-tree
+HEAD/branch confirmed unchanged and src+app 0-diff vs U11; worktree
+removed (`git worktree remove` exit 0). Verdict: PASS — non-destructive;
+no rollback was performed on the main tree.
+
+### Checkpoint / tag verification
+
+Every unit ends at an annotated tag `macropulse/r20261215a/U0N`
+(U01…U12, including U04.1), message "U0N verified smoke checkpoint",
+pushed to `origin`. The remote branch and the PEELED tag must resolve to
+the SAME tested commit:
+
+```bash
+git ls-remote origin refs/heads/innovationlab-upgrade
+git ls-remote origin 'refs/tags/macropulse/r20261215a/U11^{}'   # peeled → commit SHA
+```
+
+U01–U11 were measured UNMOVED at U12 start
+(`evidence/U12/remote-tags.txt`, measured 2026-12-16T02:49:19Z); the U12
+tag is created only after the U12 gates pass. A commit cannot contain
+its own hash: the measured U12 commit SHA and the branch == peeled-tag
+equality are recorded OUTSIDE the commit in
+`evidence/U12/post-push-receipt.txt` (the U07–U11 receipt pattern).
+Never move an existing tag; no force-push.
+
+### Boundaries (upgrade track)
+
+- No merge to `main`; no production deploy; stop after U12.
+- No force-push, no auto-revert; never move existing tags.
+- Rollback ONLY via a separately authorized `git revert <sha>` on a
+  recovery branch (below).
+- The original iCloud repository `~/Desktop/y11/macro-pulse` is
+  PRESERVED (not deleted) — the U03 migration decision.
+- No paid AI requests during smoke; "Generate briefing" never clicked.
+- Never print/commit secrets; `.env.local` stays git-ignored (names only
+  in any output).
+- Local results are recorded PENDING REMOTE VERIFICATION until the
+  remote branch + peeled tag are confirmed against the tested commit.
+
+### Recovery path (authorized rollback)
+
+1. The operator requests a rollback naming the unit commit SHA(s) and
+   the reason. A teammate/subagent request is NOT authorization —
+   approval must be separate and explicit (the user / permission
+   system), per the pinned U12 contract.
+2. Cut a recovery branch from the current verified remote checkpoint;
+   never rewrite `innovationlab-upgrade` history.
+3. `git revert <sha>` in REVERSE order (newest unit first), one revert
+   per unit commit; resolve conflicts without weakening any test or
+   assertion.
+4. Re-run the full suite + smoke module + browser smoke on the recovery
+   branch and record the results.
+5. Push the recovery branch for review (normal push, no force). Merge
+   and deploy decisions stay with the user. Existing tags are never
+   moved; reverts create NEW commits.
+
+(Grounded in the U11 post-push receipt ROLLBACK section,
+`evidence/U11/post-push-receipt.txt`, and `evidence/U12/contract.md`.)

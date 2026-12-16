@@ -1,0 +1,9 @@
+U12 gate 7 - existing focused regressions (the six suites tests/test_integration_journey.py imports helpers from, read-only)
+measured 2026-12-16T03:34:15Z
+cmd: env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=src ~/venvs/mp-dev/bin/python -m pytest tests/test_briefing_lab.py tests/test_display_modes.py tests/test_overview.py tests/test_replay_lab.py tests/test_research_lab.py tests/test_revision_lab.py -q -p no:cacheprovider
+
+........................................................................ [ 45%]
+........................................................................ [ 90%]
+................                                                         [100%]
+160 passed in 49.93s
+REGRESSIONS_EXIT=0

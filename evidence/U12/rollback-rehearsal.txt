@@ -1,0 +1,37 @@
+U12 — NON-DESTRUCTIVE ROLLBACK REHEARSAL (isolated detached worktree)
+RUN r20261215a · measured 2026-12-16T02:53:13Z
+Previous verified checkpoint / rollback target = U11 = c2fb62844b48c121e81870e9a6b7ffe837b5b787
+Worktree path: /tmp/u12-rollback-rehearsal (DISPOSABLE, DETACHED, separate from the main working tree)
+Worktree HEAD: c2fb62844b48c121e81870e9a6b7ffe837b5b787
+DB: local docker DATABASE_URL (localhost:5432/macropulse); NEON_DATABASE_URL UNSET (cloud untouched).
+
+=== SMOKE SUITE RUN INSIDE THE WORKTREE (PYTHONPATH=/tmp/u12-rollback-rehearsal/src) ===
+/Users/henryliu/venvs/mp-dev/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+MacroPulse query service smoke test passed: {'status': 'ok', 'data_mode': 'database'}
+SMOKE_EXIT=0
+
+=== MAIN WORKING TREE UNTOUCHED CHECK (after rehearsal smoke) ===
+main HEAD   = c2fb62844b48c121e81870e9a6b7ffe837b5b787  (expected c2fb62844b48c121e81870e9a6b7ffe837b5b787)
+main BRANCH = innovationlab-upgrade  (expected innovationlab-upgrade)
+main src+app 0-DIFF vs U11: PASS (rehearsal modified no main-tree source)
+
+=== DISPOSABLE WORKTREE REMOVED ===
+git worktree remove exit = 0
+worktree dir exists after remove: NO
+--- git worktree list (main only) ---
+/Users/henryliu/Developer/macro-pulse  c2fb628 [innovationlab-upgrade]
+
+=== FINAL MAIN-TREE UNTOUCHED CONFIRMATION ===
+main HEAD   = c2fb62844b48c121e81870e9a6b7ffe837b5b787
+main BRANCH = innovationlab-upgrade
+main src+app 0-DIFF vs U11: PASS
+REHEARSAL VERDICT: PASS — U11 smoke suite green in an isolated detached worktree;
+  main working tree HEAD/branch/source UNTOUCHED; disposable worktree removed.
+  This is a NON-DESTRUCTIVE rehearsal. No rollback was performed on the main tree.
+  An actual U12 rollback would require a SEPARATELY AUTHORIZED `git revert <U12 commit SHA>`
+  on a recovery branch — reverting U12's OWN commit returns the tree to this U11 checkpoint
+  c2fb628... (the rehearsal target / previous-good). The U12 commit SHA is recorded in
+  evidence/U12/post-push-receipt.txt (written outside the tested commit). Never auto-revert,
+  never force-push, never move existing tags. (Wording corrected per the U12 evidence audit
+  §5.2: c2fb628 is the rollback TARGET, not the commit a U12 rollback would revert.)

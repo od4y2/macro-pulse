@@ -1,0 +1,7 @@
+U12 — focused integration-journey suite (main's independent re-run of B's file)
+RUN r20261215a · measured 2026-12-16T03:26:19Z
+cmd: env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=src ~/venvs/mp-dev/bin/python -m pytest tests/test_integration_journey.py -q -p no:cacheprovider
+
+.............                                                            [100%]
+13 passed in 17.01s
+FOCUSED_EXIT=0

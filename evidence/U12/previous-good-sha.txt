@@ -1,0 +1,3 @@
+U11 (previous good / U12 rollback target): c2fb62844b48c121e81870e9a6b7ffe837b5b787
+Rollback ONLY via a separately authorized `git revert <U12 commit SHA>` (U12's OWN commit, recorded in evidence/U12/post-push-receipt.txt; reverting it returns the tree to the U11 target above) on a recovery branch; never auto-revert, never force-push, never move existing tags.
+Non-destructive rehearsal evidence: evidence/U12/rollback-rehearsal.txt (isolated detached worktree at U11 c2fb628, smoke PASS exit 0, main tree UNTOUCHED, worktree removed).

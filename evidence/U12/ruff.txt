@@ -1,0 +1,71 @@
+U12 — scoped ruff (changed Python files: tests/test_integration_journey.py only)
+measured 2026-12-16T03:26:37Z
+
+$ ruff check tests/test_integration_journey.py
+All checks passed!
+RUFF_CHECK_EXIT=0
+$ ruff format --check tests/test_integration_journey.py
+unformatted: File would be reformatted
+   --> tests/test_integration_journey.py:246:39
+    |
+245 |         if not (
+    -             r["country_iso3"] == "USA"
+    -             and r["indicator_id"] == "account_ownership_pct"
+246 +             r["country_iso3"] == "USA" and r["indicator_id"] == "account_ownership_pct"
+247 |         )
+--------------------------------------------------------------------------------
+286 |     assert not at.exception
+    -     _multiselect(
+    -         at, "Indicators (one for the chart; several for the table)"
+    -     ).set_value(["gdp_real_growth"]).run()
+287 +     _multiselect(at, "Indicators (one for the chart; several for the table)").set_value(
+288 +         ["gdp_real_growth"]
+289 +     ).run()
+290 |     assert not at.exception
+--------------------------------------------------------------------------------
+395 |     assert at.selectbox(key="provenance-indicator").value == "gdp_real_growth"
+    -     as_of = next(e for e in at.date_input if "As-of date (freshness)" in (e.label or ""))
+396 +     as_of = next(
+397 +         e for e in at.date_input if "As-of date (freshness)" in (e.label or "")
+398 +     )
+399 |     assert as_of.value == date(2026, 3, 1)
+--------------------------------------------------------------------------------
+410 |     response = _usa_briefing()
+    -     handler = _guard(
+    -         _briefing_rows_handler(counts, response), counts
+    -     )
+411 +     handler = _guard(_briefing_rows_handler(counts, response), counts)
+412 |     at = _run(dash_env, handler)
+--------------------------------------------------------------------------------
+419 |     _selectbox(at, "Country").set_value("USA").run()
+    -     _multiselect(
+    -         at, "Indicators (one for the chart; several for the table)"
+    -     ).set_value(["gdp_real_growth"]).run()
+420 +     _multiselect(at, "Indicators (one for the chart; several for the table)").set_value(
+421 +         ["gdp_real_growth"]
+422 +     ).run()
+423 |     assert not at.exception
+--------------------------------------------------------------------------------
+565 |     _selectbox(at, "Country").set_value("USA").run()
+    -     _multiselect(
+    -         at, "Indicators (one for the chart; several for the table)"
+    -     ).set_value(["account_ownership_pct"]).run()
+566 +     _multiselect(at, "Indicators (one for the chart; several for the table)").set_value(
+567 +         ["account_ownership_pct"]
+568 +     ).run()
+569 |     assert not at.exception
+    |
+
+1 file would be reformatted
+RUFF_FORMAT_EXIT=1
+
+=== FINAL STATE (main integration) ===
+ruff format --check initially flagged 6 cosmetic line-wrap differences in B's file.
+main applied: ruff format tests/test_integration_journey.py -> 1 file reformatted (FORMATTING ONLY,
+no assertion/semantic change); focused suite re-run after formatting: 13 passed, exit 0.
+$ ruff check tests/test_integration_journey.py
+All checks passed!
+RUFF_CHECK_EXIT=0
+$ ruff format --check tests/test_integration_journey.py
+1 file already formatted
+RUFF_FORMAT_EXIT=0
