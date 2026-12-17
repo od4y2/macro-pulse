@@ -505,3 +505,65 @@ Never send a key to a new host or to the browser; never print key values.
   the one authorized live test stays U19's scope.
 - A BLOCKED live dependency prevents downstream activation; a completed
   audit may document a blocked service (common contract).
+
+## Refactor R08 (2026-12-17 UTC): test execution and browser-smoke semantics
+
+(Appended by R08, RUN `refactor-20261217`, branch
+`codex/macropulse-refactor-20261217`. All content above is unchanged. R08
+changed NO `src/` code and NO schema; measured results and the full
+equivalence matrix live in `evidence/R08/timings.md`.)
+
+### Test database reuse (T1)
+
+`tests/conftest.py` now shares ONE guarded disposable database per pytest
+worker for purely transactional tests: each test joins it through the R01
+guard's `isolated_session` (outer transaction + SQLAlchemy savepoints).
+`session.commit()` inside a test releases a savepoint — nothing ever commits
+to the database, and teardown always rolls back. Operator consequences:
+
+- The skip/fail-closed contract is UNCHANGED: all three guard vars absent →
+  DB tests skip; partial/invalid config or an identity mismatch RAISES.
+- Modules needing real commits, DDL/migrations, extra engines on the bind or
+  transaction-control statements keep a fresh database per test
+  (`DEDICATED_DB_MODULES`: `test_r03_paid_boundary`, `test_r04_snapshot`,
+  `test_api_service` — the real API opens a REPEATABLE READ snapshot via raw
+  `SET TRANSACTION`, which cannot run inside an already-open transaction).
+  `real_session` exposes that dedicated path explicitly for new tests.
+- PostgreSQL sequences are NONtransactional: ids advance across rolled-back
+  tests. Never assert absolute id values; assert distinctness/relationships.
+- Isolation regressions live in `tests/test_r08_isolation.py` (row-leakage,
+  savepoint recovery, cross-connection visibility, connection-count bound,
+  deliberate-failure recovery).
+
+### Import-boundary checks (T2)
+
+Component-import restrictions for `macropulse.views.{charts,summary,labels,
+regression}` are centralized in `tests/test_import_boundaries.py` using AST
+`Import`/`ImportFrom` analysis (aliases, from-imports, nested imports caught;
+comments/strings ignored). Charts bans streamlit only (plotly is legitimate);
+summary/labels/regression ban both. The `FIT_STATUSES`/`CI_LEVEL` contract
+pins stay in `tests/test_regression_views.py`.
+
+### Browser smoke readiness (T3) — ATTEMPTED, then REJECTED (no gain)
+
+A sleep→bounded-readiness conversion of `scripts/smoke_browser.js` was
+implemented and correctness-validated (a private stale-DOM/delayed-render
+probe passed 7/7; real stale-chart races were fixed), but matched BEFORE/AFTER
+trials on the same services/data showed a large, repeatable WALL-CLOCK
+REGRESSION (≈293s → ≈672s summed, +130%) that nine repairs did not remove.
+Root cause: the Streamlit `stStatusWidget` intermittently lingers on "Running"
+≈30s after content is ready; the R07 fixed sleeps implicitly settled each rerun
+before the next interaction, and removing them exposes the linger across many
+selector/data-anchor call sites. Per the R08 acceptance rule "if no gain, reject
+risky optimization and document result", the conversion was REJECTED and
+`scripts/smoke_browser.js` restored VERBATIM to the verified R07 state (111
+fixed sleeps; `git diff PREV HEAD -- scripts/smoke_browser.js` is EMPTY).
+
+Operator consequences: the browser harness is UNCHANGED from R07 — the 111
+static sleeps remain as documented debt. `MACROPULSE_SMOKE_NO_CAPTURE=1` still
+forbids screenshots/video/trace; "Generate briefing" is still never clicked
+(zero paid calls); the daily `MACROPULSE_SMOKE_ONLY` set runs ONE cold load
+(cold-2/cold-3 cold-stability trials are comprehensive-tier). The full matched
+evidence, the attempt history (repairs #4–#9) and a handoff for a future safe
+T3 (needs a reliable rerun-settled signal independent of the lingering status
+widget) live in `evidence/R08/timings.md` §4.

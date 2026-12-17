@@ -33,9 +33,6 @@ from types import SimpleNamespace
 import pytest
 
 import macropulse.views.charts as charts_mod
-import macropulse.views.labels as labels_mod
-import macropulse.views.summary as summary_mod
-from macropulse.views import regression
 from macropulse.views.charts import (
     COMPARISON_VIEWS,
     DISPLAY_MODES,
@@ -350,9 +347,8 @@ def test_add_fit_line_signature_and_all() -> None:
     assert params["name"].default == "OLS fit"
 
 
-def test_charts_module_does_not_import_streamlit() -> None:
-    src = inspect.getsource(charts_mod)
-    assert "import streamlit" not in src
+# charts import boundary consolidated in tests/test_import_boundaries.py
+# (R08 T2; AST successor is strictly stronger than the old substring check).
 
 
 # --- phase 1: scatter_chart UNCHANGED re-pin (U07) ------------------------------
@@ -693,18 +689,15 @@ def test_window_comparison_summary_no_windows() -> None:
     assert lines[-1] == WINDOW_NOTE
 
 
-def test_summary_and_labels_modules_component_free() -> None:
-    for mod in (summary_mod, labels_mod):
-        src = inspect.getsource(mod)
-        assert "import streamlit" not in src
-        assert "import plotly" not in src
+# summary/labels/regression import boundaries consolidated in
+# tests/test_import_boundaries.py (R08 T2). The public-contract pins below
+# stay local to the regression component.
 
 
 def test_regression_module_is_pure() -> None:
-    # B's engine carries no component imports (A depends on it being pure).
-    src = inspect.getsource(regression)
-    assert "import streamlit" not in src
-    assert "import plotly" not in src
+    # B's engine carries no component imports (A depends on it being pure);
+    # the import restriction itself lives in tests/test_import_boundaries.py
+    # [regression] (R08 T2, AST). These contract pins remain here.
     assert FIT_STATUSES == (
         "ok",
         "insufficient_df",
