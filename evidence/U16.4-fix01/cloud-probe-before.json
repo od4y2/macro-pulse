@@ -1,0 +1,30 @@
+{
+  "app": "https://macro-pulse-hl-test.streamlit.app/",
+  "generatedAt": "2026-12-17T01:24:01.597Z",
+  "reachable": true,
+  "appReady": true,
+  "wakeClicked": false,
+  "pageErrors": [],
+  "consoleErrors": [
+    "Failed to load resource: net::ERR_CONNECTION_CLOSED",
+    "Failed to load resource: the server responded with a status of 403 ()",
+    "Failed to load resource: the server responded with a status of 404 ()",
+    "Failed to load resource: the server responded with a status of 404 ()",
+    "Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "legendOrientation": null,
+  "marginBottom": 40,
+  "height": 450,
+  "autosize": null,
+  "sentinel": {
+    "alias": null,
+    "head": "c9af6b543047",
+    "count": null,
+    "leakedUrl": false,
+    "leakedPassword": false
+  },
+  "httpStatus": 200,
+  "notes": [
+    "nTraces=6"
+  ]
+}

@@ -9,4 +9,13 @@
 # the installed package includes the new macropulse.features boundary package
 # (the Overview is now driven through it). Same stale-cache guard as fix01: a
 # new module shipped without a version bump would not reach the cached wheel.
+# U16.4-fix01: version bumped 0.1.2 -> 0.1.3 to invalidate the cached cloud wheel
+# so the MODIFIED runtime view modules (views/theme.py horizontal legend + margin
+# 76 + autosize + height token; views/charts.py CHART_HEIGHT + single-series ACCENT
+# path) and the new pure views/chart_spec.py reach the cloud test app. A post-push
+# read-only cloud probe proved the unchanged-0.1.2 wheel served the stale U16.3
+# layout (legend orientation null, margin.b 40, height 450, autosize null). Same
+# stale-cache guard as fix01/U16.3: a package change without a version bump would
+# not reach the cached wheel. No runtime import of chart_spec (test-only), so no
+# import guard is needed; the bump alone ships the modified modules.
 .

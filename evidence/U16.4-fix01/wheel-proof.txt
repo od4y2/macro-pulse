@@ -1,0 +1,13 @@
+U16.4-fix01 packaging proof (independent of the editable install)
+Build: python -m pip wheel . --no-deps  ->  macropulse-0.1.3-py3-none-any.whl
+  size 335236  sha256 8800de1bdb6cb588ac35924f9abc5a7312689b432a65051b9e969da307f33137
+METADATA: Name macropulse / Version 0.1.3
+Required modules present in the wheel:
+  OK macropulse/views/chart_spec.py   (NEW pure module, test-only at runtime)
+  OK macropulse/views/theme.py        (MODIFIED: horizontal legend orientation h, margin b 76, autosize, height token)
+  OK macropulse/views/charts.py       (MODIFIED: CHART_HEIGHT 420, single-series ACCENT non-panel path)
+  OK macropulse/features/__init__.py  (U16.3 boundary package)
+  OK macropulse/ops/db_sentinel.py    (U16.2-fix01 guarded sentinel)
+  OK macropulse/__init__.py           (__version__ = "0.1.3")
+Wheel theme.py carries orientation h: True ; margin b 76: True
+PACKAGING_PROOF PASS — a fresh cloud install of 0.1.3 ships the modified view modules.
