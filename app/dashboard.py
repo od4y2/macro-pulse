@@ -1378,6 +1378,26 @@ with tab_comparison:
                     all_obs, comparison_countries, comparison_indicator
                 )
             )
+            # U16.4: prominent one-click recovery IN the empty state. Names
+            # the count and the covered economies so the action is explicit;
+            # the selection changes ONLY on this click (no silent replacement).
+            # The preset row above is unchanged; this is the in-message path.
+            if covered:
+                # on_click runs BEFORE the next rerun instantiates the
+                # multiselect, so assigning its widget-keyed session state
+                # here is legal (assigning it AFTER instantiation, as the
+                # preset row above can because it renders first, would raise
+                # StreamlitWidgetAlreadyInstantiatedError). The click itself
+                # triggers the rerun; the chart redraws from the new selection.
+                def _recover_covered() -> None:
+                    st.session_state["comparison-countries"] = list(covered)
+
+                st.button(
+                    f"Select {len(covered)} covered: {', '.join(covered)}",
+                    key="comparison-recover-covered",
+                    type="primary",
+                    on_click=_recover_covered,
+                )
         else:
             meta = indicator_by_id.get(comparison_indicator, {})
             indicator_name = display_name(
@@ -1782,6 +1802,18 @@ with tab_comparison:
                         f"{matrix['periods'][-1]} ({len(matrix['periods'])} "
                         "served periods, including missing cells)."
                     )
+            # U16.4: when SOME selected economies are covered and some are
+            # not, name the unsupported ones explicitly (requirement 3: no
+            # silent drop). They stay in the selection; nothing is inferred.
+            # Renders below every view; the zero-coverage case above already
+            # carries its own recovery message + button.
+            unsupported = [c for c in comparison_countries if c not in covered]
+            if unsupported and len(unsupported) < len(comparison_countries):
+                st.caption(
+                    "Not covered for this indicator: "
+                    + ", ".join(unsupported)
+                    + " (kept in selection; no values inferred)."
+                )
             # Data-level captions describe the DATA, not the chart, so they
             # render below EVERY view (U05 step 13).
             st.caption(coverage_caption(obs))

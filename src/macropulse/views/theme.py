@@ -259,14 +259,26 @@ def focus_label_point(xs: list, ys: list) -> tuple | None:
     return None
 
 
-def layout_update(title: str, yaxis_title: str) -> dict[str, Any]:
+def layout_update(
+    title: str, yaxis_title: str, *, height: int | None = None
+) -> dict[str, Any]:
     """The shared layout: sans left-aligned title in primary ink, hairline
     cool grid, recessive axes, white plotting area on the cool-white page.
 
     Applied via ``fig.update_layout(**layout_update(...))``; one axis
     only (a second y-scale is banned by method, not preference).
+
+    U16.4 shared presentation (additive; every builder gets it uniformly
+    through this one path): a HORIZONTAL legend below the plot (identity
+    reads left-to-right under the data, never crowding the plot area),
+    the bottom margin widened to seat it, and ``autosize`` so the figure
+    fills its container width. ``height`` is the caller's height token
+    (the charts builders pass their shared 420; the heatmap sizes by row
+    count); None omits the key and leaves Plotly's default sizing.
+    Per-trace ``showlegend`` semantics are unchanged - the legend box
+    only shows what the traces already name.
     """
-    return {
+    layout: dict[str, Any] = {
         "title": {
             "text": title,
             "font": {
@@ -305,17 +317,35 @@ def layout_update(title: str, yaxis_title: str) -> dict[str, Any]:
         "font": {"family": FONT_SANS, "color": INK_SECONDARY},
         "paper_bgcolor": "rgba(0,0,0,0)",  # margins blend into the page
         "plot_bgcolor": SURFACE,  # plotting area is white (surface token)
+        # U16.4: horizontal legend BELOW the plot, anchored at the left
+        # edge of the plot area (x=0/xanchor left) with its top at
+        # y=-0.18 paper - series names read left-to-right under the data
+        # instead of stacking beside it. Text inherits the layout font
+        # (system sans, secondary ink); 11px matches the tick size.
+        "legend": {
+            "orientation": "h",
+            "yanchor": "top",
+            "y": -0.18,
+            "x": 0.0,
+            "xanchor": "left",
+            "font": {"size": 11},
+        },
         # Top margin headroom (second-round refinement): fits a wrapped
         # two-line title (16px) AND the episode callout strip that now
         # renders above the plot area (annotations.CALLOUT_Y), so
-        # neither crosses the data or each other.
-        "margin": {"l": 56, "r": 24, "t": 88, "b": 40},
+        # neither crosses the data or each other. Bottom margin (U16.4,
+        # 40 -> 76) seats the horizontal legend below the x ticks.
+        "margin": {"l": 56, "r": 24, "t": 88, "b": 76},
+        "autosize": True,  # U16.4: fill the container width
         "hoverlabel": {
             "font": {"family": FONT_SANS, "size": 12, "color": INK},
             "bgcolor": SURFACE,
             "bordercolor": BORDER,
         },
     }
+    if height is not None:
+        layout["height"] = height
+    return layout
 
 
 __all__ = [

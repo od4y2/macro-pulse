@@ -144,6 +144,21 @@
  *     generation calls and no duplicate /observations fetch. All 19 earlier
  *     core sessions and every pin are kept unchanged.
  *
+ * U16.4 extension (Chart System and Comparison) - the changed flow, on REAL
+ * data:
+ *   - ONE u164-chart-comparison session: the NEW prominent one-click recovery
+ *     button in the empty-intersection state (USA-only policy rate with BRA+CHN
+ *     selected -> "Select 1 covered: USA", count + names), its click refreshing
+ *     the chart to the covered selection (no stale figure), the partial-support
+ *     caption naming an unsupported economy while keeping it in the selection,
+ *     the ten-economy horizontal legend with unambiguous focus identity (one
+ *     2.5-width focus line + direct label, nine 1.75 context lines),
+ *     common-period bar parity against an independent API expectation, zero
+ *     extra /observations fetch on a pure display/view toggle, and a 390x844
+ *     mobile pass with no app-level horizontal overflow. Request neutrality
+ *     (zero paid generation, no duplicate /observations). All 20 earlier core
+ *     sessions and every pin are kept unchanged.
+ *
  * The AI briefing tab is inspected only - "Generate briefing" is NEVER
  * clicked (no paid LLM generation during smoke).
  *
@@ -169,7 +184,7 @@
  *              db-sentinel session: expand the Provenance "Database sentinel"
  *              panel and assert alias / normalized count / alembic head from
  *              PINS.sentinel plus the sanitization contract. Off by default;
- *              the 20 core sessions and their pass gate are unchanged.)
+ *              the 21 core sessions and their pass gate are unchanged.)
  * Exit code: 0 = smoke passed, 1 = smoke failed, 2 = environment/app unreachable.
  */
 "use strict";
@@ -395,7 +410,7 @@ function loadPins() {
   return merge(DEFAULT_PINS, raw);
 }
 const PINS = loadPins();
-// U16.2 sentinel-panel session gate (default OFF; the 20 core sessions unchanged).
+// U16.2 sentinel-panel session gate (default OFF; the 21 core sessions unchanged).
 const SENTINEL = process.env.MACROPULSE_SMOKE_SENTINEL === "1";
 
 // U07: the Research lab tab is inserted after Comparison view, before Provenance
@@ -6109,6 +6124,176 @@ async function runU163Session(browser, name) {
   };
 }
 
+// U16.4 changed-flow session on REAL data: the Comparison chart system. The
+// NEW prominent one-click recovery button in the empty-intersection state
+// (USA-only policy rate, BRA+CHN selected -> "Select 1 covered: USA"), its
+// click refreshing the chart to the covered selection (no stale figure), the
+// partial-support caption naming an unsupported economy while keeping it in
+// the selection, the ten-economy horizontal legend with unambiguous focus
+// identity (one 2.5-width focus line + direct label, nine 1.75 context lines),
+// common-period bar parity against an independent API expectation, zero extra
+// /observations fetch on a pure display/view toggle, mobile 390x844 with no
+// app-level horizontal overflow, and request neutrality (zero paid generation,
+// no duplicate /observations). Briefing inspected only.
+async function runU164Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  const obsRequests = [];
+  const paidRequests = [];
+  page.on("request", (r) => {
+    const url = r.url();
+    if (url.includes("/observations")) obsRequests.push({ method: r.method(), url });
+    if (r.method() === "POST" && (url.includes("/briefing") || url.includes("/generate")))
+      paidRequests.push({ method: r.method(), url });
+  });
+
+  log(`session ${name} (u164-chart-comparison): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // --- (1) USA-only policy rate; select two uncovered economies -> the empty
+  // intersection carries the NEW prominent recovery button (count + names).
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison`, shots, observations, { checkSummary: true });
+  await selectIndicator(page, "Short-term policy rate");
+  await clearSelection(page);
+  await addCountry(page, "BRA");
+  await addCountry(page, "CHN");
+  await waitSelection(page, ["BRA", "CHN"], "u164-empty-intersection");
+  const recover = page.locator(".st-key-comparison-recover-covered button").first();
+  await recover.waitFor({ timeout: STEP_TIMEOUT });
+  const recoverLabel = (await recover.innerText()).trim();
+  if (recoverLabel !== "Select 1 covered: USA")
+    throw new Error(`u164 recovery label "${recoverLabel}" != "Select 1 covered: USA"`);
+  observations.push({ u164RecoveryButton: { label: recoverLabel, key: "comparison-recover-covered" } });
+  steps.push("empty-intersection-recovery-button-count-and-names");
+
+  // --- (2) Click recovery -> selection becomes the covered set, line renders
+  // fresh (no stale chart left from the empty state).
+  await recover.click();
+  await waitSelection(page, ["USA"], "u164-recovered");
+  await waitComparisonLine(page, 1, "u164-recovered-line");
+  if ((await page.locator('[data-testid="stException"]').count()) > 0)
+    throw new Error("u164: stException after recovery click");
+  steps.push("recovery-click-selects-covered-refreshes-chart");
+
+  // --- (3) Partial support: add an uncovered economy to a covered one. The
+  // caption names it; the selection keeps BOTH; the covered line still draws.
+  await addCountry(page, "BRA");
+  await waitSelection(page, ["USA", "BRA"], "u164-partial");
+  await waitComparisonLine(page, 1, "u164-partial-line");
+  const partialCaption = "Not covered for this indicator: BRA (kept in selection; no values inferred).";
+  if (!(await captionVisible(page, partialCaption)))
+    throw new Error("u164: partial-support caption missing");
+  observations.push({ u164PartialCaption: partialCaption });
+  steps.push("partial-support-caption-names-unsupported-keeps-selection");
+
+  // --- (4) Dense GDP, all ten covered: horizontal legend, ten entries, one
+  // unambiguous focus line (2.5) + direct label, nine context lines (1.75).
+  await selectIndicator(page, "Real GDP growth");
+  await pressPreset(page, "All covered", REGISTERED, observations, "u164-gdp-all");
+  await waitComparisonLine(page, REGISTERED.length, "u164-gdp-10");
+  const legendInfo = await page.locator(".st-key-comparison-view-chart .js-plotly-plot").first().evaluate((el) => {
+    const analytical = (el.data || []).filter((t) => t.mode === "lines" && t.hoverinfo !== "skip");
+    const widths = analytical.map((t) => (t.line && t.line.width) || null);
+    return {
+      orientation: (el.layout.legend && el.layout.legend.orientation) || null,
+      legendEntries: analytical.filter((t) => t.showlegend !== false).length,
+      focusWidthCount: widths.filter((w) => w === 2.5).length,
+      contextWidthCount: widths.filter((w) => w === 1.75).length,
+      annotations: (el.layout.annotations || []).map((a) => a.text),
+      autosize: el.layout.autosize === undefined ? null : el.layout.autosize,
+      height: el.layout.height === undefined ? null : el.layout.height,
+    };
+  });
+  if (legendInfo.orientation !== "h")
+    throw new Error(`u164 legend orientation "${legendInfo.orientation}" != h`);
+  if (legendInfo.legendEntries !== REGISTERED.length)
+    throw new Error(`u164 legend entries ${legendInfo.legendEntries} != ${REGISTERED.length}`);
+  if (legendInfo.focusWidthCount !== 1)
+    throw new Error(`u164 focus width 2.5 count ${legendInfo.focusWidthCount} != 1`);
+  if (legendInfo.contextWidthCount !== REGISTERED.length - 1)
+    throw new Error(`u164 context width 1.75 count ${legendInfo.contextWidthCount} != ${REGISTERED.length - 1}`);
+  if (!legendInfo.annotations.some((t) => t && t.includes(REGISTERED[0])))
+    throw new Error(`u164 focus annotation missing for ${REGISTERED[0]}`);
+  observations.push({ u164LegendFocus: legendInfo });
+  steps.push("ten-country-horizontal-legend-focus-identity");
+
+  // --- (5) Common-period bar parity on the default three (independent API).
+  await pressPreset(page, "Default (3 covered)", REGISTERED.slice(0, 3), observations, "u164-gdp-3", { lineChart: false });
+  const sel3 = await comparisonSelection(page);
+  await setComparisonView(page, "Common-period bar", observations, "u164-bar");
+  const gdpCommon = await commonPeriodExpectation("gdp_real_growth", sel3);
+  const barChart = await extractComparisonChart(page, VIEW_KEYS["Common-period bar"]);
+  assertBarChart(barChart, gdpCommon.entries, "u164/bar/common", observations, false);
+  steps.push("common-period-bar-independent-api-parity");
+
+  // --- (6) A pure display/view toggle costs NO extra /observations fetch.
+  const before = obsRequests.length;
+  await setComparisonView(page, "Line", observations, "u164-line-return");
+  await waitComparisonLine(page, sel3.length, "u164-line-return");
+  await setDisplayMode(page, "Connect All Observations", observations, "u164-connect-all");
+  await setDisplayMode(page, "Continuous Segments", observations, "u164-restore");
+  if (obsRequests.length !== before)
+    throw new Error(`u164: display/view toggle added ${obsRequests.length - before} /observations request(s)`);
+  observations.push({ u164FetchNeutrality: { before, after: obsRequests.length } });
+  steps.push("display-toggle-zero-extra-observations-fetch");
+
+  // --- (7) Mobile 390x844: no app-level horizontal overflow on the comparison.
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  if (overflow.scrollWidth > overflow.innerWidth)
+    throw new Error(`u164 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("u164: stException on mobile comparison");
+  observations.push({ u164Mobile: { viewport: MOBILE, ...overflow, stExceptionWidgets: mobExc } });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1000);
+  steps.push("mobile-390-no-horizontal-overflow");
+
+  // --- (8) Briefing inspected only; request neutrality for the WHOLE session.
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  const dupCounts = {};
+  for (const r of obsRequests) {
+    const k = `${r.method} ${r.url}`;
+    dupCounts[k] = (dupCounts[k] || 0) + 1;
+  }
+  const duplicates = Object.entries(dupCounts).filter(([, n]) => n > 1);
+  if (duplicates.length)
+    throw new Error(`u164: duplicate /observations requests: ${JSON.stringify(duplicates)}`);
+  if (paidRequests.length)
+    throw new Error(`u164: ${paidRequests.length} paid generation request(s) without a click`);
+  observations.push({
+    u164Requests: { observations: obsRequests.length, duplicateObservations: duplicates.length, paid: paidRequests.length },
+  });
+  steps.push("briefing-inspected-only-zero-paid-no-duplicate-observations");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u164-chart-comparison",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // U16.2 ADDITIVE session (env-gated, default OFF): the sanitized database
 // sentinel panel at the BOTTOM of the Provenance tab. Expands the "Database
 // sentinel" expander, asserts the operator alias plus (when pinned non-null)
@@ -6304,6 +6489,13 @@ function sessionPassed(r) {
     // reconciled to the Country table's full-precision raw value, and request
     // neutrality (zero paid calls, no duplicate /observations fetch).
     results.push(await runU163Session(browser, "u163-overview-layout"));
+    // U16.4: the Comparison chart-system changed flow on real data — the new
+    // prominent empty-intersection recovery button (count + names) and its
+    // chart-refreshing click, the partial-support caption, the ten-economy
+    // horizontal legend with unambiguous focus identity, common-period bar
+    // parity against an independent API expectation, zero extra /observations
+    // fetch on a pure display/view toggle, and mobile 390x844 with no overflow.
+    results.push(await runU164Session(browser, "u164-chart-comparison"));
     // U16.2 ADDITIVE (env-gated, default OFF): the sanitized DB sentinel panel.
     if (SENTINEL) results.push(await runSentinelSession(browser, "db-sentinel"));
   } catch (err) {
@@ -6325,8 +6517,8 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 20) failed = true; // a session never completed
-  if (SENTINEL && results.length < 21) failed = true; // the gated sentinel session never completed
+  if (results.length < 21) failed = true; // a session never completed
+  if (SENTINEL && results.length < 22) failed = true; // the gated sentinel session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -6354,6 +6546,7 @@ function sessionPassed(r) {
     u15GdpRatesFlow: results.some((r) => r.mode === "u15-gdp-rates"),
     u16DashboardUxFlow: results.some((r) => r.mode === "u16-dashboard-ux"),
     u163OverviewLayoutFlow: results.some((r) => r.mode === "u163-overview-layout"),
+    u164ChartComparisonFlow: results.some((r) => r.mode === "u164-chart-comparison"),
     sentinelPanel: results.some((r) => r.mode === "db-sentinel"),
     pinsFile: process.env.MACROPULSE_SMOKE_PINS || null,
     entryTab: OVERVIEW_TAB,

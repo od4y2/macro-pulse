@@ -66,6 +66,7 @@ from macropulse.views.theme import (
     HEATMAP_COLORSCALE,
     INK,
     INK_SECONDARY,
+    LINE_WIDTH_FOCUS,
     MARKER_OUTLINE_WIDTH,
     MARKER_SIZE_ISOLATED,
     SURFACE,
@@ -90,6 +91,14 @@ CONNECT_ALL_NOTE = (
     "Dashed lines connect available observations for visual reference only. "
     "Missing values remain unobserved and are excluded from calculations."
 )
+
+# --- U16.4 shared height token (presentation only; never a data change) --------
+#
+# One height for the line/bar/scatter/revision builders so every chart in
+# the comparison and country views seats the same horizontal legend
+# (theme.layout_update) at the same scale. The heatmap is the exception:
+# its height grows with the country-row count at its own call site.
+CHART_HEIGHT = 420
 
 
 def display_mode_for_label(label: str) -> str:
@@ -222,16 +231,26 @@ def line_chart(
     single_series = len(traces) == 1
     for t in traces:
         is_focus = focus is None or t["country"] == focus
-        style = series_style(t["country"], is_focus)
         if single_series and is_focus:
-            # One country on screen (Country view, briefing small
-            # multiples): the observation wears the brand ink blue with
-            # no relief texture - the entity hue and its dash/symbol are
-            # identity carriers for comparisons and carry no information
-            # when nothing is being compared.
-            style = {**style, "color": ACCENT, "dash": "solid"}
+            # One series on screen (Country view, briefing small multiples,
+            # or a future second-series adapter such as the in-memory market
+            # test): the observation wears the brand ink blue with no relief
+            # texture - the entity hue and its dash/symbol are identity
+            # carriers for COMPARISONS and carry no information when nothing
+            # is being compared. The closed country panel is therefore not
+            # consulted, so a non-panel series id renders without needing a
+            # color token (U16.4 requirement 5 reuse). Width/showlegend match
+            # the focused panel style exactly and showlegend is gated off for
+            # a single trace below, so panel-id figures stay byte-identical.
+            style = {
+                "color": ACCENT,
+                "width": LINE_WIDTH_FOCUS,
+                "dash": "solid",
+                "showlegend": True,
+            }
             symbol = "circle"
         else:
+            style = series_style(t["country"], is_focus)
             symbol = marker_symbol(t["country"])
         if display_mode == "observed_points":
             # Markers only: the FULL grid travels on the trace (None kept)
@@ -336,7 +355,7 @@ def line_chart(
                 t["xs"][-1] if last_period is None else max(last_period, t["xs"][-1])
             )
 
-    fig.update_layout(**layout_update(title, yaxis_title))
+    fig.update_layout(**layout_update(title, yaxis_title, height=CHART_HEIGHT))
 
     # Direct label on the focus line's last observed point: identity for
     # the colored series without reading a legend (text wears ink, the
@@ -466,7 +485,7 @@ def bar_chart(
             showlegend=False,
         )
     )
-    fig.update_layout(**layout_update(title, yaxis_title))
+    fig.update_layout(**layout_update(title, yaxis_title, height=CHART_HEIGHT))
     # The zero baseline must be visible, not guessed, when bars cross zero
     # (theme mark spec); color/width come from layout_update's tokens.
     fig.update_yaxes(zeroline=True)
@@ -547,7 +566,12 @@ def heatmap_chart(matrix: dict, title: str, unit_title: str) -> go.Figure:
             hovertemplate="%{hovertext}<extra></extra>",
         )
     )
-    fig.update_layout(**layout_update(title, ""))
+    # U16.4 heatmap height: 28px per country row plus 140px of chrome
+    # (title headroom, axis ticks, the below-plot legend), floored at 300
+    # so a small matrix never collapses. Row count = the z matrix's rows.
+    fig.update_layout(
+        **layout_update(title, "", height=max(300, 28 * len(matrix["z"]) + 140))
+    )
     # Categorical x: one uniform cell per exact served period string. The y
     # ticks are the ISO3 codes; registration order reads top-down.
     fig.update_xaxes(type="category")
@@ -669,7 +693,7 @@ def scatter_chart(
                 hovertemplate=hovertemplate,
             )
         )
-    fig.update_layout(**layout_update(title, yaxis_title))
+    fig.update_layout(**layout_update(title, yaxis_title, height=CHART_HEIGHT))
     fig.update_xaxes(title_text=xaxis_title)
     return fig
 
@@ -819,7 +843,7 @@ def revision_bar(rows: list[dict], title: str, unit_title: str) -> go.Figure:
                 showlegend=False,
             )
         )
-    fig.update_layout(**layout_update(title, unit_title))
+    fig.update_layout(**layout_update(title, unit_title, height=CHART_HEIGHT))
     fig.update_xaxes(type="category")
     # Revisions cross zero (downward corrections): the zero baseline must be
     # visible, not guessed (the bar_chart mark spec).
@@ -875,3 +899,7 @@ def revision_bar(rows: list[dict], title: str, unit_title: str) -> go.Figure:
 # U09: the revision builder joins the public surface additively - the frozen
 # __all__ literal above stays byte-unchanged.
 __all__ += ["revision_bar"]
+
+# U16.4: the shared height token joins the public surface additively - the
+# frozen __all__ literal above stays byte-unchanged.
+__all__ += ["CHART_HEIGHT"]
