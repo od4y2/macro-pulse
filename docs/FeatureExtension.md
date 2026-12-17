@@ -274,3 +274,47 @@ reg.register(ProfileEntityKind(
   compatible transformation) AND renders the same-basis comparison INLINE through the same
   Comparison engines, in a keyed container (`country-profile-comparison-result`). The
   Comparison tab is consistent when opened manually; no navigation mockup, no paid call.
+
+## Releases-and-timeline extension (U16.7)
+
+`src/macropulse/features/releases_timeline.py` is a PURE module (no I/O, no Streamlit, no
+engine imports) that answers "what changed, when it became public, and which observations were
+revised" from already-served observation rows. It is additive: the S03 schemas/API/briefing
+boundaries and the U10 replay engine are byte-unchanged; the dashboard wires it to the SAME
+cached rows (zero extra API requests).
+
+- **Four date kinds, never conflated.** Every event keeps observation period, confirmed
+  publication, stored vintage and retrieval time as DISTINCT fields. A release is CONFIRMED only
+  when `release_time != retrieval_time` as UTC instants; confirmed publications carry official
+  DATE precision and (release-53 convention) equal the stored vintage. Ingestion time is NEVER
+  promoted to a publication date; ordering uses confirmed publication when present, else stored
+  vintage. Equal-timestamp duplicates dedup to the latest confirmed snapshot; uncertain order /
+  source timezone / missing confirmation are marked, never guessed.
+- **Three builders.** `build_timeline` (chronological confirmed releases + one revision per
+  multi-vintage chain + stored updates + sourced contextual bands), `build_latest_updates`
+  (compact Overview feed projecting the latest release panel verbatim), `build_replay_timeline`
+  (gates first/revision values at a cutoff; excluded entries reported with reasons). Revisions
+  carry the exact latest-minus-first delta in consistent units/precision; repeated ingestion is
+  deduped; contextual events never imply causality.
+- **No look-ahead.** `build_replay_timeline` and the dashboard's three-cutoff control re-derive
+  history == chart == CSV from the SAME rows + selected cutoff each rerun. A retrieval-proxy
+  series (release == retrieval) is archive-only and never enters historical replay.
+- **Market-specific alignment is isolated.** `align_publication_to_session` models the fictional
+  TSTX exchange close (16:00 UTC convention, `MARKET_SESSION_CLOSE_HOUR_UTC`); a session's
+  `release_time` is the close-RELEASE stamp AFTER the close, never the close itself. An explicit
+  per-session `close_time` overrides the convention — the extension point for a future real
+  market kind. Annual macro logic is untouched; a second registered kind leaves `country`
+  byte-unchanged (contract-tested).
+- **UI.** Overview `overview-latest-updates` feed; Provenance `timeline-list` with event-type /
+  date-window filters + reset; `timeline-replay-period` + `timeline-cutoff-mode` three-cutoff
+  control. The cutoff radio uses STABLE labels (react-aria tracks selection by option label, so
+  period-dependent labels would show no selection after a period switch); the period's cutoff
+  dates render on a dedicated markdown line and in the chart title. New sections embed their
+  component-free summaries in markdown — the app-wide standalone SUMMARY_PREAMBLE caption count
+  stays exactly FOUR.
+- **Tests.** `tests/test_u16_7_releases_timeline.py` (Agent B, 89 cases: dedup / timezone /
+  boundary / filters / GDPC1 three-cutoff / four date kinds / TSTX alignment / registry second
+  kind / purity) + `tests/test_u16_7_timeline_ui.py` (main AppTest, 14 cases: wiring, gating,
+  history==chart==CSV, filters/reset, proxy archive-only, feed labeling, count-of-4). Browser
+  session `u167-releases-timeline` (staging, desktop+mobile) cross-checks every rendered value
+  against an independent full-pagination API reference and the U14 release-evidence pins.

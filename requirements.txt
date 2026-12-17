@@ -34,4 +34,12 @@
 # profile at import. Same stale-cache guard as fix01/U16.3/U16.4-fix01/U16.5: a new
 # installed module without a version bump would not reach the cached wheel. Packaging
 # proven independently of the editable install by building the 0.1.5 wheel.
+# U16.7: version bumped 0.1.5 -> 0.1.6 to invalidate the cached cloud wheel so the
+# NEW installed module features/releases_timeline.py (the releases/timeline builders +
+# event-kind registry + pure as-of alignment policy) and the additive features/__init__.py
+# exports reach the cloud test app. dashboard.py imports build_timeline / build_latest_updates
+# / build_replay_timeline from macropulse.features at runtime, so a stale 0.1.5 wheel would
+# crash the Provenance timeline at import. Same stale-cache guard as fix01/U16.3/U16.4-fix01/
+# U16.5/U16.6: a new installed module without a version bump would not reach the cached wheel.
+# Packaging proven independently of the editable install by building the 0.1.6 wheel.
 .

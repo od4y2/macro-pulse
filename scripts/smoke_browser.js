@@ -2784,6 +2784,21 @@ const ARCHIVE_HISTORY_HEADERS = [
 const RELEASE_EVIDENCE_HEADERS = [
   "Period", "Vintage", "Confirmed release", "Value", "Precision",
 ];
+// U16.7: the chronological economic timeline (FOUR date kinds stay distinct:
+// observation period / confirmed publication / stored vintage / retrieval time)
+// and the Overview latest-updates feed. Exact ordered headers from the
+// app/dashboard.py tl_rows / update_rows projections.
+const TIMELINE_EVENT_HEADERS = [
+  "Type", "Indicator", "Observation period", "Confirmed publication",
+  "Stored vintage", "Retrieval time", "Value", "Delta", "Source", "Order",
+  "Confirmation", "Evidence path",
+];
+const LATEST_UPDATE_HEADERS = [
+  "Indicator", "Period", "Update type", "Latest value", "Revision",
+  "Stored vintage", "Confirmed publication", "Public availability", "Source",
+  "Evidence path",
+];
+const TIMELINE_EVENT_TYPES = ["confirmed_release", "revision", "stored_update", "contextual_event"];
 // Published two-sided 95% Student-t critical values — INDEPENDENT of B's
 // incomplete-beta inverse (cross-checked vs numerical integration to ~1e-9 in
 // evidence/U08/real-data-pins.txt). df 8 covers the 10-economy cross-section.
@@ -2852,8 +2867,12 @@ function windowSubset(pairs, start, end) {
 // and cells by aria-colindex (cells also by their row's aria-rowindex), then
 // reconstruct the full ordered header row + data rows. The exact ordered-header
 // match and the caller's value assertions are UNCHANGED; returns null if absent.
-async function findGridByHeaders(page, signature) {
-  const grids = page.locator('[data-testid="stDataFrame"] [role="grid"]');
+async function findGridByHeaders(page, signature, rootSelector = null) {
+  // rootSelector (optional) scopes the search to a keyed container when TWO
+  // grids share the same header signature (U16.7: the three-cutoff history grid
+  // reuses the U10 REPLAY_HISTORY_HEADERS). Default null == the original
+  // app-wide search; every existing caller is unchanged.
+  const grids = page.locator(`${rootSelector ? rootSelector + " " : ""}[data-testid="stDataFrame"] [role="grid"]`);
   const n = await grids.count();
   for (let i = 0; i < n; i++) {
     // The accessibility tree is readable via evaluate without vertical scrolling
@@ -2913,7 +2932,7 @@ async function findGridByHeaders(page, signature) {
   }
   return null;
 }
-async function readGridByHeaders(page, signature, scope) {
+async function readGridByHeaders(page, signature, scope, rootSelector = null) {
   // The accessibility DOM is painted asynchronously after the dataframe element
   // appears; a single immediate read can catch it empty (a render race, not a
   // missing/wrong table). Poll until the grid with the EXACT ordered header
@@ -2921,10 +2940,10 @@ async function readGridByHeaders(page, signature, scope) {
   // UNCHANGED - we only wait for the grid to be testable; a genuinely absent or
   // mismatched grid still throws after the timeout.
   const deadline = Date.now() + STEP_TIMEOUT;
-  let g = await findGridByHeaders(page, signature);
+  let g = await findGridByHeaders(page, signature, rootSelector);
   while (!g && Date.now() < deadline) {
     await page.waitForTimeout(250);
-    g = await findGridByHeaders(page, signature);
+    g = await findGridByHeaders(page, signature, rootSelector);
   }
   if (!g) throw new Error(`${scope}: grid with headers ${JSON.stringify(signature)} not found`);
   return g;
@@ -6793,6 +6812,439 @@ async function runU166Session(browser, name) {
   };
 }
 
+// --- U16.7 Releases and Economic Timeline helpers ----------------------------
+
+// Independent timeline reference over the ALL-vintage rows: snapshot identity
+// is the pinned _release_key (group + vintage); one event per clean snapshot +
+// one revision per multi-vintage chain whose latest stored value is non-null.
+// The simplified latest-wins dedup is only valid when identities are UNIQUE
+// (the caller asserts that precondition — never a silently weakened reference).
+function timelineExpectation(rows) {
+  const snaps = new Map();
+  const groups = new Map();
+  for (const r of rows) {
+    const sk = `${r.country_iso3}|${r.indicator_id}|${r.unit}|${r.period}|${r.vintage}`;
+    snaps.set(sk, r);
+    const gk = `${r.country_iso3}|${r.indicator_id}|${r.unit}|${r.period}`;
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk).push(r);
+  }
+  let revisions = 0, nMulti = 0;
+  for (const members of groups.values()) {
+    const vintages = [...new Set(members.map((m) => m.vintage))].sort();
+    if (vintages.length >= 2) {
+      nMulti += 1;
+      const latestVintage = vintages[vintages.length - 1];
+      const latest = members.filter((m) => m.vintage === latestVintage).slice(-1)[0];
+      if (latest.value !== null) revisions += 1;
+    }
+  }
+  return { snapshots: snaps.size, revisions, nMulti, events: snaps.size + revisions };
+}
+
+// Independent Overview-feed reference: the SAME USA/latest-vintage query the
+// dashboard fetches server-side, full pagination, latest row per group by
+// (vintage, release_time, retrieval_time), confirmed ONLY when release !=
+// retrieval as instants, recency = confirmed publication else stored vintage.
+async function overviewFeedReference() {
+  const rows = []; let offset = 0;
+  for (;;) {
+    const q = new URLSearchParams({ country_iso3: "USA", vintage_mode: "latest", limit: "500", offset: String(offset) });
+    const res = await fetch(`${API_URL}/observations?${q}`, { signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`API /observations(latest USA) -> ${res.status}`);
+    const total = Number(res.headers.get("x-total-count"));
+    const pr = await res.json(); rows.push(...pr); offset += pr.length;
+    if (!pr.length || (total && offset >= total) || (!total && pr.length < 500)) break;
+  }
+  const rank = (o) => `${o.vintage}|${o.release_time}|${o.retrieval_time}`;
+  const groups = new Map();
+  for (const r of rows) {
+    const k = `${r.indicator_id}|${r.unit}|${r.period}`;
+    const cur = groups.get(k);
+    if (!cur || rank(r) > rank(cur)) groups.set(k, r);
+  }
+  const feed = [...groups.values()].map((o) => {
+    const confirmed = Date.parse(o.release_time) !== Date.parse(o.retrieval_time);
+    return {
+      indicator_id: o.indicator_id, period: o.period, value: o.value, vintage: o.vintage,
+      confirmed, recency: confirmed ? o.release_time.slice(0, 10) : o.vintage,
+    };
+  });
+  const maxRecency = feed.reduce((m, f) => (f.recency > m ? f.recency : m), "");
+  return { rows: rows.length, feed, maxRecency };
+}
+
+// Read ONE three-cutoff metric by its exact label (the labels are unique
+// app-wide; the U14 three-point metric is "Verified revision (first release →
+// revision)", never "Verified revision delta").
+async function timelineMetricValue(page, label) {
+  const metric = page.locator('[data-testid="stMetric"]:visible').filter({ hasText: label }).first();
+  await metric.waitFor({ timeout: STEP_TIMEOUT });
+  return (await metric.locator('[data-testid="stMetricValue"]').innerText()).trim();
+}
+
+// Drive the keyed horizontal cutoff radio: the option must exist, the click
+// must LAND (checked input — a mid-rerun click can be swallowed), event-driven.
+async function setTimelineCutoff(page, label, scope) {
+  const group = page.locator(".st-key-timeline-cutoff-mode").first();
+  await group.waitFor({ timeout: STEP_TIMEOUT });
+  const opts = group.locator('[data-testid="stRadioOption"]');
+  await opts.first().waitFor({ state: "visible", timeout: STEP_TIMEOUT });
+  const texts = await opts.evaluateAll((els) => els.map((el) => (el.textContent || "").trim()));
+  const idx = texts.indexOf(label);
+  if (idx < 0) throw new Error(`${scope}: cutoff "${label}" not in options ${JSON.stringify(texts)}`);
+  const landed = () => page.waitForFunction((lbl) => {
+    const els = [...document.querySelectorAll('.st-key-timeline-cutoff-mode [data-testid="stRadioOption"]')];
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return hit && (hit.textContent || "").trim() === lbl;
+  }, label, { timeout: 5_000 }).then(() => true, () => false);
+  let ok = false;
+  for (let attempt = 0; attempt < 4 && !ok; attempt++) {
+    await opts.nth(idx).click({ timeout: 10_000 });
+    ok = await landed();
+  }
+  if (!ok) throw new Error(`${scope}: cutoff "${label}" did not land`);
+  await page.waitForTimeout(1500);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`${scope}: stException after cutoff "${label}"`);
+  log(`timeline cutoff -> ${label} (${scope})`);
+}
+
+// Drive the timeline event-type multiselect: Clear all (its own control), then
+// add exactly `keep` through the react-aria listbox, waiting for each tag.
+async function setTimelineEventTypes(page, keep, scope) {
+  const root = page.locator(".st-key-timeline-event-types").first();
+  await root.scrollIntoViewIfNeeded();
+  const clear = root.locator('[aria-label="Clear all"]').first();
+  if (await clear.isVisible().catch(() => false)) {
+    await clear.click({ timeout: 10_000 });
+    await page.waitForFunction(() => {
+      const r = document.querySelector(".st-key-timeline-event-types");
+      return r && r.querySelectorAll("[data-tag]").length === 0;
+    }, { timeout: STEP_TIMEOUT });
+    await page.waitForTimeout(1200);
+  }
+  for (const t of keep) {
+    await root.locator("input").first().click({ timeout: 10_000 });
+    const options = page.locator('[role="option"]');
+    await options.first().waitFor({ timeout: 10_000 });
+    await options.filter({ hasText: t }).first().click();
+    await page.waitForFunction((tag) => {
+      const r = document.querySelector(".st-key-timeline-event-types");
+      return r && [...r.querySelectorAll("[data-tag]")].some((el) =>
+        (el.getAttribute("aria-label") || el.textContent || "").includes(tag));
+    }, t, { timeout: STEP_TIMEOUT });
+    await page.waitForTimeout(1200);
+  }
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(1500);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`${scope}: stException after event-type filter`);
+  log(`timeline event types -> ${JSON.stringify(keep)} (${scope})`);
+}
+
+const dayBefore = (iso) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+
+// The single-period replay chart plots EXACTLY one observed point (the gated
+// selection). A lone point renders as the analytical line trace PLUS the
+// isolated-marker trace (charts.py isolated_point_indices) — both carry the
+// SAME point, so a trace count is the wrong invariant. Assert the union of
+// non-null plotted (x, y) pairs instead: stronger than a count — it pins that
+// the chart shows exactly the selected value at the selected period, with no
+// look-ahead point and no fabricated zero.
+function assertSinglePoint(chart, period, value, scope) {
+  const pts = [];
+  for (const t of chart.traces) {
+    for (let i = 0; i < (t.x || []).length; i++) {
+      const y = t.y ? t.y[i] : null;
+      if (y !== null && y !== undefined) pts.push([String(t.x[i]), Number(y)]);
+    }
+  }
+  if (pts.length === 0) throw new Error(`${scope}: chart plotted no points`);
+  for (const [x, y] of pts) {
+    if (x !== period || !closeEnough(y, Number(value), 1e-9)) {
+      throw new Error(`${scope}: chart point (${x}, ${y}) != (${period}, ${value}) — look-ahead or fabricated data`);
+    }
+  }
+}
+
+// U16.7 changed-flow session on REAL staging data: the Overview latest-updates
+// feed (honest stored-vs-confirmed labeling, independent API reference), the
+// Provenance chronological timeline (four date kinds DISTINCT, confirmed
+// releases with official DATE precision, independent event count), the
+// three-cutoff replay for GDPC1 2024Q1 (before / after-first / after-revision —
+// no look-ahead, history == chart == CSV, values cross-checked against the
+// U14 release-evidence pins), event-type filter + reset, a retrieval-proxy
+// series (archive-only, never enters replay), mobile 390x844, all tabs
+// revisited, briefing inspect-only (zero paid), zero extra client-side fetch.
+async function runU167Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  let apiRequests = 0;
+  page.on("request", (r) => { if (r.url().includes("/observations")) apiRequests += 1; });
+
+  log(`session ${name} (u167-releases-timeline): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // Step 1: Overview latest-updates feed — 8 rows (limit 8 + header), every row
+  // reconciled to the independent USA/latest-vintage reference: newest recency
+  // first, stored updates NEVER labeled publications, evidence path per row.
+  const feedRef = await overviewFeedReference();
+  const upGrid = await readGridByHeaders(page, LATEST_UPDATE_HEADERS, "u167-updates");
+  if (upGrid.ariaRowCount !== 9) throw new Error(`updates aria-rowcount ${upGrid.ariaRowCount} != 8 feed rows + 1 header`);
+  if (upGrid.rows.length === 0) throw new Error("updates grid painted no readable rows");
+  let confirmedRows = 0;
+  for (const row of upGrid.rows) {
+    const match = feedRef.feed.find((f) => f.period === row[1] && f.vintage === row[5]
+      && f.value !== null && closeEnough(Number(row[3]), f.value, 1e-9));
+    if (!match) throw new Error(`updates row (${row[0]}, ${row[1]}, ${row[3]}, ${row[5]}) has no independent API reference`);
+    if (match.recency !== feedRef.maxRecency) throw new Error(`updates row recency ${match.recency} != newest ${feedRef.maxRecency} (feed must be recency-DESC)`);
+    const wantType = match.confirmed ? "confirmed release" : "stored update";
+    if (row[2] !== wantType) throw new Error(`updates Update type "${row[2]}" != ${wantType} (ingestion is never a publication)`);
+    if (row[7] !== (match.confirmed ? "confirmed" : "unavailable")) throw new Error(`updates Public availability "${row[7]}" inconsistent with "${wantType}"`);
+    if (match.confirmed) {
+      confirmedRows += 1;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row[6])) throw new Error(`confirmed updates publication "${row[6]}" not an ISO date`);
+    } else if (row[6] !== "unavailable (no confirmed release date)") {
+      throw new Error(`stored updates publication "${row[6]}" != "unavailable (no confirmed release date)"`);
+    }
+    if (!row[8] || !String(row[9]).startsWith("Provenance →")) throw new Error(`updates row missing source/evidence path: ${JSON.stringify(row)}`);
+  }
+  const upText = await visibleText(page, '[data-testid="stMarkdownContainer"]');
+  if (!upText.includes("latest update(s)")) throw new Error("updates component-free summary missing");
+  observations.push({ u167OverviewFeed: { ariaRowCount: upGrid.ariaRowCount, paintedRows: upGrid.rows.length, confirmedRows, maxRecency: feedRef.maxRecency, referenceRows: feedRef.rows } });
+  steps.push("overview-latest-updates-honest-labels-independent-reference");
+
+  // Step 2: Provenance -> USA / Real GDP level (US) (EXACT name — U15 added a
+  // second "Real GDP level …" indicator). The chronological timeline merges
+  // confirmed releases + revisions; the event count is independently derived.
+  await clickTab(page, PROVENANCE_TAB, `${name}-provenance-default`, shots, observations, { checkSummary: true });
+  await selectProvenance(page, "provenance-country", "USA", "u167-country");
+  await selectProvenance(page, "provenance-indicator", "Real GDP level (US)", "u167-gdpc1");
+  const obs = await provObs("gdp_real_level_usa", "USA");
+  const exp = replayExpectation(obs);
+  const tlExp = timelineExpectation(obs);
+  if (exp.confirmedCount === 0) throw new Error("real GDPC1 has 0 confirmed releases (expected > 0 — release-53 calendar mapped)");
+  if (tlExp.snapshots !== obs.length) throw new Error("GDPC1 snapshot identities are not unique; the simplified timeline reference would need the full dedup rank");
+  if (tlExp.nMulti === 0) throw new Error("real GDPC1 has no multi-vintage chains (expected genuine revisions)");
+  const retrievalStamps = new Set(obs.map((o) => o.retrieval_time));
+  const tlGrid = await readGridByHeaders(page, TIMELINE_EVENT_HEADERS, "u167-timeline");
+  if (tlGrid.ariaRowCount !== tlExp.events + 1) throw new Error(`timeline aria-rowcount ${tlGrid.ariaRowCount} != independent events ${tlExp.events} + 1 header`);
+  if (tlGrid.rows.length === 0) throw new Error("timeline grid painted no readable rows");
+  for (const row of tlGrid.rows) {
+    if (!TIMELINE_EVENT_TYPES.includes(row[0])) throw new Error(`timeline Type "${row[0]}" outside the closed vocabulary`);
+    if (row[0] === "stored_update") throw new Error("GDPC1 timeline carries a stored_update (every snapshot is a confirmed release)");
+    if (!row[1] || !row[8] || !String(row[11]).startsWith("Provenance →")) throw new Error(`timeline row missing indicator/source/evidence path: ${JSON.stringify(row)}`);
+    if (!["ok", "uncertain"].includes(row[9])) throw new Error(`timeline Order "${row[9]}" invalid`);
+    if (row[0] === "confirmed_release") {
+      if (row[10] !== "confirmed") throw new Error(`confirmed_release Confirmation "${row[10]}" != confirmed`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row[3])) throw new Error(`confirmed publication "${row[3]}" not an official DATE`);
+      if (row[4] !== row[3]) throw new Error(`confirmed convention broken: vintage "${row[4]}" != publication "${row[3]}"`);
+      if (row[2] === row[3]) throw new Error(`observation period conflated with publication (${row[2]})`);
+      if (retrievalStamps.size === 1) {
+        const stamp = [...retrievalStamps][0];
+        if (row[5] !== stamp) throw new Error(`retrieval time "${row[5]}" != the single import instant "${stamp}"`);
+        if (row[3] === stamp.slice(0, 10)) throw new Error("publication date equals the retrieval DATE (ingestion promoted to publication)");
+      }
+    }
+    if (row[0] === "revision" && !Number.isFinite(Number(row[7]))) throw new Error(`revision Delta "${row[7]}" not numeric`);
+  }
+  observations.push({ u167Timeline: { events: tlExp.events, confirmed: exp.confirmedCount, revisions: tlExp.revisions, ariaRowCount: tlGrid.ariaRowCount, paintedRows: tlGrid.rows.length } });
+  steps.push("gdpc1-timeline-four-date-kinds-distinct-independent-event-count");
+
+  // Step 3: three-cutoff replay for 2024Q1. The cutoff DATES are cross-checked
+  // against the U14 release-evidence pins (first 2024-04-25, revision
+  // 2024-05-30, before = the day before the first confirmed release).
+  const reqBeforeReplay = apiRequests;
+  await selectProvenance(page, "timeline-replay-period", PINS.u14.threePointPeriod, "u167-replay-period");
+  const beforeDate = dayBefore(PINS.u14.firstDate);
+  // STABLE radio labels: react-aria tracks the visual selection by option
+  // label, so period-dependent labels would show NO selection after a period
+  // switch (verified in-browser). The period's cutoff DATES render on the
+  // dedicated markdown line below — asserted against the release-evidence pins.
+  const cutoffLabels = ["Before first release", "After first release", "After revision"];
+  const radioGroup = page.locator(".st-key-timeline-cutoff-mode").first();
+  await radioGroup.waitFor({ timeout: STEP_TIMEOUT });
+  // Event-driven: wait for the period-change rerun to paint the options AND
+  // hydrate the default checked state. The strict assertions below are
+  // unchanged — a genuine wrong default still fails.
+  await page.waitForFunction((labels) => {
+    const els = [...document.querySelectorAll('.st-key-timeline-cutoff-mode [data-testid="stRadioOption"]')];
+    const texts = els.map((el) => (el.textContent || "").trim());
+    if (JSON.stringify(texts) !== JSON.stringify(labels)) return false;
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return Boolean(hit && (hit.textContent || "").trim() === labels[0]);
+  }, cutoffLabels, { timeout: STEP_TIMEOUT });
+  const optTexts = await radioGroup.locator('[data-testid="stRadioOption"]').evaluateAll((els) => els.map((el) => (el.textContent || "").trim()));
+  if (!sameJson(optTexts, cutoffLabels)) throw new Error(`cutoff options ${JSON.stringify(optTexts)} != ${JSON.stringify(cutoffLabels)}`);
+  const checkedLabel = await radioGroup.locator('[data-testid="stRadioOption"]').evaluateAll((els) => {
+    const hit = els.find((el) => el.querySelector('input[type="radio"]:checked'));
+    return hit ? (hit.textContent || "").trim() : null;
+  });
+  if (checkedLabel !== cutoffLabels[0]) throw new Error(`default cutoff "${checkedLabel}" != before first release`);
+  const datesLine = `Cutoffs for ${PINS.u14.threePointPeriod} (UTC days, inclusive): Before first release = ${beforeDate} · After first release = ${PINS.u14.firstDate} · After revision = ${PINS.u14.revDate}`;
+  const mdText = normText(await visibleText(page, '[data-testid="stMarkdownContainer"]'));
+  if (!mdText.includes(normText(datesLine))) throw new Error(`cutoff dates line missing/mismatched; expected "${datesLine}"`);
+
+  // before_release: NOTHING is public — gated metrics unavailable, the history
+  // names after_cutoff (missing named, never zero-filled), the chart is EMPTY
+  // and the excluded vintages are reported with reasons.
+  if ((await timelineMetricValue(page, "First release value (gated)")) !== "unavailable") throw new Error("before-release first-value metric != unavailable (look-ahead)");
+  if ((await timelineMetricValue(page, "Revision value (gated)")) !== "not yet public") throw new Error("before-release revision metric != not yet public (look-ahead)");
+  if ((await timelineMetricValue(page, "Verified revision delta")) !== "unavailable") throw new Error("before-release delta metric != unavailable (look-ahead)");
+  const histBefore = await readGridByHeaders(page, REPLAY_HISTORY_HEADERS, "u167-history-before", ".st-key-timeline-replay-history");
+  if (histBefore.ariaRowCount !== 2) throw new Error(`before-release history aria-rowcount ${histBefore.ariaRowCount} != 1 period + 1 header`);
+  const hb = histBefore.rows[0];
+  if (hb[0] !== PINS.u14.threePointPeriod || hb[5] !== "after_cutoff") throw new Error(`before-release history row != period after_cutoff: ${JSON.stringify(hb)}`);
+  if (!String(hb[3]).startsWith("missing")) throw new Error(`before-release Selected value "${hb[3]}" != named missing (never zero-filled)`);
+  if (hb[4] !== "unavailable") throw new Error(`before-release Confirmed release "${hb[4]}" != unavailable`);
+  const chartBefore = await extractComparisonChart(page, "timeline-replay-chart");
+  if (chartBefore.traces.length !== 0) throw new Error(`before-release chart has ${chartBefore.traces.length} traces (nothing is public yet)`);
+  if (!normText(chartBefore.title).includes(`cutoff ${beforeDate}`)) throw new Error(`before-release chart title missing cutoff ${beforeDate}: "${chartBefore.title}"`);
+  const exclBefore = await readGridByHeaders(page, REPLAY_EXCLUSIONS_HEADERS, "u167-exclusions-before", ".st-key-timeline-replay-exclusions");
+  if (exclBefore.rows.length === 0) throw new Error("before-release exclusions grid painted no rows (excluded vintages must be reported)");
+  for (const row of exclBefore.rows) {
+    if (row[0] !== PINS.u14.threePointPeriod || row[1] !== "after_cutoff") throw new Error(`exclusion row != period after_cutoff: ${JSON.stringify(row)}`);
+  }
+  observations.push({ u167BeforeRelease: { cutoff: beforeDate, historyStatus: "after_cutoff", chartTraces: 0, exclusionRows: exclBefore.rows.length } });
+  steps.push("three-cutoff-before-release-nothing-public-no-look-ahead");
+
+  // after_first_release: ONLY the advance estimate 22768.866 is public; the
+  // revision is still gated. History == chart at the first-release cutoff.
+  await setTimelineCutoff(page, cutoffLabels[1], "u167-after-first");
+  if ((await timelineMetricValue(page, "First release value (gated)")) !== PINS.u14.firstValue) throw new Error(`after-first first-value metric != ${PINS.u14.firstValue}`);
+  if ((await timelineMetricValue(page, "Revision value (gated)")) !== "not yet public") throw new Error("after-first revision metric != not yet public (look-ahead)");
+  if ((await timelineMetricValue(page, "Verified revision delta")) !== "unavailable") throw new Error("after-first delta metric != unavailable (revision not public)");
+  const histFirst = await readGridByHeaders(page, REPLAY_HISTORY_HEADERS, "u167-history-first", ".st-key-timeline-replay-history");
+  const hf = histFirst.rows[0];
+  if (hf[5] !== "ok" || !closeEnough(Number(hf[3]), Number(PINS.u14.firstValue), 1e-9)) throw new Error(`after-first history != ok ${PINS.u14.firstValue}: ${JSON.stringify(hf)}`);
+  if (hf[4] !== PINS.u14.firstDate) throw new Error(`after-first history Confirmed release "${hf[4]}" != ${PINS.u14.firstDate}`);
+  const chartFirst = await extractComparisonChart(page, "timeline-replay-chart");
+  assertSinglePoint(chartFirst, PINS.u14.threePointPeriod, PINS.u14.firstValue, "after-first chart");
+  steps.push("three-cutoff-after-first-release-advance-only-public");
+
+  // after_revision: the revised value 22749.846 and the EXACT verified delta
+  // -19.020 are public. History == chart == CSV (the same obs + cutoff).
+  await setTimelineCutoff(page, cutoffLabels[2], "u167-after-revision");
+  if ((await timelineMetricValue(page, "First release value (gated)")) !== PINS.u14.firstValue) throw new Error(`after-revision first-value metric != ${PINS.u14.firstValue}`);
+  if ((await timelineMetricValue(page, "Revision value (gated)")) !== PINS.u14.revValue) throw new Error(`after-revision revision metric != ${PINS.u14.revValue}`);
+  if ((await timelineMetricValue(page, "Verified revision delta")) !== PINS.u14.delta) throw new Error(`after-revision delta metric != ${PINS.u14.delta}`);
+  const histRev = await readGridByHeaders(page, REPLAY_HISTORY_HEADERS, "u167-history-revision", ".st-key-timeline-replay-history");
+  const hr = histRev.rows[0];
+  if (hr[5] !== "ok" || !closeEnough(Number(hr[3]), Number(PINS.u14.revValue), 1e-9)) throw new Error(`after-revision history != ok ${PINS.u14.revValue}: ${JSON.stringify(hr)}`);
+  if (hr[4] !== PINS.u14.revDate) throw new Error(`after-revision history Confirmed release "${hr[4]}" != ${PINS.u14.revDate}`);
+  const chartRev = await extractComparisonChart(page, "timeline-replay-chart");
+  assertSinglePoint(chartRev, PINS.u14.threePointPeriod, hr[3], "after-revision chart");
+  if (!normText(chartRev.title).includes(`cutoff ${PINS.u14.revDate}`)) throw new Error(`after-revision chart title missing cutoff ${PINS.u14.revDate}`);
+  // The ok selection has NO phantom exclusions (the container is not rendered).
+  if ((await page.locator(".st-key-timeline-replay-exclusions").count()) !== 0) throw new Error("after-revision renders an exclusions grid for an ok selection");
+  const csvBtn = page.locator(".st-key-timeline-replay-export button").first();
+  await csvBtn.waitFor({ timeout: STEP_TIMEOUT });
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: STEP_TIMEOUT }),
+    csvBtn.click(),
+  ]);
+  const suggested = download.suggestedFilename();
+  if (suggested !== `macropulse-timeline-replay-gdp_real_level_usa-USA-${PINS.u14.threePointPeriod}.csv`) throw new Error(`replay CSV filename "${suggested}" unexpected`);
+  const csvLines = fs.readFileSync(await download.path(), "utf8").split(/\r\n/).filter((l) => l.length > 0);
+  if (csvLines[0] !== REPLAY_CSV_HEADER) throw new Error("replay CSV header != the pinned 19-column header");
+  if (csvLines.length !== 2) throw new Error(`replay CSV data rows ${csvLines.length - 1} != 1 (single period)`);
+  const csvRow = csvLines[1].split(",");
+  if (csvRow[3] !== PINS.u14.threePointPeriod || csvRow[5] !== PINS.u14.revDate) throw new Error(`replay CSV period/cutoff != ${PINS.u14.threePointPeriod}/${PINS.u14.revDate}: ${JSON.stringify(csvRow.slice(0, 6))}`);
+  if (!closeEnough(Number(csvRow[7]), Number(hr[3]), 1e-9) || csvRow[10] !== "ok") throw new Error(`replay CSV selected_value/status != history (${hr[3]}, ok)`);
+  observations.push({ u167ThreeCutoff: { period: PINS.u14.threePointPeriod, firstValue: PINS.u14.firstValue, revisionValue: PINS.u14.revValue, verifiedDelta: PINS.u14.delta, historyChartCsvIdentity: true, csvSuggested: suggested } });
+  steps.push("three-cutoff-after-revision-exact-delta-history-chart-csv-identity");
+
+  // Step 4: event-type filter + reset. GDPC1 has NO stored updates: filtering
+  // to stored_update empties the list (0 events, named); Reset restores it.
+  await setTimelineEventTypes(page, ["stored_update"], "u167-filter");
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('[data-testid="stMarkdownContainer"]'))
+    .some((el) => (el.textContent || "").includes("0 timeline event(s)")), { timeout: STEP_TIMEOUT });
+  if (await findGridByHeaders(page, TIMELINE_EVENT_HEADERS)) throw new Error("filtered-to-zero timeline still renders the event grid");
+  await page.locator(".st-key-timeline-reset button").first().click();
+  const resetDeadline = Date.now() + STEP_TIMEOUT;
+  let restored = await findGridByHeaders(page, TIMELINE_EVENT_HEADERS);
+  while ((!restored || restored.ariaRowCount !== tlExp.events + 1) && Date.now() < resetDeadline) {
+    await page.waitForTimeout(400);
+    restored = await findGridByHeaders(page, TIMELINE_EVENT_HEADERS);
+  }
+  if (!restored || restored.ariaRowCount !== tlExp.events + 1) throw new Error(`reset did not restore the full timeline (${tlExp.events + 1} rows)`);
+  if (apiRequests !== reqBeforeReplay) throw new Error(`replay/filter interactions cost ${apiRequests - reqBeforeReplay} extra client-side /observations requests (must be cache-neutral)`);
+  observations.push({ u167FilterReset: { filteredEvents: 0, restoredAriaRowCount: restored.ariaRowCount, extraApiRequests: apiRequests - reqBeforeReplay } });
+  steps.push("event-type-filter-zero-named-reset-restores-cache-neutral");
+
+  // Step 5: a retrieval-proxy series (Real GDP growth, USA) — 0 confirmed
+  // releases: the timeline is stored-update-only (Confirmation missing,
+  // publication unavailable) and the series NEVER enters the cutoff replay.
+  await selectProvenance(page, "provenance-indicator", "Real GDP growth", "u167-proxy");
+  const proxyObs = await provObs("gdp_real_growth", "USA");
+  const proxyExp = replayExpectation(proxyObs);
+  const proxyTl = timelineExpectation(proxyObs);
+  if (proxyExp.confirmedCount !== 0) throw new Error("gdp_real_growth unexpectedly has confirmed releases (proxy premise broken)");
+  const proxyGrid = await readGridByHeaders(page, TIMELINE_EVENT_HEADERS, "u167-proxy-timeline");
+  if (proxyGrid.ariaRowCount !== proxyTl.events + 1) throw new Error(`proxy timeline aria-rowcount ${proxyGrid.ariaRowCount} != ${proxyTl.events} + 1 header`);
+  for (const row of proxyGrid.rows) {
+    if (row[0] !== "stored_update") throw new Error(`proxy timeline Type "${row[0]}" != stored_update (ingestion proxy)`);
+    if (row[10] !== "missing") throw new Error(`proxy Confirmation "${row[10]}" != missing`);
+    if (row[3] !== "unavailable") throw new Error(`proxy Confirmed publication "${row[3]}" != unavailable`);
+  }
+  if ((await page.locator(".st-key-timeline-cutoff-mode").count()) !== 0) throw new Error("proxy series renders a cutoff radio (retrieval-only must never enter replay)");
+  const proxyInfo = await visibleText(page, '[data-testid="stAlert"]');
+  const proxyNeedle = proxyTl.nMulti === 0 ? "No multi-vintage period" : "archive-only, never enters replay";
+  if (!proxyInfo.includes(proxyNeedle)) throw new Error(`proxy archive-only note missing "${proxyNeedle}": "${proxyInfo}"`);
+  observations.push({ u167Proxy: { events: proxyTl.events, confirmed: 0, nMulti: proxyTl.nMulti, cutoffRadio: false, note: proxyNeedle } });
+  steps.push("retrieval-proxy-stored-update-only-archive-never-replay");
+
+  // Step 6: mobile 390x844 — the timeline grid renders, no horizontal overflow,
+  // no stException; then all tabs revisited, briefing inspect-only (zero paid).
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  await readGridByHeaders(page, TIMELINE_EVENT_HEADERS, "u167-mobile-timeline");
+  const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+  if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`u167 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("stException on mobile u167 panel");
+  observations.push({ u167MobileViewport: MOBILE, ...overflow, stExceptionWidgets: mobExc });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  steps.push("mobile-u167-no-overflow");
+
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison`, shots, observations, { checkSummary: true });
+  await clickTab(page, RESEARCH_TAB, `${name}-research`, shots, observations, { checkSummary: true });
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview`, shots, observations);
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  observations.push({ u167TotalApiRequests: apiRequests });
+  steps.push("all-tabs-revisited-briefing-inspected-only");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u167-releases-timeline",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // U16.2 ADDITIVE session (env-gated, default OFF): the sanitized database
 // sentinel panel at the BOTTOM of the Provenance tab. Expands the "Database
 // sentinel" expander, asserts the operator alias plus (when pinned non-null)
@@ -7005,6 +7457,13 @@ function sessionPassed(r) {
     // AND pre-seeding the Comparison tab, a cross-currency level refused as size,
     // a best-effort no-common-period explanation, mobile; zero paid / no dup fetch.
     if (want("u166-country-profiles")) results.push(await runU166Session(browser, "u166-country-profiles"));
+    // U16.7: the Overview latest-updates feed + the Provenance chronological
+    // timeline (four date kinds distinct, independent event count) + the
+    // three-cutoff replay (no look-ahead, history == chart == CSV, exact
+    // -19.020 revision cross-checked vs the U14 release-evidence pins) +
+    // event-type filter/reset + a retrieval-proxy series archive-only + mobile;
+    // zero paid / no dup fetch.
+    if (want("u167-releases-timeline")) results.push(await runU167Session(browser, "u167-releases-timeline"));
     // U16.2 ADDITIVE (env-gated, default OFF): the sanitized DB sentinel panel.
     if (SENTINEL && want("db-sentinel")) results.push(await runSentinelSession(browser, "db-sentinel"));
   } catch (err) {
@@ -7031,8 +7490,8 @@ function sessionPassed(r) {
     const eligible = ONLY.filter((x) => x !== "db-sentinel" || SENTINEL).length;
     if (results.length < eligible) failed = true;
   } else {
-    if (results.length < 22) failed = true; // a session never completed
-    if (SENTINEL && results.length < 23) failed = true; // the gated sentinel session never completed
+    if (results.length < 23) failed = true; // a session never completed
+    if (SENTINEL && results.length < 24) failed = true; // the gated sentinel session never completed
   }
 
   const report = {

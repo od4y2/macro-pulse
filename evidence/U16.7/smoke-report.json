@@ -1,0 +1,207 @@
+{
+  "generatedAt": "2026-12-17T06:13:48.604Z",
+  "dashUrl": "http://127.0.0.1:8131",
+  "apiUrl": "http://127.0.0.1:8001",
+  "tabs": [
+    "Country view",
+    "Comparison view",
+    "Research lab",
+    "Provenance view",
+    "AI briefing"
+  ],
+  "viewportDesktop": {
+    "width": 1440,
+    "height": 900
+  },
+  "viewportMobile": {
+    "width": 390,
+    "height": 844
+  },
+  "briefingGenerationTriggered": false,
+  "coldLoads": 0,
+  "warmCountrySwitch": false,
+  "chartAssetIsolation": false,
+  "u03CoverageFlow": false,
+  "u04OverviewFlow": false,
+  "u041DisplayModesFlow": false,
+  "u05ComparisonFlow": false,
+  "u06IndexedFlow": false,
+  "u07ResearchLabFlow": false,
+  "u08RegressionFlow": false,
+  "u09RevisionFlow": false,
+  "u10ReplayFlow": false,
+  "u11BriefingFlow": false,
+  "u12IntegrationFlow": false,
+  "u14Gdpc1Flow": false,
+  "u15GdpRatesFlow": false,
+  "u16DashboardUxFlow": false,
+  "u163OverviewLayoutFlow": false,
+  "u164ChartComparisonFlow": false,
+  "u165ResearchCasesFlow": false,
+  "u166CountryProfilesFlow": false,
+  "sentinelPanel": false,
+  "pinsFile": "evidence/U16.2/staging-pins.json",
+  "entryTab": "Overview",
+  "passed": true,
+  "sessions": [
+    {
+      "session": "u167-releases-timeline",
+      "mode": "u167-releases-timeline",
+      "steps": [
+        "initial-load",
+        "overview-latest-updates-honest-labels-independent-reference",
+        "gdpc1-timeline-four-date-kinds-distinct-independent-event-count",
+        "three-cutoff-before-release-nothing-public-no-look-ahead",
+        "three-cutoff-after-first-release-advance-only-public",
+        "three-cutoff-after-revision-exact-delta-history-chart-csv-identity",
+        "event-type-filter-zero-named-reset-restores-cache-neutral",
+        "retrieval-proxy-stored-update-only-archive-never-replay",
+        "mobile-u167-no-overflow",
+        "briefing-button-visible:true",
+        "all-tabs-revisited-briefing-inspected-only"
+      ],
+      "shots": [
+        "evidence/U16.7/u167-releases-timeline-provenance-default.png",
+        "evidence/U16.7/u167-releases-timeline-country.png",
+        "evidence/U16.7/u167-releases-timeline-comparison.png",
+        "evidence/U16.7/u167-releases-timeline-research.png",
+        "evidence/U16.7/u167-releases-timeline-overview.png",
+        "evidence/U16.7/u167-releases-timeline-briefing.png"
+      ],
+      "observations": [
+        {
+          "u167OverviewFeed": {
+            "ariaRowCount": 9,
+            "paintedRows": 8,
+            "confirmedRows": 0,
+            "maxRecency": "2026-12-16",
+            "referenceRows": 3197
+          }
+        },
+        {
+          "tab": "Provenance view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Provenance view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 283,
+          "valueBullets": 0
+        },
+        {
+          "u167Timeline": {
+            "events": 653,
+            "confirmed": 638,
+            "revisions": 15,
+            "ariaRowCount": 654,
+            "paintedRows": 12
+          }
+        },
+        {
+          "u167BeforeRelease": {
+            "cutoff": "2024-04-24",
+            "historyStatus": "after_cutoff",
+            "chartTraces": 0,
+            "exclusionRows": 1
+          }
+        },
+        {
+          "u167ThreeCutoff": {
+            "period": "2024-01-01",
+            "firstValue": "22768.866",
+            "revisionValue": "22749.846",
+            "verifiedDelta": "-19.020",
+            "historyChartCsvIdentity": true,
+            "csvSuggested": "macropulse-timeline-replay-gdp_real_level_usa-USA-2024-01-01.csv"
+          }
+        },
+        {
+          "u167FilterReset": {
+            "filteredEvents": 0,
+            "restoredAriaRowCount": 654,
+            "extraApiRequests": 0
+          }
+        },
+        {
+          "u167Proxy": {
+            "events": 66,
+            "confirmed": 0,
+            "nMulti": 0,
+            "cutoffRadio": false,
+            "note": "No multi-vintage period"
+          }
+        },
+        {
+          "u167MobileViewport": {
+            "width": 390,
+            "height": 844
+          },
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "stExceptionWidgets": 0
+        },
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Country view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 283,
+          "valueBullets": 22
+        },
+        {
+          "tab": "Comparison view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Comparison view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 283,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Research lab",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Research lab",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 283,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Overview",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "u167TotalApiRequests": 0
+        }
+      ],
+      "elapsedMs": 75544,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    }
+  ]
+}
