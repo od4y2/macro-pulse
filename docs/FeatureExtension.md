@@ -131,3 +131,73 @@ in the primary reading path.
   system + code (an unknown system gets its name as text, never an invented
   URL); no third-party trade dress or proprietary font is used.
 - No raw logs, database files, private paths or credentials in Git.
+
+## Research-case extension (U16.5)
+
+The same registration discipline now drives the four **one-click research
+cases** on the Overview. A case is a real, reproducible economic question that
+opens its configured result inline (DESIGN.md: when native routing cannot switch
+`st.tabs` safely, render the selected result inline through the same assembler).
+
+| Concern | Path |
+| --- | --- |
+| Case registry + descriptor | `src/macropulse/features/research_cases.py` (`ResearchCaseRegistry`, `ResearchCaseDescriptor`, `KNOWN_CASE_CAPABILITIES`) |
+| Four real case builders | `build_phillips_result`, `build_gdp_result`, `build_rates_result`, `build_vintage_result` |
+| Default registration | `build_default_case_registry()` (exactly four, in order) |
+| Public re-exports | `src/macropulse/features/__init__.py` |
+| Shell wiring | `app/dashboard.py` (`CASE_REGISTRY = build_default_case_registry()`; the Overview renders four cards and `_render_research_case(case_id)` inline) |
+| Tests | `tests/test_u16_5_research_cases.py`; browser `u165-research-cases` session |
+
+- **Pure boundary, no new data logic.** `research_cases.py` imports no Streamlit,
+  Plotly or DB session at import (pinned by a fresh-subprocess test). Every
+  builder reuses the existing pinned engines — `pairing.build_pair_sample` +
+  `regression.fit_sample` (Phillips, rates), `indexing.eligible_common_bases` /
+  `indexed_chart_traces` (GDP), `annual_comparison.complete_year_means` (rates
+  complete-year basis), `vintage_archive.three_timepoints` / `vintage_marks` +
+  `replay` (policymakers). The builder shapes the finding / metadata / evidence
+  envelope; the dashboard chart calls the **same** engines so the rendered sample
+  equals the finding (rates replicates the complete-year filter before pairing).
+- **Shared envelope.** Each builder returns the same `FeatureResult`
+  (`values`, `units`, `provenance`, `dates`, `warnings`, `exclusions`,
+  `parameters`). `parameters` always carries `sample_period`, `countries`,
+  `variables`, `lag`, `source`, `sample_size`; `values[0]` is the headline with a
+  case-specific `statistic`. `text_summary` is one short descriptive finding from
+  the current data plus a limitation — no preamble, never causal.
+- **Explicit descriptors, closed vocabulary.** A descriptor has a stable id,
+  title, question, order, required capabilities (a closed
+  `KNOWN_CASE_CAPABILITIES` set), default parameters, a plain result builder, a
+  component-free fallback and a `widget_namespace` (`research-case-<id>`).
+  `register` rejects a duplicate / empty / non-string id and any capability
+  outside the vocabulary — an unsupported transform is refused at registration,
+  never silently rendered.
+- **Registering a fifth case (minimal example).** A new question registers
+  through the same path with only its own descriptor + builder — no edit to the
+  macro calculation, the navigation core or the schema:
+
+```python
+from macropulse.features import ResearchCaseDescriptor, build_default_case_registry
+
+def build_my_case(observations, indicator_by_id, *, params=None):
+    ...  # reuse the pinned engines; return a FeatureResult
+
+reg = build_default_case_registry()
+reg.register(ResearchCaseDescriptor(
+    id="my_case", title="My question", question="...", order=4,
+    capabilities=frozenset({"descriptive_finding", "evidence_link", "editable_controls"}),
+    default_params={}, builder=build_my_case, fallback=lambda *a, **k: "unavailable",
+))
+```
+
+  The Overview card grid is dynamic (`CASE_REGISTRY.ordered()`), so a registered
+  fifth case appears without a layout edit. A contract test proves the fifth case
+  registers by calling `register` alone and leaves the four default results
+  byte-unchanged.
+- **State isolation.** The active case is one `session_state` key
+  (`research-case-active`); every widget key is namespaced per case, so switching
+  cases never leaks a stale sample. Reset restores only that case's defaults;
+  unrelated custom settings on other tabs are preserved on return.
+- **Missing prerequisites are named, never fabricated.** A missing base, short
+  sample, incompatible frequencies, a gap at lag, no confirmed release proof or a
+  cutoff before the first release yields an explicit warning + a valid alternative
+  path; undefined estimates stay `None` and incompatible rates pairs return empty
+  values (never a silent resample or a raise into the UI).

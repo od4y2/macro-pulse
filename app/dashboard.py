@@ -58,7 +58,7 @@ except ImportError:
 # result + registry (pure import, no Streamlit). The Overview below is driven
 # by real served data through this boundary; a second feature registers the
 # same way without editing the macro calculation, navigation core or schema.
-from macropulse.features import build_default_registry
+from macropulse.features import build_default_case_registry, build_default_registry
 from macropulse.views.annotations import (
     episode_captions,
     episodes_in_range,
@@ -69,6 +69,7 @@ from macropulse.views.annual_comparison import (
     annual_coverage_note,
     annual_incompatible_coverage,
     common_annual_bars,
+    complete_year_means,
     latest_common_complete_year,
     mixed_latest_dates_message,
     no_common_annual_message,
@@ -238,6 +239,7 @@ from macropulse.views.pairing import (
     pair_export_csv,
     pair_matrix_rows,
     pair_transform_for_label,
+    preset_for_key,
     sample_mode_for_label,
 )
 from macropulse.views.regression import (
@@ -294,6 +296,12 @@ st.set_page_config(page_title="MacroPulse", page_icon="🌍", layout="wide")
 
 # One explicit feature registry for the shell (Overview registered first).
 FEATURE_REGISTRY = build_default_registry()
+
+# U16.5: one explicit research-case registry (four real economic questions).
+# Each case is a descriptor with required capabilities, default parameters and a
+# pure result builder reusing the existing engines; a fifth case registers the
+# same way without editing the macro calculation, navigation core or schema.
+CASE_REGISTRY = build_default_case_registry()
 
 # Chrome styling is centrally managed: colors come from the views.theme
 # tokens, selectors are stable data-testid/data-baseweb hooks only, and
@@ -764,6 +772,325 @@ with st.expander("Chart display mode", expanded=False):
         ),
     )
 
+# --- U16.5: one-click research cases (inline result through the same engines) ---
+# DESIGN.md: native st.tabs cannot safely switch the active tab, so a selected
+# case renders INLINE on Overview through the SAME pure engines the Research lab
+# / Comparison / Provenance tabs use. Only the ACTIVE case fetches (one deliberate
+# action) - the default Overview render adds no query fan-out. Widget keys are
+# namespaced per case so switching cases never leaks a stale sample; unrelated
+# custom settings (research-lab-*, overview-economy) are untouched. The pure
+# builder supplies the finding / metadata / evidence envelope; the chart reuses
+# the existing engine + charts.py helpers. No SUMMARY_PREAMBLE here (the Overview
+# count-of-4 invariant is preserved); association is never causation.
+
+_RESEARCH_CASES_INTRO = (
+    "Four real, reproducible economic questions on the current snapshot. Open one "
+    "to see its configured result: sample period, countries, variables, lag, source "
+    "and size stay visible. Controls stay editable; Reset restores the case default. "
+    "Each result names one descriptive finding, a limitation and its evidence. "
+    "Nothing is imputed; association is never causation."
+)
+_CASE_GDP_COUNTRIES = ["USA", "CHN"]
+_GDPC1_INDICATOR = "gdp_real_level_usa"
+
+
+def _render_research_case(case_id: str) -> None:
+    """Render one active research case inline: controls + result + chart.
+
+    The pure descriptor builder shapes the finding / metadata / evidence envelope
+    from the fetched rows; the chart reuses the same engine + charts.py helpers the
+    existing tabs use (one fetch per active case, pure recomputation, no fan-out).
+    """
+    desc = CASE_REGISTRY.get(case_id)
+    ns = desc.widget_namespace
+    st.markdown(f"#### {desc.title}")
+    st.caption(desc.question)
+    if st.button("Close case", key=f"{ns}-close"):
+        st.session_state.pop("research-case-active", None)
+        st.rerun()
+
+    # --- fetch the case rows (only the active case fetches) ------------------
+    try:
+        with st.spinner(f"Loading {desc.title}…"):
+            if case_id == "phillips_curve":
+                x_obs = fetch_observations(
+                    API_URL, "unemployment_rate", None, vintage_mode="latest"
+                )
+                y_obs = fetch_observations(
+                    API_URL, "cpi_inflation", None, vintage_mode="latest"
+                )
+                rows = x_obs + y_obs
+            elif case_id == "rates_inflation":
+                x_obs = fetch_observations(
+                    API_URL, "policy_rate", None, vintage_mode="latest"
+                )
+                y_obs = fetch_observations(
+                    API_URL, "cpi_inflation", None, vintage_mode="latest"
+                )
+                rows = x_obs + y_obs
+            elif case_id == "us_china_gdp":
+                rows = fetch_observations(
+                    API_URL, GDP_INDICATOR_ID, None, vintage_mode="latest"
+                )
+            else:  # policymakers_knew — ALL-vintage raw GDPC1 rows
+                rows = fetch_observations(
+                    API_URL, _GDPC1_INDICATOR, "USA", vintage_mode="all"
+                )
+    except QueryServiceError as exc:
+        _render_query_failure(exc, f"{ns}-retry")
+        return
+
+    # --- editable controls (namespaced, init-once) + Reset -------------------
+    params = dict(desc.default_params)
+    reset_keys: list[str] = []
+    if case_id in ("phillips_curve", "rates_inflation"):
+        lag_key = f"{ns}-lag"
+        reset_keys.append(lag_key)
+        if lag_key not in st.session_state:
+            st.session_state[lag_key] = int(desc.default_params.get("lag_steps", 0))
+        lag = st.number_input(
+            "Lag k (frequency steps)", min_value=0, step=1, key=lag_key, help=LAG_NOTE
+        )
+        params["lag_steps"] = int(lag)
+    elif case_id == "us_china_gdp":
+        bases = eligible_common_bases(rows, _CASE_GDP_COUNTRIES)
+        base_key = f"{ns}-base"
+        reset_keys.append(base_key)
+        if bases:
+            if st.session_state.get(base_key) not in bases:
+                st.session_state[base_key] = bases[0]
+            params["base_period"] = st.selectbox(
+                "Base period (common, = 100)",
+                bases,
+                key=base_key,
+                help=(
+                    "One common base for EVERY selected country: a period where all "
+                    "are observed and strictly positive. Default: the earliest "
+                    "eligible common base. Proportional change only - never a "
+                    "comparison of country sizes."
+                ),
+            )
+    else:  # policymakers_knew
+        marks = vintage_marks(rows)
+        multi_periods = sorted({m["period"] for m in marks if m["n_vintages"] > 1})
+        change_periods = sorted(
+            {m["period"] for m in marks if m["n_value_changes"] > 0}
+        )
+        default_period = (change_periods or multi_periods or [None])[0]
+        period_key = f"{ns}-period"
+        cutoff_key = f"{ns}-cutoff"
+        reset_keys += [period_key, cutoff_key]
+        if multi_periods:
+            if st.session_state.get(period_key) not in multi_periods:
+                st.session_state[period_key] = default_period
+            params["period"] = st.selectbox(
+                "Revised quarter",
+                multi_periods,
+                key=period_key,
+                help=(
+                    "The day before the first confirmed release, the first confirmed "
+                    "release, and the first later confirmed release with a different "
+                    "value."
+                ),
+            )
+        if cutoff_key not in st.session_state:
+            st.session_state[cutoff_key] = date.today()
+        cutoff = st.date_input(
+            "Knowledge cutoff (UTC day, inclusive)",
+            key=cutoff_key,
+            help=(
+                "What policymakers could have known at or before this UTC day. "
+                "Inclusive; a release after the cutoff never appears (no look-ahead). "
+                "Unknown release dates stay unknown - never inferred from ingestion."
+            ),
+        )
+        params["cutoff"] = (
+            cutoff.isoformat() if hasattr(cutoff, "isoformat") else str(cutoff)
+        )
+
+    if st.button("Reset case defaults", key=f"{ns}-reset"):
+        for k in reset_keys:
+            st.session_state.pop(k, None)
+        st.rerun()
+
+    # --- pure builder envelope (finding / metadata / evidence / warnings) ----
+    result = desc.builder(rows, indicator_by_id, params=params)
+    head = result.values[0] if result.values else {}
+    p = result.parameters
+    countries = p.get("countries", [])
+    st.caption(
+        f"Sample: {p.get('sample_period', '—')} · "
+        f"{', '.join(countries) if countries else '—'} · "
+        f"{p.get('variables', '—')} · lag {p.get('lag', 0)} · "
+        f"n={p.get('sample_size', 0)} · source {p.get('source', '—')}"
+    )
+
+    # --- chart (reuse the existing engine + charts.py helpers) ---------------
+    if case_id in ("phillips_curve", "rates_inflation"):
+        preset = preset_for_key(
+            "phillips" if case_id == "phillips_curve" else "policy_rate"
+        )
+        x_ind = preset["x_indicator"]
+        y_ind = preset["y_indicator"]
+        countries = params.get("country_order", ["USA"])
+        x_obs = [o for o in rows if o["indicator_id"] == x_ind]
+        y_obs = [o for o in rows if o["indicator_id"] == y_ind]
+        x_freq = indicator_frequency(x_ind)
+        y_freq = indicator_frequency(y_ind)
+        aggregation = preset["aggregation"]
+        can_pair = frequencies_compatible(x_freq, y_freq) or (
+            aggregation == AGGREGATION_ANNUAL_MEAN and "annual" in (x_freq, y_freq)
+        )
+        if not can_pair:
+            st.info(frequency_incompatibility_message(x_ind, x_freq, y_ind, y_freq))
+        else:
+            # Rates use the complete calendar-year basis (all 12 months observed),
+            # filtered exactly as the builder does before pairing: a partial year
+            # is excluded, never partial-averaged. Phillips pairs annual levels.
+            if case_id == "rates_inflation":
+                means = complete_year_means(x_obs, countries)
+                x_obs = [
+                    o
+                    for o in x_obs
+                    if int(o["period"][:4]) in means.get(o["country_iso3"], {})
+                ]
+            sample = build_pair_sample(
+                x_obs,
+                y_obs,
+                x_indicator=x_ind,
+                y_indicator=y_ind,
+                mode=preset["mode"],
+                lag_steps=int(params.get("lag_steps", 0)),
+                x_transform=preset["x_transform"],
+                y_transform=preset["y_transform"],
+                date_range=params.get("date_range"),
+                aggregation=aggregation,
+                country_order=countries,
+            )
+            fit = fit_sample(sample)
+            x_name = display_name(
+                x_ind, indicator_by_id.get(x_ind, {}).get("name", x_ind)
+            )
+            y_name = display_name(
+                y_ind, indicator_by_id.get(y_ind, {}).get("name", y_ind)
+            )
+            if sample.points:
+                fig = scatter_chart(
+                    sample.points,
+                    wrap_title(f"{x_name} vs {y_name}"),
+                    f"{x_name} ({unit_display(sample.x_unit)})",
+                    f"{y_name} ({unit_display(sample.y_unit)})",
+                )
+                fig = add_fit_line(fig, fit, [pt.x_value for pt in sample.points])
+                st.plotly_chart(fig, width="stretch", key=f"{ns}-chart")
+            else:
+                st.info(empty_pair_message(sample))
+            st.caption(regression_caption(fit))
+            if fit.status != "ok":
+                st.info(fit_unavailable_message(fit))
+            if sample.aggregation is not None:
+                st.caption(aggregation_note(sample.aggregation))
+            st.caption(REGRESSION_NOTE)
+            st.caption(COVARIANCE_NOTE)
+            st.caption(ASSUMPTIONS_NOTE)
+            st.caption(SAMPLE_POLICY_NOTE)
+            st.caption(NO_CAUSAL_NOTE)
+    elif case_id == "us_china_gdp":
+        bases = eligible_common_bases(rows, _CASE_GDP_COUNTRIES)
+        base = params.get("base_period")
+        if not bases or base is None:
+            st.info(no_eligible_base_message(_CASE_GDP_COUNTRIES))
+        else:
+            traces = indexed_chart_traces(rows, _CASE_GDP_COUNTRIES, base)
+            st.plotly_chart(
+                line_chart(
+                    traces,
+                    wrap_title("US–China real GDP (constant local currency)"),
+                    f"Index ({base} = 100)",
+                    display_mode=display_mode,
+                    indexed_base=base,
+                ),
+                width="stretch",
+                key=f"{ns}-chart",
+            )
+            st.caption(
+                indexed_base_caption(base, base_values(rows, _CASE_GDP_COUNTRIES, base))
+            )
+            st.caption(GDP_RELATIVE_GROWTH_NOTE)
+            st.caption(INDEX_FORMULA_NOTE)
+    else:  # policymakers_knew
+        marks = vintage_marks(rows)
+        period = params.get("period")
+        tp_unit = next(
+            (m["unit"] for m in marks if m["period"] == period),
+            rows[0]["unit"] if rows else "",
+        )
+        cutoff_raw = params.get("cutoff")
+        cutoff_date = date.fromisoformat(cutoff_raw) if cutoff_raw else None
+        if period and rows:
+            comparison = three_timepoints(
+                rows, "USA", _GDPC1_INDICATOR, tp_unit, period
+            )
+            first_public = comparison.first_release is not None and (
+                cutoff_date is None or cutoff_date >= comparison.first_release
+            )
+            st.caption(THREE_POINT_NOTE)
+            # The builder headline is cutoff-gated (never look ahead): the table
+            # and the verified-revision metric appear only when BOTH confirmed
+            # releases are public at the selected inclusive UTC cutoff.
+            if head.get("verified"):
+                # st.dataframe(key=...) does not emit a `.st-key-` CSS class in
+                # Streamlit 1.68 (unlike st.plotly_chart / st.button), so the
+                # verified three-point result region is wrapped in a keyed
+                # container to give it a stable, namespaced, locatable identity.
+                with st.container(key=f"{ns}-three-point"):
+                    st.dataframe(
+                        list(comparison.rows),
+                        width="stretch",
+                        hide_index=True,
+                        column_config=_THREE_POINT_COLUMNS,
+                    )
+                    st.caption(three_point_caption(list(comparison.rows)))
+                    st.metric(
+                        "Verified revision (first release → revision)",
+                        f"{head['delta']:+.3f}",
+                        help=(
+                            f"{period}: {comparison.first_value} at "
+                            f"{comparison.first_release} → {comparison.revision_value} "
+                            f"at {comparison.revision_cutoff} (exact delta, both public "
+                            f"at cutoff {cutoff_raw})"
+                        ),
+                    )
+            elif first_public:
+                st.info(
+                    f"At cutoff {cutoff_raw}, only the first confirmed release "
+                    f"({comparison.first_release}, value {comparison.first_value}) "
+                    f"was public for {period}; the later revision is not yet "
+                    f"evidenced, so no revision delta is shown (never look-ahead)."
+                )
+            else:
+                st.info(
+                    f"At cutoff {cutoff_raw}, nothing was demonstrably public yet "
+                    f"for {period}; no value or delta is reported (never look-ahead)."
+                )
+        st.caption(
+            f"Knowledge cutoff: {params.get('cutoff', '—')} (inclusive, no look-ahead)."
+        )
+        st.caption(CONFIRMED_RELEASE_NOTE)
+        st.caption(REPLAY_NOTE)
+
+    # --- finding + limitation + warnings + evidence (component-free) ---------
+    st.markdown(result.text_summary)
+    for w in result.warnings:
+        st.warning(w)
+    ev = head.get("evidence_ref")
+    if ev:
+        if isinstance(ev, str) and ev.startswith("http"):
+            st.markdown(f"[Evidence]({ev})")
+        else:
+            st.caption(f"Evidence: {ev}")
+
+
 (
     tab_overview,
     tab_country,
@@ -1105,6 +1432,28 @@ with tab_overview:
                         f"· run #{preview['run_id']} · {preview['n_validated']} "
                         f"validated / {preview['n_rejected']} rejected"
                     )
+
+        # U16.5: one-click research cases — four real economic questions launched
+        # directly from Overview. Each card opens a configured result INLINE (the
+        # native st.tabs API cannot safely switch the active tab; DESIGN.md permits
+        # inline rendering through the same assembler). Only the ACTIVE case fetches
+        # (one deliberate action) — the default Overview render adds no fan-out. The
+        # card grid is dynamic: a registered fifth case needs no navigation-core edit.
+        st.subheader("Research questions")
+        st.caption(_RESEARCH_CASES_INTRO)
+        case_descs = CASE_REGISTRY.ordered()
+        for row_start in range(0, len(case_descs), 2):
+            row_cols = st.columns(2)
+            for col, desc in zip(row_cols, case_descs[row_start : row_start + 2]):
+                with col:
+                    st.markdown(f"**{desc.title}**")
+                    st.caption(desc.question)
+                    if st.button("Open case", key=f"research-case-open-{desc.id}"):
+                        st.session_state["research-case-active"] = desc.id
+                        st.rerun()
+        active_case = st.session_state.get("research-case-active")
+        if active_case and CASE_REGISTRY.has(active_case):
+            _render_research_case(active_case)
 
         st.markdown(
             "**Where to go next**  \n"

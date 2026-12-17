@@ -412,6 +412,13 @@ function loadPins() {
 const PINS = loadPins();
 // U16.2 sentinel-panel session gate (default OFF; the 21 core sessions unchanged).
 const SENTINEL = process.env.MACROPULSE_SMOKE_SENTINEL === "1";
+// Targeted-session filter (TEST EXECUTION OPTIMIZATION): when MACROPULSE_SMOKE_ONLY
+// is a comma-separated list of session names, run ONLY those sessions (changed
+// functionality + critical existing journeys) instead of the full navigation loop.
+// The full 22/23-session regression is deferred to U20. Unset => full suite unchanged.
+const ONLY = (process.env.MACROPULSE_SMOKE_ONLY || "")
+  .split(",").map((x) => x.trim()).filter(Boolean);
+function want(name) { return ONLY.length === 0 || ONLY.includes(name); }
 
 // U07: the Research lab tab is inserted after Comparison view, before Provenance
 // view. The original five tabs keep their EXACT labels and relative order. Named
@@ -6294,6 +6301,188 @@ async function runU164Session(browser, name) {
   };
 }
 
+// U16.5: the one-click research-cases changed flow on real data — four Overview
+// cards each open a configured result INLINE (sample period / countries /
+// variables / lag / source / size visible), one editable parameter change per
+// case, return, and NO stale-sample leakage between cases; mobile 390x844;
+// briefing inspect-only, zero paid calls, no duplicate /observations fetch.
+async function runU165Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  const obsRequests = [];
+  const paidRequests = [];
+  page.on("request", (r) => {
+    const url = r.url();
+    if (url.includes("/observations")) obsRequests.push({ method: r.method(), url });
+    if (r.method() === "POST" && (url.includes("/briefing") || url.includes("/generate")))
+      paidRequests.push({ method: r.method(), url });
+  });
+
+  log(`session ${name} (u165-research-cases): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+  await clickTab(page, OVERVIEW_TAB, `${name}-overview`, shots, observations, { checkSummary: true });
+
+  const CASES = [
+    { id: "phillips_curve", result: "chart", param: "lag" },
+    { id: "us_china_gdp", result: "chart", param: "base" },
+    { id: "rates_inflation", result: "chart", param: "lag" },
+    { id: "policymakers_knew", result: "three-point", param: "cutoff" },
+  ];
+
+  // --- (1) four accessible cards present on Overview.
+  for (const c of CASES) {
+    await page.locator(`.st-key-research-case-open-${c.id} button`).first().waitFor({ timeout: STEP_TIMEOUT });
+  }
+  observations.push({ u165Cards: CASES.map((c) => c.id) });
+  steps.push("four-research-case-cards-present");
+
+  // --- (2) open each case, change one parameter, return; no stale leakage.
+  let prev = null;
+  for (const c of CASES) {
+    await page.locator(`.st-key-research-case-open-${c.id} button`).first().click();
+    await page.waitForTimeout(2500);
+    const resultLoc = page.locator(`.st-key-research-case-${c.id}-${c.result}`).first();
+    await resultLoc.waitFor({ timeout: STEP_TIMEOUT });
+    let exc = await page.locator('[data-testid="stException"]').count();
+    if (exc > 0) throw new Error(`u165: stException opening ${c.id}`);
+    const caps = await visibleCaptions(page);
+    const sampleCap = caps.find((t) => t.includes("Sample:") && t.includes("n="));
+    if (!sampleCap) throw new Error(`u165: sample caption missing for ${c.id}`);
+    if (prev) {
+      const stale = await page.locator(`.st-key-research-case-${prev.id}-${prev.result}`).count();
+      if (stale > 0) throw new Error(`u165: stale ${prev.id} result leaked into ${c.id}`);
+    }
+    observations.push({ u165Case: c.id, sampleCaption: sampleCap, stExceptionWidgets: exc });
+    steps.push(`open-${c.id}-result-sample-no-leakage`);
+
+    if (c.param === "lag") {
+      const input = page.locator(`.st-key-research-case-${c.id}-lag input`).first();
+      await input.waitFor({ timeout: STEP_TIMEOUT });
+      const next = Number(await input.inputValue()) + 1;
+      await input.fill(String(next));
+      await input.press("Enter");
+      await page.waitForTimeout(2000);
+      exc = await page.locator('[data-testid="stException"]').count();
+      if (exc > 0) throw new Error(`u165: stException after ${c.id} lag ${next}`);
+      const caps2 = await visibleCaptions(page);
+      if (!caps2.some((t) => t.includes(`lag ${next}`)))
+        throw new Error(`u165: ${c.id} sample caption did not reflect lag ${next}`);
+      await resultLoc.waitFor({ timeout: STEP_TIMEOUT });
+      observations.push({ u165ParamChange: c.id, param: "lag", value: next });
+      steps.push(`change-${c.id}-lag-${next}-result-updates`);
+    } else if (c.param === "base") {
+      const box = page.locator(`.st-key-research-case-${c.id}-base`).first();
+      const options = page.locator('[role="option"]');
+      let opened = false;
+      for (let attempt = 0; attempt < 6 && !opened; attempt++) {
+        await box.click({ timeout: 10_000 });
+        opened = await options.first().waitFor({ state: "visible", timeout: 4_000 }).then(() => true, () => false);
+      }
+      if (!opened) throw new Error(`u165: ${c.id} base dropdown did not open`);
+      const n = await options.count();
+      const pick = n > 1 ? 1 : 0;
+      const chosen = (await options.nth(pick).innerText()).trim();
+      await options.nth(pick).click();
+      await page.waitForTimeout(2500);
+      exc = await page.locator('[data-testid="stException"]').count();
+      if (exc > 0) throw new Error(`u165: stException after ${c.id} base change`);
+      await resultLoc.waitFor({ timeout: STEP_TIMEOUT });
+      const caps2 = await visibleCaptions(page);
+      if (!caps2.some((t) => t.includes(chosen)))
+        throw new Error(`u165: ${c.id} base caption did not reflect ${chosen}`);
+      observations.push({ u165ParamChange: c.id, param: "base", value: chosen, options: n });
+      steps.push(`change-${c.id}-base-result-updates`);
+    } else {
+      const input = page.locator(`.st-key-research-case-${c.id}-cutoff input`).first();
+      await input.waitFor({ timeout: STEP_TIMEOUT });
+      await input.scrollIntoViewIfNeeded();
+      await input.fill("2023-06-30");
+      // Streamlit's native date_input commits ONLY on a genuine user-activation
+      // blur (a real mouse click); Enter does NOT fire the trusted change event
+      // (the proven setReplayCutoff idiom). Click the neutral case-title heading
+      // to blur + commit, then wait event-driven for the cutoff caption to land.
+      const heading = page.getByRole("heading", { name: /What policymakers knew/i }).first();
+      await heading.scrollIntoViewIfNeeded();
+      await heading.click();
+      await page.waitForFunction((d) => {
+        return Array.from(document.querySelectorAll('[data-testid="stCaptionContainer"]'))
+          .some((el) => (el.textContent || "").includes(d));
+      }, "2023-06-30", { timeout: STEP_TIMEOUT });
+      exc = await page.locator('[data-testid="stException"]').count();
+      if (exc > 0) throw new Error(`u165: stException after ${c.id} cutoff change`);
+      await resultLoc.waitFor({ timeout: STEP_TIMEOUT });
+      observations.push({ u165ParamChange: c.id, param: "cutoff", value: "2023-06-30" });
+      steps.push(`change-${c.id}-cutoff-result-updates`);
+    }
+
+    await page.locator(`.st-key-research-case-${c.id}-close button`).first().click();
+    await page.waitForTimeout(1500);
+    prev = c;
+  }
+  steps.push("return-after-each-case-no-stale-sample");
+
+  // --- (3) mobile 390x844: open one case, result renders, no overflow.
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1200);
+  await page.locator(".st-key-research-case-open-phillips_curve button").first().click();
+  await page.waitForTimeout(2500);
+  await page.locator(".st-key-research-case-phillips_curve-chart").first().waitFor({ timeout: STEP_TIMEOUT });
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  if (overflow.scrollWidth > overflow.innerWidth)
+    throw new Error(`u165 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("u165: stException on mobile case");
+  observations.push({ u165Mobile: { viewport: MOBILE, ...overflow, stExceptionWidgets: mobExc } });
+  await page.locator(".st-key-research-case-phillips_curve-close button").first().click();
+  await page.waitForTimeout(1000);
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(800);
+  steps.push("mobile-390-case-result-no-overflow");
+
+  // --- (4) briefing inspect-only; request neutrality for the whole session.
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  const dupCounts = {};
+  for (const r of obsRequests) {
+    const k = `${r.method} ${r.url}`;
+    dupCounts[k] = (dupCounts[k] || 0) + 1;
+  }
+  const duplicates = Object.entries(dupCounts).filter(([, n]) => n > 1);
+  if (duplicates.length)
+    throw new Error(`u165: duplicate /observations requests: ${JSON.stringify(duplicates)}`);
+  if (paidRequests.length)
+    throw new Error(`u165: ${paidRequests.length} paid generation request(s) without a click`);
+  observations.push({
+    u165Requests: { observations: obsRequests.length, duplicateObservations: duplicates.length, paid: paidRequests.length },
+  });
+  steps.push("briefing-inspected-only-zero-paid-no-duplicate-observations");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u165-research-cases",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // U16.2 ADDITIVE session (env-gated, default OFF): the sanitized database
 // sentinel panel at the BOTTOM of the Provenance tab. Expands the "Database
 // sentinel" expander, asserts the operator alias plus (when pinned non-null)
@@ -6423,54 +6612,54 @@ function sessionPassed(r) {
   try {
     // U02: three cold loads + one warm country switch (normal assets),
     // then one chart-asset-fault isolation session.
-    results.push(await runSession(browser, "cold-1", { mode: "cold", mobile: true }));
-    results.push(await runSession(browser, "cold-2", { mode: "cold" }));
-    results.push(await runSession(browser, "cold-3", { mode: "cold" }));
-    results.push(await runSession(browser, "warm-switch", { mode: "warm-switch" }));
-    results.push(await runSession(browser, "asset-block", { mode: "asset-block" }));
+    if (want("cold-1")) results.push(await runSession(browser, "cold-1", { mode: "cold", mobile: true }));
+    if (want("cold-2")) results.push(await runSession(browser, "cold-2", { mode: "cold" }));
+    if (want("cold-3")) results.push(await runSession(browser, "cold-3", { mode: "cold" }));
+    if (want("warm-switch")) results.push(await runSession(browser, "warm-switch", { mode: "warm-switch" }));
+    if (want("asset-block")) results.push(await runSession(browser, "asset-block", { mode: "asset-block" }));
     // U03: the coverage/date-defaults changed flow on real data.
-    results.push(await runU03Session(browser, "u03-coverage"));
+    if (want("u03-coverage")) results.push(await runU03Session(browser, "u03-coverage"));
     // U04: the Overview/navigation changed flow on real data.
-    results.push(await runU04Session(browser, "u04-overview"));
+    if (want("u04-overview")) results.push(await runU04Session(browser, "u04-overview"));
     // U04.1: the chart-display-modes changed flow on real data.
-    results.push(await runU041Session(browser, "u041-display-modes"));
+    if (want("u041-display-modes")) results.push(await runU041Session(browser, "u041-display-modes"));
     // U05: the comparison-controls-and-charts changed flow on real data.
-    results.push(await runU05Session(browser, "u05-comparison"));
+    if (want("u05-comparison")) results.push(await runU05Session(browser, "u05-comparison"));
     // U06: the indexed-comparison changed flow on real data.
-    results.push(await runU06Session(browser, "u06-indexed"));
+    if (want("u06-indexed")) results.push(await runU06Session(browser, "u06-indexed"));
     // U07: the paired-sample-and-scatter Research lab changed flow on real data.
-    results.push(await runU07Session(browser, "u07-research-lab"));
+    if (want("u07-research-lab")) results.push(await runU07Session(browser, "u07-research-lab"));
     // U08: the regression-and-period-comparison changed flow on real data.
-    results.push(await runU08Session(browser, "u08-regression"));
+    if (want("u08-regression")) results.push(await runU08Session(browser, "u08-regression"));
     // U09: the revision-explorer changed flow on real data (honest unavailable
     // state + gdp disjoint-vintage verified alternative; synthetic math in pytest).
-    results.push(await runU09Session(browser, "u09-revision"));
+    if (want("u09-revision")) results.push(await runU09Session(browser, "u09-revision"));
     // U10: the historical-replay-and-releases changed flow on real data (honest
     // unavailable history + Overview latest-releases panel; synthetic look-ahead
     // math in pytest).
-    results.push(await runU10Session(browser, "u10-replay"));
+    if (want("u10-replay")) results.push(await runU10Session(browser, "u10-replay"));
     // U11: the evidence-linked AI briefing changed flow on real data (honest
     // empty state + AI-boundary disclosure + read-only Overview preview absence +
     // paid-call neutrality + mobile; "Generate briefing" NEVER clicked, enhanced
     // presentation math pinned in tests/test_briefing_lab.py against a mock).
-    results.push(await runU11Session(browser, "u11-briefing"));
+    if (want("u11-briefing")) results.push(await runU11Session(browser, "u11-briefing"));
     // U12: the end-to-end integration changed flow on real data — ONE continuous
     // first-visit journey reconciling a shared USA GDP value across Overview and
     // Comparison against the API, the three U04.1 display modes on the Country
     // chart, Research/Provenance(Replay)/Briefing inspect-only, zero paid calls.
-    results.push(await runU12Session(browser, "u12-integration"));
+    if (want("u12-integration")) results.push(await runU12Session(browser, "u12-integration"));
     // U14: the GDPC1 revision-chain changed flow on real data — confirmed release-53
     // marks (first stored / earliest archive-visible / confirmed first release marked
     // separately), the three-point verified -19.020 revision, the explicitly-labeled
     // archive view (stored-vintage visibility, not public release) and the release-
     // evidence expander (date precision). Full 46-vintage chain math in u14_acceptance.
-    results.push(await runU14Session(browser, "u14-gdpc1"));
+    if (want("u14-gdpc1")) results.push(await runU14Session(browser, "u14-gdpc1"));
     // U15: the GDP-levels + international-rates changed flow on real data — the
     // constant-LCU USA+China common-base index (both 100 at base 1960, >=10 common
     // years, relative-growth legend, all-10 coverage) and the BIS month-end rate
     // pilot (10 source-verified series, convention distinction, DEU euro-area gap
     // never spliced, BIS US != FEDFUNDS, indexed mode excluded). Desktop + mobile.
-    results.push(await runU15Session(browser, "u15-gdp-rates"));
+    if (want("u15-gdp-rates")) results.push(await runU15Session(browser, "u15-gdp-rates"));
     // U16: the dashboard/research UX changed flow on real data — four cards +
     // dates above the desktop fold, collapsible detail + decorative sparkline +
     // native fallback first, the in-page mobile chart-mode entry synced two ways,
@@ -6479,7 +6668,7 @@ function sessionPassed(r) {
     // incompatible coverage + no-common state), the mixed latest-date notice,
     // research results-before-tables with byte-identical exports, the collapsed
     // provenance full-vintage table, and a blocked-Plotly-bundle fallback check.
-    results.push(await runU16Session(browser, "u16-dashboard-ux"));
+    if (want("u16-dashboard-ux")) results.push(await runU16Session(browser, "u16-dashboard-ux"));
     // U16.3: the Overview-layout legibility changed flow on real data — the
     // compact status line (served count / human providers / freshness cue, no
     // raw codes), four cards + dates measured live above the fold at 1440x900
@@ -6488,16 +6677,19 @@ function sessionPassed(r) {
     // overflow, USA->BRA->USA + Research lab return, the rounded GDP card
     // reconciled to the Country table's full-precision raw value, and request
     // neutrality (zero paid calls, no duplicate /observations fetch).
-    results.push(await runU163Session(browser, "u163-overview-layout"));
+    if (want("u163-overview-layout")) results.push(await runU163Session(browser, "u163-overview-layout"));
     // U16.4: the Comparison chart-system changed flow on real data — the new
     // prominent empty-intersection recovery button (count + names) and its
     // chart-refreshing click, the partial-support caption, the ten-economy
     // horizontal legend with unambiguous focus identity, common-period bar
     // parity against an independent API expectation, zero extra /observations
     // fetch on a pure display/view toggle, and mobile 390x844 with no overflow.
-    results.push(await runU164Session(browser, "u164-chart-comparison"));
+    if (want("u164-chart-comparison")) results.push(await runU164Session(browser, "u164-chart-comparison"));
+    // U16.5: the four one-click research cases on Overview — open each, change one
+    // parameter, return with no stale-sample leakage; mobile; zero paid / no dup fetch.
+    if (want("u165-research-cases")) results.push(await runU165Session(browser, "u165-research-cases"));
     // U16.2 ADDITIVE (env-gated, default OFF): the sanitized DB sentinel panel.
-    if (SENTINEL) results.push(await runSentinelSession(browser, "db-sentinel"));
+    if (SENTINEL && want("db-sentinel")) results.push(await runSentinelSession(browser, "db-sentinel"));
   } catch (err) {
     log(`SMOKE FAILURE: ${err.stack || err}`);
     failed = true;
@@ -6517,8 +6709,14 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 21) failed = true; // a session never completed
-  if (SENTINEL && results.length < 22) failed = true; // the gated sentinel session never completed
+  if (ONLY.length) {
+    // Targeted run: every eligible named session must have completed.
+    const eligible = ONLY.filter((x) => x !== "db-sentinel" || SENTINEL).length;
+    if (results.length < eligible) failed = true;
+  } else {
+    if (results.length < 22) failed = true; // a session never completed
+    if (SENTINEL && results.length < 23) failed = true; // the gated sentinel session never completed
+  }
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -6547,6 +6745,7 @@ function sessionPassed(r) {
     u16DashboardUxFlow: results.some((r) => r.mode === "u16-dashboard-ux"),
     u163OverviewLayoutFlow: results.some((r) => r.mode === "u163-overview-layout"),
     u164ChartComparisonFlow: results.some((r) => r.mode === "u164-chart-comparison"),
+    u165ResearchCasesFlow: results.some((r) => r.mode === "u165-research-cases"),
     sentinelPanel: results.some((r) => r.mode === "db-sentinel"),
     pinsFile: process.env.MACROPULSE_SMOKE_PINS || null,
     entryTab: OVERVIEW_TAB,

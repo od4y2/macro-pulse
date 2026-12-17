@@ -1,0 +1,166 @@
+{
+  "generatedAt": "2026-12-17T03:39:29.464Z",
+  "dashUrl": "http://127.0.0.1:8130",
+  "apiUrl": "http://127.0.0.1:8000",
+  "tabs": [
+    "Country view",
+    "Comparison view",
+    "Research lab",
+    "Provenance view",
+    "AI briefing"
+  ],
+  "viewportDesktop": {
+    "width": 1440,
+    "height": 900
+  },
+  "viewportMobile": {
+    "width": 390,
+    "height": 844
+  },
+  "briefingGenerationTriggered": false,
+  "coldLoads": 0,
+  "warmCountrySwitch": false,
+  "chartAssetIsolation": false,
+  "u03CoverageFlow": false,
+  "u04OverviewFlow": false,
+  "u041DisplayModesFlow": false,
+  "u05ComparisonFlow": false,
+  "u06IndexedFlow": false,
+  "u07ResearchLabFlow": false,
+  "u08RegressionFlow": false,
+  "u09RevisionFlow": false,
+  "u10ReplayFlow": false,
+  "u11BriefingFlow": false,
+  "u12IntegrationFlow": false,
+  "u14Gdpc1Flow": false,
+  "u15GdpRatesFlow": false,
+  "u16DashboardUxFlow": false,
+  "u163OverviewLayoutFlow": false,
+  "u164ChartComparisonFlow": false,
+  "u165ResearchCasesFlow": true,
+  "sentinelPanel": false,
+  "pinsFile": null,
+  "entryTab": "Overview",
+  "passed": true,
+  "sessions": [
+    {
+      "session": "u165-research-cases",
+      "mode": "u165-research-cases",
+      "steps": [
+        "initial-load",
+        "four-research-case-cards-present",
+        "open-phillips_curve-result-sample-no-leakage",
+        "change-phillips_curve-lag-1-result-updates",
+        "open-us_china_gdp-result-sample-no-leakage",
+        "change-us_china_gdp-base-result-updates",
+        "open-rates_inflation-result-sample-no-leakage",
+        "change-rates_inflation-lag-2-result-updates",
+        "open-policymakers_knew-result-sample-no-leakage",
+        "change-policymakers_knew-cutoff-result-updates",
+        "return-after-each-case-no-stale-sample",
+        "mobile-390-case-result-no-overflow",
+        "briefing-button-visible:true",
+        "briefing-inspected-only-zero-paid-no-duplicate-observations"
+      ],
+      "shots": [
+        "evidence/U16.5/browser-local-regression/u165-research-cases-overview.png",
+        "evidence/U16.5/browser-local-regression/u165-research-cases-briefing.png"
+      ],
+      "observations": [
+        {
+          "tab": "Overview",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 16
+        },
+        {
+          "tab": "Overview",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 152,
+          "valueBullets": 0
+        },
+        {
+          "u165Cards": [
+            "phillips_curve",
+            "us_china_gdp",
+            "rates_inflation",
+            "policymakers_knew"
+          ]
+        },
+        {
+          "u165Case": "phillips_curve",
+          "sampleCaption": "Sample: 1991-2024 · USA · unemployment_rate × cpi_inflation · lag 0 · n=34 · source World Bank FP.CPI.TOTL.ZG; World Bank SL.UEM.TOTL.ZS",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "phillips_curve",
+          "param": "lag",
+          "value": 1
+        },
+        {
+          "u165Case": "us_china_gdp",
+          "sampleCaption": "Sample: 1960-2025 · USA, CHN · gdp_real_level · lag 0 · n=132 · source World Bank NY.GDP.MKTP.KN",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "us_china_gdp",
+          "param": "base",
+          "value": "1961-01-01",
+          "options": 11
+        },
+        {
+          "u165Case": "rates_inflation",
+          "sampleCaption": "Sample: 1960-2024 · USA · policy_rate × cpi_inflation · lag 1 · n=65 · source FRED FEDFUNDS; World Bank FP.CPI.TOTL.ZG",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "rates_inflation",
+          "param": "lag",
+          "value": 2
+        },
+        {
+          "u165Case": "policymakers_knew",
+          "sampleCaption": "Sample: 2023 · USA · gdp_real_level_usa · lag 0 · n=43 · source FRED GDPC1",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "policymakers_knew",
+          "param": "cutoff",
+          "value": "2023-06-30"
+        },
+        {
+          "u165Mobile": {
+            "viewport": {
+              "width": 390,
+              "height": 844
+            },
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "stExceptionWidgets": 0
+          }
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 16
+        },
+        {
+          "u165Requests": {
+            "observations": 0,
+            "duplicateObservations": 0,
+            "paid": 0
+          }
+        }
+      ],
+      "elapsedMs": 36628,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    }
+  ]
+}

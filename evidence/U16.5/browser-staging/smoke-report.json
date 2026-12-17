@@ -1,0 +1,718 @@
+{
+  "generatedAt": "2026-12-17T03:37:30.343Z",
+  "dashUrl": "http://127.0.0.1:8131",
+  "apiUrl": "http://127.0.0.1:8001",
+  "tabs": [
+    "Country view",
+    "Comparison view",
+    "Research lab",
+    "Provenance view",
+    "AI briefing"
+  ],
+  "viewportDesktop": {
+    "width": 1440,
+    "height": 900
+  },
+  "viewportMobile": {
+    "width": 390,
+    "height": 844
+  },
+  "briefingGenerationTriggered": false,
+  "coldLoads": 0,
+  "warmCountrySwitch": false,
+  "chartAssetIsolation": false,
+  "u03CoverageFlow": false,
+  "u04OverviewFlow": false,
+  "u041DisplayModesFlow": false,
+  "u05ComparisonFlow": false,
+  "u06IndexedFlow": false,
+  "u07ResearchLabFlow": false,
+  "u08RegressionFlow": false,
+  "u09RevisionFlow": false,
+  "u10ReplayFlow": false,
+  "u11BriefingFlow": false,
+  "u12IntegrationFlow": false,
+  "u14Gdpc1Flow": false,
+  "u15GdpRatesFlow": false,
+  "u16DashboardUxFlow": false,
+  "u163OverviewLayoutFlow": true,
+  "u164ChartComparisonFlow": false,
+  "u165ResearchCasesFlow": true,
+  "sentinelPanel": true,
+  "pinsFile": "evidence/U16.2/staging-pins.json",
+  "entryTab": "Overview",
+  "passed": true,
+  "sessions": [
+    {
+      "session": "u163-overview-layout",
+      "mode": "u163-overview-layout",
+      "steps": [
+        "initial-load",
+        "overview-usa-cards-dates-status-line-fold-1440x900",
+        "bra-switch-unavailable-policy-status-3-of-4",
+        "usa-restored",
+        "return-from-research-lab",
+        "1366x768-no-clipping",
+        "mobile-stacked-one-column-first-card-visible-no-overflow",
+        "rounded-card-reconciled-to-full-precision-country-table",
+        "briefing-button-visible:true",
+        "briefing-inspected-only-zero-paid-no-duplicate-observations"
+      ],
+      "shots": [
+        "evidence/U16.5/browser-staging/u163-overview-layout-fold-1440x900.png",
+        "evidence/U16.5/browser-staging/u163-overview-layout-research.png",
+        "evidence/U16.5/browser-staging/u163-overview-layout-no-clipping-1366x768.png",
+        "evidence/U16.5/browser-staging/u163-overview-layout-mobile-390x844.png",
+        "evidence/U16.5/browser-staging/u163-overview-layout-country.png",
+        "evidence/U16.5/browser-staging/u163-overview-layout-country-table-reconciled.png",
+        "evidence/U16.5/browser-staging/u163-overview-layout-briefing.png"
+      ],
+      "observations": [
+        {
+          "scope": "u163-entry",
+          "overviewAriaSelected": "true",
+          "stExceptionWidgets": 0
+        },
+        {
+          "tab": "Overview",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 113,
+          "valueBullets": 18
+        },
+        {
+          "scope": "u163-USA",
+          "cards": [
+            {
+              "label": "Real GDP growth",
+              "value": "2.16 % per year",
+              "ok": true
+            },
+            {
+              "label": "Consumer price inflation",
+              "value": "2.95 % per year",
+              "ok": true
+            },
+            {
+              "label": "Unemployment rate",
+              "value": "4.2 %",
+              "ok": true
+            },
+            {
+              "label": "Short-term policy rate",
+              "value": "3.75 % per annum",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "u163StatusLine": {
+            "scope": "u163-USA",
+            "line": "4 of 4 headline series · World Bank + FRED · freshness: lagging",
+            "served": 4
+          }
+        },
+        {
+          "u163Fold1440": {
+            "vw": 1440,
+            "vh": 900,
+            "windowScrollY": 0,
+            "mainScrollTop": 0,
+            "cards": [
+              {
+                "label": "Real GDP growth",
+                "valueText": "2.16 % per year",
+                "metric": {
+                  "top": 672,
+                  "bottom": 733,
+                  "left": 380,
+                  "width": 486
+                },
+                "value": {
+                  "top": 696,
+                  "bottom": 733,
+                  "left": 380,
+                  "width": 486
+                },
+                "valueFontSize": "28px",
+                "valueFontFamily": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+                "labelFontSize": "14px",
+                "clipped": false,
+                "periodText": "2025-01-01 · -0.63 pp vs 2024-01-01 (down)",
+                "period": {
+                  "top": 737,
+                  "bottom": 774,
+                  "left": 380,
+                  "width": 486
+                },
+                "column": {
+                  "top": 672,
+                  "bottom": 787,
+                  "left": 380,
+                  "width": 486
+                },
+                "columnParentWidth": 980
+              },
+              {
+                "label": "Consumer price inflation",
+                "valueText": "2.95 % per year",
+                "metric": {
+                  "top": 672,
+                  "bottom": 733,
+                  "left": 874,
+                  "width": 486
+                },
+                "value": {
+                  "top": 696,
+                  "bottom": 733,
+                  "left": 874,
+                  "width": 486
+                },
+                "valueFontSize": "28px",
+                "valueFontFamily": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+                "labelFontSize": "14px",
+                "clipped": false,
+                "periodText": "2024-01-01 · -1.17 pp vs 2023-01-01 (down)",
+                "period": {
+                  "top": 737,
+                  "bottom": 774,
+                  "left": 874,
+                  "width": 486
+                },
+                "column": {
+                  "top": 672,
+                  "bottom": 787,
+                  "left": 874,
+                  "width": 486
+                },
+                "columnParentWidth": 980
+              },
+              {
+                "label": "Unemployment rate",
+                "valueText": "4.2 %",
+                "metric": {
+                  "top": 791,
+                  "bottom": 852,
+                  "left": 380,
+                  "width": 486
+                },
+                "value": {
+                  "top": 815,
+                  "bottom": 852,
+                  "left": 380,
+                  "width": 486
+                },
+                "valueFontSize": "28px",
+                "valueFontFamily": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+                "labelFontSize": "14px",
+                "clipped": false,
+                "periodText": "2025-01-01 · +0.18 pp vs 2024-01-01 (up)",
+                "period": {
+                  "top": 856,
+                  "bottom": 893,
+                  "left": 380,
+                  "width": 486
+                },
+                "column": {
+                  "top": 791,
+                  "bottom": 906,
+                  "left": 380,
+                  "width": 486
+                },
+                "columnParentWidth": 980
+              },
+              {
+                "label": "Short-term policy rate",
+                "valueText": "3.75 % per annum",
+                "metric": {
+                  "top": 791,
+                  "bottom": 852,
+                  "left": 874,
+                  "width": 486
+                },
+                "value": {
+                  "top": 815,
+                  "bottom": 852,
+                  "left": 874,
+                  "width": 486
+                },
+                "valueFontSize": "28px",
+                "valueFontFamily": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+                "labelFontSize": "14px",
+                "clipped": false,
+                "periodText": "2026-09-01 · +0.12 pp vs 2026-08-01 (up)",
+                "period": {
+                  "top": 856,
+                  "bottom": 893,
+                  "left": 874,
+                  "width": 486
+                },
+                "column": {
+                  "top": 791,
+                  "bottom": 906,
+                  "left": 874,
+                  "width": 486
+                },
+                "columnParentWidth": 980
+              }
+            ]
+          }
+        },
+        {
+          "scope": "u163-BRA",
+          "cards": [
+            {
+              "label": "Real GDP growth",
+              "value": "2.29 % per year",
+              "ok": true
+            },
+            {
+              "label": "Consumer price inflation",
+              "value": "5.02 % per year",
+              "ok": true
+            },
+            {
+              "label": "Unemployment rate",
+              "value": "5.97 %",
+              "ok": true
+            },
+            {
+              "label": "Short-term policy rate",
+              "value": "Unavailable",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "u163StatusLine": {
+            "scope": "u163-BRA",
+            "line": "3 of 4 headline series · World Bank · freshness: current",
+            "served": 3
+          }
+        },
+        {
+          "scope": "u163-USA-restored",
+          "cards": [
+            {
+              "label": "Real GDP growth",
+              "value": "2.16 % per year",
+              "ok": true
+            },
+            {
+              "label": "Consumer price inflation",
+              "value": "2.95 % per year",
+              "ok": true
+            },
+            {
+              "label": "Unemployment rate",
+              "value": "4.2 %",
+              "ok": true
+            },
+            {
+              "label": "Short-term policy rate",
+              "value": "3.75 % per annum",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "tab": "Research lab",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 16
+        },
+        {
+          "tab": "Research lab",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 152,
+          "valueBullets": 0
+        },
+        {
+          "scope": "u163-return-from-research",
+          "overviewAriaSelected": "true",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u163NoClipping1366": {
+            "vw": 1366,
+            "vh": 768,
+            "windowScrollY": 0,
+            "mainScrollTop": 0,
+            "cards": [
+              {
+                "label": "Real GDP growth",
+                "valueText": "2.16 % per year",
+                "metric": {
+                  "top": 718,
+                  "bottom": 779,
+                  "left": 380,
+                  "width": 449
+                },
+                "value": {
+                  "top": 742,
+                  "bottom": 779,
+                  "left": 380,
+                  "width": 449
+                },
+                "valueFontSize": "28px",
+                "valueFontFamily": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+                "labelFontSize": "14px",
+                "clipped": false,
+                "periodText": "2025-01-01 · -0.63 pp vs 2024-01-01 (down)",
+                "period": {
+                  "top": 783,
+                  "bottom": 820,
+                  "left": 380,
+                  "width": 449
+                },
+                "column": {
+                  "top": 718,
+                  "bottom": 833,
+                  "left": 380,
+                  "width": 449
+                },
+                "columnParentWidth": 906
+              },
+              {
+                "label": "Consumer price inflation",
+                "valueText": "2.95 % per year",
+                "metric": {
+                  "top": 718,
+                  "bottom": 779,
+                  "left": 837,
+                  "width": 449
+                },
+                "value": {
+                  "top": 742,
+                  "bottom": 779,
+                  "left": 837,
+                  "width": 449
+                },
+                "valueFontSize": "28px",
+                "valueFontFamily": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+                "labelFontSize": "14px",
+                "clipped": false,
+                "periodText": "2024-01-01 · -1.17 pp vs 2023-01-01 (down)",
+                "period": {
+                  "top": 783,
+                  "bottom": 820,
+                  "left": 837,
+                  "width": 449
+                },
+                "column": {
+                  "top": 718,
+                  "bottom": 833,
+                  "left": 837,
+                  "width": 449
+                },
+                "columnParentWidth": 906
+              },
+              {
+                "label": "Unemployment rate",
+                "valueText": "4.2 %",
+                "metric": {
+                  "top": 837,
+                  "bottom": 898,
+                  "left": 380,
+                  "width": 449
+                },
+                "value": {
+                  "top": 861,
+                  "bottom": 898,
+                  "left": 380,
+                  "width": 449
+                },
+                "valueFontSize": "28px",
+                "valueFontFamily": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+                "labelFontSize": "14px",
+                "clipped": false,
+                "periodText": "2025-01-01 · +0.18 pp vs 2024-01-01 (up)",
+                "period": {
+                  "top": 902,
+                  "bottom": 939,
+                  "left": 380,
+                  "width": 449
+                },
+                "column": {
+                  "top": 837,
+                  "bottom": 952,
+                  "left": 380,
+                  "width": 449
+                },
+                "columnParentWidth": 906
+              },
+              {
+                "label": "Short-term policy rate",
+                "valueText": "3.75 % per annum",
+                "metric": {
+                  "top": 837,
+                  "bottom": 898,
+                  "left": 837,
+                  "width": 449
+                },
+                "value": {
+                  "top": 861,
+                  "bottom": 898,
+                  "left": 837,
+                  "width": 449
+                },
+                "valueFontSize": "28px",
+                "valueFontFamily": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+                "labelFontSize": "14px",
+                "clipped": false,
+                "periodText": "2026-09-01 · +0.12 pp vs 2026-08-01 (up)",
+                "period": {
+                  "top": 902,
+                  "bottom": 939,
+                  "left": 837,
+                  "width": 449
+                },
+                "column": {
+                  "top": 837,
+                  "bottom": 952,
+                  "left": 837,
+                  "width": 449
+                },
+                "columnParentWidth": 906
+              }
+            ]
+          }
+        },
+        {
+          "u163Mobile": {
+            "viewport": {
+              "width": 390,
+              "height": 844
+            },
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "stackedOneColumn": true,
+            "firstCardVisibleAtTop": false,
+            "firstCard": {
+              "vh": 844,
+              "label": "Real GDP growth",
+              "value": {
+                "top": 416,
+                "bottom": 453
+              },
+              "period": {
+                "top": 457,
+                "bottom": 493
+              }
+            },
+            "stExceptionWidgets": 0
+          }
+        },
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 16
+        },
+        {
+          "tab": "Country view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 152,
+          "valueBullets": 19
+        },
+        {
+          "u163CardTableReconcile": {
+            "period": "2025-01-01",
+            "displayed": 2.16,
+            "raw": "2.16138195623856",
+            "rounded": 2.16,
+            "gridScroll": {
+              "found": true,
+              "scrolled": true,
+              "scrollTop": 1947,
+              "scrollHeight": 2345
+            },
+            "ariaRowCount": 67
+          }
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 16
+        },
+        {
+          "u163Requests": {
+            "observations": 0,
+            "duplicateObservations": 0,
+            "paid": 0
+          }
+        }
+      ],
+      "elapsedMs": 33117,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    },
+    {
+      "session": "u165-research-cases",
+      "mode": "u165-research-cases",
+      "steps": [
+        "initial-load",
+        "four-research-case-cards-present",
+        "open-phillips_curve-result-sample-no-leakage",
+        "change-phillips_curve-lag-1-result-updates",
+        "open-us_china_gdp-result-sample-no-leakage",
+        "change-us_china_gdp-base-result-updates",
+        "open-rates_inflation-result-sample-no-leakage",
+        "change-rates_inflation-lag-2-result-updates",
+        "open-policymakers_knew-result-sample-no-leakage",
+        "change-policymakers_knew-cutoff-result-updates",
+        "return-after-each-case-no-stale-sample",
+        "mobile-390-case-result-no-overflow",
+        "briefing-button-visible:true",
+        "briefing-inspected-only-zero-paid-no-duplicate-observations"
+      ],
+      "shots": [
+        "evidence/U16.5/browser-staging/u165-research-cases-overview.png",
+        "evidence/U16.5/browser-staging/u165-research-cases-briefing.png"
+      ],
+      "observations": [
+        {
+          "tab": "Overview",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 16
+        },
+        {
+          "tab": "Overview",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 152,
+          "valueBullets": 0
+        },
+        {
+          "u165Cards": [
+            "phillips_curve",
+            "us_china_gdp",
+            "rates_inflation",
+            "policymakers_knew"
+          ]
+        },
+        {
+          "u165Case": "phillips_curve",
+          "sampleCaption": "Sample: 1991-2024 · USA · unemployment_rate × cpi_inflation · lag 0 · n=34 · source World Bank FP.CPI.TOTL.ZG; World Bank SL.UEM.TOTL.ZS",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "phillips_curve",
+          "param": "lag",
+          "value": 1
+        },
+        {
+          "u165Case": "us_china_gdp",
+          "sampleCaption": "Sample: 1960-2025 · USA, CHN · gdp_real_level · lag 0 · n=132 · source World Bank NY.GDP.MKTP.KN",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "us_china_gdp",
+          "param": "base",
+          "value": "1961-01-01",
+          "options": 11
+        },
+        {
+          "u165Case": "rates_inflation",
+          "sampleCaption": "Sample: 1960-2024 · USA · policy_rate × cpi_inflation · lag 1 · n=65 · source FRED FEDFUNDS; World Bank FP.CPI.TOTL.ZG",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "rates_inflation",
+          "param": "lag",
+          "value": 2
+        },
+        {
+          "u165Case": "policymakers_knew",
+          "sampleCaption": "Sample: 2023 · USA · gdp_real_level_usa · lag 0 · n=43 · source FRED GDPC1",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "policymakers_knew",
+          "param": "cutoff",
+          "value": "2023-06-30"
+        },
+        {
+          "u165Mobile": {
+            "viewport": {
+              "width": 390,
+              "height": 844
+            },
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "stExceptionWidgets": 0
+          }
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 16
+        },
+        {
+          "u165Requests": {
+            "observations": 0,
+            "duplicateObservations": 0,
+            "paid": 0
+          }
+        }
+      ],
+      "elapsedMs": 35736,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    },
+    {
+      "session": "db-sentinel",
+      "mode": "db-sentinel",
+      "steps": [
+        "initial-load",
+        "sentinel-alias-count-head-sanitized",
+        "sentinel-collapsed-again"
+      ],
+      "shots": [
+        "evidence/U16.5/browser-staging/db-sentinel-provenance.png"
+      ],
+      "observations": [
+        {
+          "tab": "Provenance view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 16
+        },
+        {
+          "tab": "Provenance view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 152,
+          "valueBullets": 0
+        },
+        {
+          "dbSentinel": {
+            "alias": "staging-local",
+            "normalizedObservations": 16065,
+            "alembicHead": "b7e3f1a9c2d4",
+            "hostTailLength": 9,
+            "sanitized": true
+          }
+        }
+      ],
+      "elapsedMs": 6092,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    }
+  ]
+}

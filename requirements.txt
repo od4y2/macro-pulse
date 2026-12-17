@@ -18,4 +18,12 @@
 # stale-cache guard as fix01/U16.3: a package change without a version bump would
 # not reach the cached wheel. No runtime import of chart_spec (test-only), so no
 # import guard is needed; the bump alone ships the modified modules.
+# U16.5: version bumped 0.1.3 -> 0.1.4 to invalidate the cached cloud wheel so the
+# NEW installed module features/research_cases.py (the four one-click research-case
+# builders + registry) and the additive features/__init__.py exports reach the cloud
+# test app. dashboard.py imports build_default_case_registry from macropulse.features
+# at runtime, so a stale 0.1.3 wheel would crash the Overview at import. Same
+# stale-cache guard as fix01/U16.3/U16.4-fix01: a new installed module without a
+# version bump would not reach the cached wheel. Packaging proven independently of
+# the editable install by building the 0.1.4 wheel (python -m pip wheel . --no-deps).
 .
