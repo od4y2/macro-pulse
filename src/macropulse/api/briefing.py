@@ -34,7 +34,28 @@ from macropulse.api.schemas import (
     BriefingOut,
     FactRefOut,
 )
-from macropulse.briefing import generate_briefing
+from macropulse.briefing import (
+    DETERMINISTIC_MODEL,
+    DETERMINISTIC_PROMPT_VERSION,
+    HttpLlmSource,
+    LLMConfigError,
+    LLMSettings,
+    generate_briefing,
+)
+from macropulse.briefing.guard import (
+    Ledger,
+    PaidBoundaryError,
+    PaidConcurrencyError,
+    PaidConflictError,
+    PaidDisabledError,
+    PaidPendingError,
+    PaidPolicy,
+    PaidPolicyError,
+    PaidQuotaError,
+    Reservation,
+    canonical_digest,
+    new_correlation_id,
+)
 from macropulse.db.models import (
     BriefingRun,
     Country,
@@ -44,6 +65,176 @@ from macropulse.db.models import (
 )
 
 router = APIRouter(prefix="/briefing", tags=["briefing"])
+
+# Allowlisted external error surface (R03/S2): a stable closed code plus a
+# correlation ID ONLY — never an upstream URL, response body, or raw
+# exception text. 403 denied principal/policy, 402 quota, 429 concurrency,
+# 409 idempotency conflict/pending.
+_PAID_ERROR_STATUS: dict[type[PaidBoundaryError], int] = {
+    PaidDisabledError: 403,
+    PaidPolicyError: 403,
+    PaidQuotaError: 402,
+    PaidConcurrencyError: 429,
+    PaidConflictError: 409,
+    PaidPendingError: 409,
+}
+
+
+class _DisabledLlmSource:
+    """Deny-by-default prose source (R03/S1): never egresses.
+
+    When the server has not authorized paid generation (no trusted principal
+    / policy, or an unconfigured provider), this source forces the honest
+    deterministic fallback (warning ``llm_not_configured``) instead of
+    letting the generator resolve a real provider from the environment.
+    """
+
+    @property
+    def model(self) -> str:
+        return DETERMINISTIC_MODEL
+
+    @property
+    def prompt_version(self) -> str:
+        return DETERMINISTIC_PROMPT_VERSION
+
+    def generate(self, prompt: str) -> str:
+        raise LLMConfigError("LLM paid generation disabled by server policy")
+
+
+def _paid_error(exc: PaidBoundaryError, correlation_id: str) -> HTTPException:
+    """Map a paid-boundary refusal to an allowlisted HTTP error (S2)."""
+    status = _PAID_ERROR_STATUS.get(type(exc), 403)
+    return HTTPException(
+        status_code=status,
+        detail={"error_code": exc.code, "correlation_id": correlation_id},
+    )
+
+
+def _generate_with_source(
+    db: Session,
+    country_iso3: str,
+    rows: list[dict[str, Any]],
+    names: dict[str, str],
+    source: Any,
+) -> tuple[BriefingGenerateOut, Any]:
+    """Run the S16 pipeline with one prose source; return (wire out, outcome).
+
+    A facts-contract violation is 422 (an ambiguous fact is not a fact); LLM
+    failures are NOT errors — the deterministic document answers 200 with a
+    ``warning`` naming the reason.
+    """
+    try:
+        outcome = generate_briefing(
+            db, country_iso3, rows, indicator_names=names, llm_source=source
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    assert outcome.run_id is not None  # record_run defaults to True
+    run = _load_run(db, outcome.run_id)
+    out = BriefingGenerateOut(
+        **_briefing_out(run).model_dump(),
+        country_iso3=country_iso3,
+        prose=outcome.prose,
+        used_llm=outcome.used_llm,
+        warning=outcome.warning,
+    )
+    return out, outcome
+
+
+def _replay_out(db: Session, reservation: Reservation) -> BriefingGenerateOut:
+    """Return the STORED document for an idempotent replay — never re-egress.
+
+    The ledger stores the result prose/run for every terminal reservation
+    (including the deterministic document on a no-egress release), so a
+    same-key+digest replay answers from storage. If the stored result is
+    somehow incomplete, regenerate the deterministic document offline (no
+    paid egress) so the endpoint still always answers.
+    """
+    if reservation.briefing_run_id is not None and reservation.result_prose is not None:
+        run = _load_run(db, reservation.briefing_run_id)
+        return BriefingGenerateOut(
+            **_briefing_out(run).model_dump(),
+            country_iso3=reservation.country_iso3,
+            prose=reservation.result_prose,
+            used_llm=(reservation.result_status == "completed"),
+            warning=reservation.result_warning,
+        )
+    rows, names = latest_observation_rows(db, reservation.country_iso3)
+    db.commit()
+    out, _ = _generate_with_source(
+        db, reservation.country_iso3, rows, names, _DisabledLlmSource()
+    )
+    return out
+
+
+def _finalize_outcome(ledger: Ledger, reservation: Reservation, outcome: Any) -> None:
+    """Finalize the reservation ONCE based on the generation outcome (S1).
+
+    - used_llm           -> completed (egress succeeded, prose accepted)
+    - llm_transport_error-> hold_for_reconcile (unknown timeout; NEVER resend)
+    - llm_response_error -> failed (egress answered unusable; conservative cost)
+    - banned/fabricated/frame/empty -> fallback (egress succeeded, prose rejected)
+    - llm_not_configured / no_validated_statements -> release (NO egress)
+
+    Actual cost uses the conservative bounded worst-case estimate: the prose
+    source returns no provider token-usage field, so the reserved bound is
+    the honest upper bound on incurred cost (never an under-count).
+    """
+    warning = outcome.warning or ""
+    reason = warning.split(":", 1)[0]
+    run_id = outcome.run_id
+    cost = reservation.reserved_cost_minor
+    if outcome.used_llm:
+        ledger.finalize(
+            reservation,
+            status="completed",
+            actual_cost_minor=cost,
+            briefing_run_id=run_id,
+            result_prose=outcome.prose,
+            result_status=outcome.status,
+            result_model=outcome.model,
+            result_warning=outcome.warning,
+        )
+    elif reason == "llm_transport_error":
+        ledger.hold_for_reconcile(
+            reservation, error_code="llm_transport_error", briefing_run_id=run_id
+        )
+    elif reason == "llm_response_error":
+        ledger.finalize(
+            reservation,
+            status="failed",
+            actual_cost_minor=cost,
+            briefing_run_id=run_id,
+            result_prose=outcome.prose,
+            result_status=outcome.status,
+            result_model=outcome.model,
+            result_warning=outcome.warning,
+        )
+    elif reason in (
+        "banned_phrase",
+        "fabricated_number",
+        "frame_conflict",
+        "empty_llm_prose",
+    ):
+        ledger.finalize(
+            reservation,
+            status="fallback",
+            actual_cost_minor=cost,
+            briefing_run_id=run_id,
+            result_prose=outcome.prose,
+            result_status=outcome.status,
+            result_model=outcome.model,
+            result_warning=outcome.warning,
+        )
+    else:  # llm_not_configured / no_validated_statements: no egress happened
+        ledger.release(
+            reservation,
+            briefing_run_id=run_id,
+            result_prose=outcome.prose,
+            result_status=outcome.status,
+            result_model=outcome.model,
+            result_warning=outcome.warning,
+        )
 
 
 def latest_observation_rows(
@@ -73,9 +264,7 @@ def latest_observation_rows(
             NormalizedObservation.id,
         )
     )
-    rows = [
-        _observation_out(obs, src).model_dump(mode="json") for obs, src in query
-    ]
+    rows = [_observation_out(obs, src).model_dump(mode="json") for obs, src in query]
     names = dict(db.query(Indicator.indicator_id, Indicator.name).all())
     return rows, names
 
@@ -125,6 +314,18 @@ def generate_briefing_endpoint(
     surfaces as 422 - an ambiguous fact is not a fact. LLM failures are
     NOT errors: the deterministic document returns with ``status``
     ``"fallback"`` and a ``warning`` naming the reason.
+
+    R03 (S1/S2) paid boundary: an injected ``llm_source_factory`` is the
+    OFFLINE test seam (no reservation, no principal, no dedup — the pre-R03
+    behavior; protected fakes and R03 mock-transport sources both inject
+    here). The REAL paid path (no factory) is deny-by-default: without a
+    trusted server principal / approved policy it serves the deterministic
+    fallback with NO egress. When authorized, a durable cross-process
+    reservation (unique principal+idempotency key, concurrent slots,
+    global/per-principal UTC daily caps) is committed BEFORE the one paid
+    call and finalized once; an idempotent replay returns the stored
+    document without re-egress. The external error surface is allowlisted
+    (stable code + correlation ID).
     """
     country = db.get(Country, payload.country_iso3)
     if country is None:
@@ -137,20 +338,93 @@ def generate_briefing_endpoint(
     db.commit()  # end the read transaction BEFORE the (slow) LLM call
 
     factory = getattr(request.app.state, "llm_source_factory", None)
-    llm_source = factory() if factory is not None else None
+    if factory is not None:
+        # OFFLINE injected source (test/mock): no paid reservation, no
+        # principal requirement, no dedup — exactly the pre-R03 behavior
+        # (frozen contract §7.3). The factory is a TEST-ONLY seam (protected
+        # fakes and R03 mock-transport HttpLlmSource both inject here);
+        # production runs with factory=None and takes the real guarded path.
+        out, _ = _generate_with_source(db, payload.country_iso3, rows, names, factory())
+        return out
 
+    # REAL paid path (no injected factory). Resolve the server-held policy at
+    # call time (deny by default); an injected policy factory lets tests bind
+    # a trusted principal.
+    policy_factory = getattr(request.app.state, "paid_policy_factory", None)
+    policy = policy_factory() if policy_factory is not None else PaidPolicy.from_env()
+    if not policy.is_paid_enabled():
+        out, _ = _generate_with_source(
+            db, payload.country_iso3, rows, names, _DisabledLlmSource()
+        )
+        return out
+
+    # Resolve the real model policy; an unconfigured provider is an honest
+    # disabled fallback (no egress), never a guess at a paid call.
+    try:
+        settings = LLMSettings.from_env()
+    except LLMConfigError:
+        out, _ = _generate_with_source(
+            db, payload.country_iso3, rows, names, _DisabledLlmSource()
+        )
+        return out
+    model_policy = settings.model
+    source = HttpLlmSource(settings)
+
+    # Idempotency key: a request-correlation token, NOT an identity. Server-
+    # mint when absent so a keyless paid POST is still a bounded fresh
+    # reservation (quota/concurrency still apply); reject an over-long key.
+    key = (request.headers.get("X-Idempotency-Key") or "").strip()
+    if not key:
+        key = new_correlation_id()
+    if len(key) > 128:
+        raise HTTPException(
+            status_code=422, detail="X-Idempotency-Key exceeds 128 characters"
+        )
+
+    # Lazy import: keep the views/streamlit layer out of the API import graph;
+    # DATA_VERSION is the served S03 contract version (the digest's evidence
+    # dimension; row-level revision pinning is R04's X-Dataset-Revision).
+    from macropulse.views.fetch import DATA_VERSION
+
+    digest = canonical_digest(payload.country_iso3, DATA_VERSION, model_policy)
+    correlation_id = new_correlation_id()
+    ledger = getattr(request.app.state, "paid_ledger", None)
+    if ledger is None:
+        ledger = Ledger(request.app.state.session_factory)
+
+    try:
+        reservation = ledger.reserve(
+            policy,
+            principal=policy.principal,
+            idempotency_key=key,
+            digest=digest,
+            country_iso3=payload.country_iso3,
+            evidence_version=DATA_VERSION,
+            model_policy=model_policy,
+            correlation_id=correlation_id,
+        )
+    except PaidBoundaryError as exc:
+        raise _paid_error(exc, correlation_id) from exc
+
+    if reservation.status != "reserved":
+        # Idempotent replay of a terminal same-digest reservation: the stored
+        # document, NEVER a second paid egress.
+        return _replay_out(db, reservation)
+
+    # Fresh reservation committed BEFORE egress: exactly one real paid call.
     try:
         outcome = generate_briefing(
             db,
             payload.country_iso3,
             rows,
             indicator_names=names,
-            llm_source=llm_source,
+            llm_source=source,
         )
     except ValueError as exc:
+        ledger.release(reservation)  # facts violation: no egress happened
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-    assert outcome.run_id is not None  # record_run defaults to True
+    _finalize_outcome(ledger, reservation, outcome)
+    assert outcome.run_id is not None
     run = _load_run(db, outcome.run_id)
     return BriefingGenerateOut(
         **_briefing_out(run).model_dump(),

@@ -141,14 +141,31 @@ machine computes; the prose reports.
   `LLM_API_KEY`, and optionally `LLM_EXTRA_BODY` and
   `LLM_TIMEOUT_SECONDS`. Wire format: raw-httpx
   `POST {LLM_BASE_URL}/chat/completions` (no SDK). The key lives in a
-  `SecretStr`; error messages carry the HTTP status and a truncated body
-  only — never the key.
+  `SecretStr`. **Sanitized error surface (R03/S2)**: raised error
+  messages carry a stable error class plus a `corr=<uuid>` correlation
+  token only — never the endpoint URL, the response body, or the key
+  (the pre-R03 "HTTP status + truncated body" surface leaked upstream
+  detail into the API response). `ops/logging_setup.py` additionally
+  redacts secret-shaped values from anything logged (assignment
+  families `password|secret|token|api_key|apikey`, `Bearer`/`sk-`
+  tokens, URL userinfo, registered call-time secret values) and
+  truncates over-long payloads.
 - **Read timeout (`LLM_TIMEOUT_SECONDS`)** — the `/chat/completions`
   read timeout, overridable per deployment; unset it defaults to
   `240 s`, and the value is validated against
-  [`LLM_TIMEOUT_MIN`, `LLM_TIMEOUT_MAX`] = [1, 600] s (a non-numeric or
+  [`LLM_TIMEOUT_MIN`, `LLM_TIMEOUT_MAX`] = [1, 250] s (a non-numeric or
   out-of-range value is a typed config error → fallback, never a silent
-  clamp). Sized against the real cross-border cloud path (US runtime →
+  clamp). **The cap was tightened 600 → 250 in R03 (S1)**: the transport
+  uses `httpx.Timeout(connect=10, read=timeout, write=10, pool=5)`, so
+  the nominal worst case at the cap is 250 + 10 + 10 + 5 = 275 s — inside
+  the dashboard client's fixed 300 s with ~25 s of margin for the
+  deterministic fallback and serialization. The old 600 s cap let the
+  server keep completing (and billing) a call the client had already
+  abandoned. Residual limitation (deferred to R08): the read timeout is
+  per read operation, so a slow-drip response can still extend the wall
+  clock past the nominal budget; a unified end-to-end deadline with
+  reconciliation is R08's scope. Sized against the real cross-border
+  cloud path (US runtime →
   the project's Beijing endpoint): both earlier defaults timed out
   there in live service (45 s on 2026-10-28, 90 s on 2026-10-29, each
   rendering the honest `llm_transport_error` fallback), while the same
@@ -234,9 +251,34 @@ machine computes; the prose reports.
   demand and returns the document plus `used_llm`, `warning`, and the
   run `id`; `GET /briefing/{run_id}` reads the persisted audit record
   back (see docs/QueryService.md).
+- **Paid boundary (R03/S1, `briefing/guard.py` + `briefing_paid_ledger`)**
+  — the REAL paid path (no injected `llm_source_factory`) is
+  **deny-by-default**: without a trusted server principal and an
+  approved policy (`MACROPULSE_PAID_*`), the endpoint serves the
+  deterministic fallback with **no egress** (`_DisabledLlmSource`).
+  When authorized, a durable **cross-process reservation** is committed
+  BEFORE the one paid call: PostgreSQL advisory transaction locks
+  (global UTC day, then principal day — fixed order) +
+  `UNIQUE(principal, idempotency_key)` enforce concurrent-slot, global
+  and per-principal daily caps, and a worst-case integer minor-unit
+  cost bound; the row is finalized exactly once (`FOR UPDATE`).
+  `X-Idempotency-Key` (server-minted when absent; >128 chars → 422)
+  makes a retry of the same key+digest replay the STORED document
+  without re-egress; a digest mismatch is 409, an in-flight key is 409,
+  caps are 402, slots are 429. An unknown transport timeout holds the
+  row `pending_reconcile` — never a blind resend (reconciliation is
+  R08). Stale `reserved` rows (>900 s) are swept to `pending_reconcile`
+  so a crashed process cannot orphan slots forever. The external error
+  surface is allowlisted (R03/S2): a stable `error_code` +
+  `correlation_id` only. An injected `llm_source_factory` remains the
+  OFFLINE test seam (no reservation, no principal — the pre-R03
+  behavior); production runs factory=None.
 - **Dashboard** — fourth tab, "AI briefing": country selectbox, a
-  **Generate briefing** button (every click is one real generation and
-  one appended run — never cached or replayed), the warning when the
+  **Generate briefing** button (every click mints a fresh
+  `X-Idempotency-Key`: one bounded generation request and one appended
+  run per click, never cached; a retry of the SAME key replays the
+  stored result server-side without a second paid call — R03/S1), the
+  warning when the
   fallback served, the document rendered as real markdown
   (`st.markdown` — headings, table, and bold render natively), and the
   provenance caption (`model · prompt · status · run # · country`).
@@ -321,8 +363,9 @@ the rows. Output: `evidence/S16/live-demo-output.txt`.
   user-message first line); request shape over `httpx.MockTransport`
   (path, Bearer header, body, extra keys merged under the fixed ones);
   4xx/5xx, malformed JSON, bad response shapes, transport failure —
-  each with the API key absent from every raised message; call-time env
-  read.
+  each with the API key absent from every raised message (R03/S2: the
+  URL and response body are absent too — only a stable error class plus
+  a `corr=` token); call-time env read.
 - `tests/test_briefing_generate.py` (21 tests): the orchestration and
   fallback matrix over a FakeSource — LLM success (completed row, full
   section order Headlines→Key figures→Overview→Statements→Availability→
@@ -350,5 +393,19 @@ the rows. Output: `evidence/S16/live-demo-output.txt`.
   skip silently, non-str stringified, the bridged-key vocabulary,
   scheme normalization.
 
+- `tests/test_r03_paid_boundary.py` (36 tests, R03/S1+S2): black-box
+  adversarial coverage of the paid boundary — deny-by-default without
+  a trusted principal/policy; reservation committed BEFORE egress;
+  real-PostgreSQL concurrency races (slots, caps, duplicate keys via
+  ThreadPoolExecutor + Barrier on the guarded disposable cluster);
+  idempotent replay of the stored document, digest-mismatch conflict,
+  in-flight pending; finalize-once; the stale-reservation TTL sweep;
+  the unknown-timeout hold (never resend); the allowlisted external
+  error surface (stable code + correlation ID, a marker secret never
+  echoed); value-based log redaction; and the timeout nesting (cap 250,
+  waits 10/10/5, nominal 275 < client 300 with margin).
+
 No test anywhere calls a live LLM; every generation is served by a
-fake source or a mocked transport.
+fake source or a mocked transport. R03 made zero real paid requests:
+the boundary tests use `httpx.MockTransport` and the guarded
+disposable PostgreSQL cluster only.

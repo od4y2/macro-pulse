@@ -3,7 +3,9 @@
 Core entities per docs/Architecture.md section 3: countries, indicators,
 source_catalog, release_calendar, raw_observations, normalized_observations,
 derived_metrics, metric_versions, data_quality_flags, briefing_runs,
-briefing_claims.
+briefing_claims. Additive side-tables: refresh_runs (S17),
+vintage_import_batches (U14), briefing_paid_ledger (R03 paid-generation
+reservation ledger; no S03 observation/provenance column is altered).
 
 Vocabularies are imported from the locked S01 scope (macropulse.scope) and
 the S02 catalog (macropulse.catalog) so the schema cannot drift from them.
@@ -21,6 +23,8 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
+    Integer,
     Numeric,
     String,
     Text,
@@ -374,4 +378,68 @@ class VintageImportBatch(Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     __table_args__ = (
         UniqueConstraint("batch_key", name="uq_vintage_import_batch_key"),
+    )
+
+
+class BriefingPaidLedger(Base):
+    """Durable paid-generation reservation ledger (R03, audit S1).
+
+    One row per (principal, idempotency_key) authorizing at most one real
+    outbound paid LLM call. The reservation is written transactionally
+    BEFORE egress (unique key, concurrent slots, global/per-principal UTC
+    daily caps, worst-case cost in integer minor fractions), the
+    transaction is closed before the network call, and the row is
+    finalized exactly once. An unknown timeout holds the row as
+    ``pending_reconcile`` for reconciliation — never a blind resend. The
+    completed/fallback result document is stored so an idempotent replay
+    of the same key+digest returns the existing result without a new paid
+    call. This is a cross-process guarantee backed by PostgreSQL (advisory
+    transaction locks + the unique constraint), never a process-only
+    counter. Additive side-table: no S03 observation/provenance column is
+    touched (docs/DatabaseContract.md R03 note).
+
+    Closed status vocabulary: ``reserved`` -> ``completed`` | ``fallback``
+    | ``failed`` | ``pending_reconcile`` | ``released``. ``released`` marks
+    a reservation whose egress never happened (no validated statements /
+    LLM unconfigured); ``pending_reconcile`` marks an unknown-timeout hold.
+    """
+
+    __tablename__ = "briefing_paid_ledger"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    principal: Mapped[str] = mapped_column(String(64), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    country_iso3: Mapped[str] = mapped_column(String(3), nullable=False)
+    evidence_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    model_policy: Mapped[str] = mapped_column(String(128), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="reserved")
+    reserved_cost_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    actual_cost_minor: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    input_tokens_bound: Mapped[int] = mapped_column(Integer, nullable=False)
+    output_tokens_bound: Mapped[int] = mapped_column(Integer, nullable=False)
+    correlation_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    briefing_run_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("briefing_runs.id"), nullable=True
+    )
+    result_prose: Mapped[str | None] = mapped_column(Text, nullable=True)
+    result_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    result_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    result_warning: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    utc_day: Mapped[date] = mapped_column(Date, nullable=False)
+    reserved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    finalized_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "principal", "idempotency_key", name="uq_paid_ledger_principal_key"
+        ),
+        Index("ix_paid_ledger_utc_day", "utc_day"),
+        Index("ix_paid_ledger_principal_day", "principal", "utc_day"),
+        Index("ix_paid_ledger_status", "status"),
     )

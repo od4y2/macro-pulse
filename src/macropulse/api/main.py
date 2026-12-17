@@ -19,12 +19,16 @@ from macropulse.api import briefing, methodology, routes
 from macropulse.api.deps import DbSession
 from macropulse.api.schemas import HealthOut
 from macropulse.briefing import LlmSource
+from macropulse.briefing.guard import Ledger, PaidPolicy
 from macropulse.db.base import database_url, make_engine, make_session_factory
 
 
 def create_app(
     session_factory: Callable[[], Session] | None = None,
     llm_source_factory: Callable[[], LlmSource] | None = None,
+    *,
+    paid_policy_factory: Callable[[], PaidPolicy] | None = None,
+    paid_ledger: Ledger | None = None,
 ) -> FastAPI:
     """Assemble the query service.
 
@@ -35,12 +39,22 @@ def create_app(
     when unset, ``POST /briefing`` resolves ``LLM_*`` from the environment
     at call time and falls back deterministically when absent - importing
     this module never reads LLM configuration.
+
+    R03 (S1): the paid-generation policy factory and reservation ledger are
+    injectable for tests. When unset, the policy resolves the server-held
+    ``MACROPULSE_PAID_*`` configuration at call time (deny by default) and
+    the ledger binds to the session factory. Importing this module never
+    reads paid configuration or opens a ledger connection.
     """
     if session_factory is None:
         session_factory = make_session_factory(make_engine(database_url()))
     app = FastAPI(title="MacroPulse", version="0.1.0")
     app.state.session_factory = session_factory
     app.state.llm_source_factory = llm_source_factory
+    app.state.paid_policy_factory = paid_policy_factory
+    app.state.paid_ledger = (
+        paid_ledger if paid_ledger is not None else Ledger(session_factory)
+    )
     app.include_router(routes.router)
     app.include_router(methodology.router)
     app.include_router(briefing.router)

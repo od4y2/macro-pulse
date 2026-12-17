@@ -32,6 +32,7 @@ standalone service above is expected to be running.
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, date, datetime
 
 import streamlit as st
@@ -3817,9 +3818,16 @@ with tab_briefing:
     # generation time; any change invalidates it (no stale output is shown).
     as_of_iso = as_of.isoformat() if as_of else None
     if st.button("Generate briefing", type="primary"):
+        # R03 (S1): mint ONE idempotency key per deliberate click, inside the
+        # button branch only (never on rerender), so a repeated submit of the
+        # same intent deduplicates server-side into one paid reservation. A
+        # new click mints a new key (a new intent). No generation on rerender.
+        idempotency_key = uuid.uuid4().hex
         try:
             with st.spinner("Generating briefing (LLM call may take a minute)..."):
-                generated = QueryServiceClient(API_URL).generate_briefing(briefing_iso3)
+                generated = QueryServiceClient(API_URL).generate_briefing(
+                    briefing_iso3, idempotency_key=idempotency_key
+                )
             # One explicit action -> one POST /briefing (never retried/cached).
             generated["context_fingerprint"] = briefing_fingerprint(
                 briefing_iso3, as_of_iso, DATA_VERSION

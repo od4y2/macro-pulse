@@ -21,8 +21,10 @@ REQUEST_TIMEOUT = 30.0
 # Nested timeout budget (plan D11): the service's LLM call fails at its
 # LLM_TIMEOUT_SECONDS (default 240 s) and renders the deterministic
 # fallback inside the request, so the client must wait longer than that -
-# never abort before the fallback. Kept above the LLM default with margin
-# for a deployment that raises LLM_TIMEOUT_SECONDS toward its 600 s cap;
+# never abort before the fallback. R03 (S1) lowered the LLM override cap to
+# 250 s and bounded the connect/write/pool waits, so the server's nominal
+# worst-case LLM budget (250 + 10 + 10 + 5 = 275 s) nests under this 300 s
+# client timeout with ~25 s margin for persistence and the fallback;
 # tests/test_views.py asserts LLM_TIMEOUT_SECONDS < BRIEFING_TIMEOUT.
 # On the cloud host this hop is in-process (loopback), so no external
 # proxy sits between the dashboard and the service to cut the wait short.
@@ -89,6 +91,7 @@ class QueryServiceClient:
         json: dict[str, Any] | None = None,
         timeout: float | None = None,
         retries: int | None = None,
+        headers: dict[str, str] | None = None,
     ) -> httpx.Response:
         """One request; transport failures and non-200s become QueryServiceError.
 
@@ -116,7 +119,11 @@ class QueryServiceClient:
             ) as client:
                 try:
                     response = client.request(
-                        method, f"{self._base_url}{path}", params=params, json=json
+                        method,
+                        f"{self._base_url}{path}",
+                        params=params,
+                        json=json,
+                        headers=headers,
                     )
                 except httpx.TransportError as exc:
                     # Transient transport failure: retry only a GET, only
@@ -425,20 +432,30 @@ class QueryServiceClient:
             "/metrics", params, identity_keys=("metric_key", "country_iso3", "period")
         )
 
-    def generate_briefing(self, country_iso3: str) -> dict:
+    def generate_briefing(
+        self, country_iso3: str, *, idempotency_key: str | None = None
+    ) -> dict:
         """POST /briefing: one on-demand generation for one country.
 
         Never cached by the caller's conventions - every call is one real
         generation and one appended ``briefing_runs`` row. The longer
         timeout spans the service-side LLM call; a service-side LLM
         failure still answers 200 with ``status="fallback"``.
+
+        R03 (S1): an explicit ``idempotency_key`` (minted once per deliberate
+        UI click) travels as ``X-Idempotency-Key`` so the service deduplicates
+        a repeated submit of the SAME intent into one paid reservation. The
+        body is unchanged; a paid POST is NEVER retried (retries=0), so a
+        transient failure cannot silently bill twice.
         """
+        headers = {"X-Idempotency-Key": idempotency_key} if idempotency_key else None
         return self._request(
             "POST",
             "/briefing",
             json={"country_iso3": country_iso3},
             timeout=BRIEFING_TIMEOUT,
             retries=0,  # paid generation: one real call, never retried
+            headers=headers,
         ).json()
 
     def briefing_run(self, run_id: int) -> dict:

@@ -24,13 +24,21 @@ contract:
   counts (``build_prompt``) - the LLM never sees raw database rows, and
   its output is gated downstream by ``check_prose`` and
   ``check_numeric_fidelity`` before it may render.
-- Timeout: the read timeout defaults to ``LLM_TIMEOUT_SECONDS`` and is
-  overridable per deployment via the ``LLM_TIMEOUT_SECONDS`` environment
-  variable (read at call time, validated against ``LLM_TIMEOUT_MIN`` /
-  ``LLM_TIMEOUT_MAX``). It is nested inside the dashboard client's
-  ``BRIEFING_TIMEOUT`` so the deterministic fallback renders in-request.
-- Secret hygiene: the API key lives in a ``SecretStr``; error messages
-  carry the HTTP status and a truncated body only, never the key.
+- Timeout: the read timeout defaults to ``LLM_TIMEOUT_SECONDS`` (240 s)
+  and is overridable per deployment via the ``LLM_TIMEOUT_SECONDS``
+  environment variable (read at call time, validated against
+  ``LLM_TIMEOUT_MIN`` / ``LLM_TIMEOUT_MAX``). R03 (S1) lowered the cap
+  to 250 s and bounded the connect/write/pool waits (10/10/5 s), so the
+  nominal worst-case budget (250 + 10 + 10 + 5 = 275 s) stays nested
+  inside the dashboard client's ``BRIEFING_TIMEOUT`` (300 s) with a
+  25 s margin for persistence and the deterministic fallback to render
+  in-request.
+- Secret hygiene (R03/S2): the API key lives in a ``SecretStr``; every
+  transport/response error message carries ONLY a stable closed phrase
+  (``HTTP {status}``, ``malformed JSON``, ``empty prose``,
+  ``unreachable``) plus a per-failure correlation ID token
+  ``corr=<uuid4().hex>`` - never the endpoint URL, never the response
+  body, never the raw upstream exception text, never the key.
 """
 
 from __future__ import annotations
@@ -39,6 +47,7 @@ import json
 import os
 from typing import Any, Protocol
 from urllib.parse import urlparse
+from uuid import uuid4
 
 import httpx
 from pydantic import BaseModel, Field, SecretStr
@@ -53,14 +62,22 @@ from macropulse.briefing.facts import BriefingFacts
 # both timed out from the US-hosted cloud runtime to the project's
 # Beijing endpoint (fallback runs observed live 2026-10-29), and the
 # llm-v2 prompt trim cuts the prefill ~90% but cannot bound a slow
-# network's decode. 240 s leaves headroom under the 600 s override cap.
+# network's decode. 240 s leaves headroom under the R03 override cap of
+# 250 s: the nominal worst case (read 250 + connect 10 + write 10 +
+# pool 5 = 275 s) stays 25 s below the client's 300 s so persistence
+# and the fallback still fit inside the request.
 # Per-deployment override: the LLM_TIMEOUT_SECONDS environment variable,
 # read at call time like every other LLM_* key.
 LLM_TIMEOUT_SECONDS = 240.0
 
-# Sanity bounds for the environment override, in seconds.
+# Sanity bounds for the environment override, in seconds. R03 (S1): the
+# cap dropped from 600 to 250 so the server's nominal worst-case budget
+# (275 s with the bounded connect/write/pool waits) can never outlive
+# the dashboard client's fixed 300 s BRIEFING_TIMEOUT (the old 600 s
+# path let the client time out while the server kept completing - and
+# billing). 600/601/270, and anything above 250, are now out of range.
 LLM_TIMEOUT_MIN = 1.0
-LLM_TIMEOUT_MAX = 600.0
+LLM_TIMEOUT_MAX = 250.0
 
 # Recorded in briefing_runs.prompt_version (String(32)). v2: the prompt
 # carries statement claims verbatim and compresses the per-observation
@@ -82,6 +99,17 @@ _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 def _is_loopback(url: str) -> bool:
     return (urlparse(url).hostname or "") in _LOOPBACK_HOSTS
+
+
+def _correlation_token() -> str:
+    """Mint the per-failure correlation ID token (R03/S2).
+
+    Sanitized exception messages carry only a stable closed phrase plus
+    this ``corr=<32-hex>`` token, so a fallback warning can be correlated
+    with the server-side failure without any upstream detail (URL, body,
+    raw exception text, key) crossing into the external surface.
+    """
+    return f"corr={uuid4().hex}"
 
 
 class LLMError(RuntimeError):
@@ -151,9 +179,7 @@ class LLMSettings(BaseModel):
                 "LLM_MODEL exceeds the 128-char briefing_runs.model column"
             )
         extra_body = _parse_extra_body(os.environ.get("LLM_EXTRA_BODY", ""))
-        timeout_seconds = _parse_timeout(
-            os.environ.get("LLM_TIMEOUT_SECONDS", "")
-        )
+        timeout_seconds = _parse_timeout(os.environ.get("LLM_TIMEOUT_SECONDS", ""))
         return cls(
             provider=provider,
             base_url=base_url.rstrip("/"),
@@ -256,9 +282,7 @@ def build_prompt(facts: BriefingFacts, validated_claims: list[Claim]) -> str:
     validated claims, not against the prompt. Raw rows, excluded
     observations' values, and anything unvalidated never appear.
     """
-    statements = [
-        c for c in validated_claims if c.kind in ("level", "change")
-    ]
+    statements = [c for c in validated_claims if c.kind in ("level", "change")]
     availability = [c for c in validated_claims if c.kind == "availability"]
 
     lines: list[str] = []
@@ -272,9 +296,7 @@ def build_prompt(facts: BriefingFacts, validated_claims: list[Claim]) -> str:
     lines.append("")
     if availability:
         missing_ids = sorted({c.indicator_id for c in availability})
-        summary = "; ".join(
-            f"{facts.indicator_label(i)} [{i}]" for i in missing_ids
-        )
+        summary = "; ".join(f"{facts.indicator_label(i)} [{i}]" for i in missing_ids)
         lines.append(
             "Recorded missing - name the missingness in general terms "
             "only, never a value, never an enumeration of periods or "
@@ -324,9 +346,7 @@ class HttpLlmSource:
         # An explicit timeout wins (tests); otherwise the configured
         # per-deployment value from settings, which from_env resolves
         # from LLM_TIMEOUT_SECONDS with the module default behind it.
-        self._timeout = (
-            timeout if timeout is not None else settings.timeout_seconds
-        )
+        self._timeout = timeout if timeout is not None else settings.timeout_seconds
 
     @classmethod
     def from_env(cls) -> HttpLlmSource:
@@ -360,30 +380,47 @@ class HttpLlmSource:
         }
         with httpx.Client(
             transport=self._transport,
-            timeout=self._timeout,
+            # R03 (S1): bound every transport wait, not just read. The
+            # read window keeps the configured value (the wire assertion
+            # is request.extensions["timeout"]["read"]); connect/write/
+            # pool are capped so the nominal worst case (read <=250 +
+            # 10 + 10 + 5 = 275 s) nests under the client's 300 s with a
+            # 25 s margin. Residual: httpx resets the read timeout per
+            # chunk, so a slow-drip server can stretch total wall time -
+            # a total-deadline watchdog is deferred R08 debt.
+            timeout=httpx.Timeout(
+                connect=10.0, read=self._timeout, write=10.0, pool=5.0
+            ),
             trust_env=not _is_loopback(url),
         ) as client:
             try:
                 response = client.post(url, json=payload, headers=headers)
             except httpx.HTTPError as exc:
-                # str(exc) may carry the URL, never the Authorization header.
+                # R03 (S2): closed phrase + correlation ID only - never
+                # the URL, never raw str(exc), never the key. The cause
+                # chain stays internal for debugging; str(exc) does not
+                # include it.
                 raise LLMTransportError(
-                    f"LLM endpoint unreachable at {url}: {exc}"
+                    f"LLM endpoint unreachable {_correlation_token()}"
                 ) from exc
         if response.status_code != 200:
+            # R03 (S2): the status is the stable closed phrase; the
+            # response body echo is gone - a gateway may echo secrets.
             raise LLMResponseError(
-                f"LLM endpoint returned HTTP {response.status_code}: "
-                f"{response.text[:200]}"
+                f"LLM endpoint returned HTTP {response.status_code} "
+                f"{_correlation_token()}"
             )
         try:
             body = response.json()
         except ValueError as exc:
             raise LLMResponseError(
-                f"LLM endpoint returned malformed JSON: {response.text[:200]}"
+                f"LLM endpoint returned malformed JSON {_correlation_token()}"
             ) from exc
         content = _extract_content(body)
         if not content:
-            raise LLMResponseError("LLM endpoint returned empty prose")
+            raise LLMResponseError(
+                f"LLM endpoint returned empty prose {_correlation_token()}"
+            )
         return content
 
 

@@ -17,6 +17,17 @@ deterministic template document, ``model="deterministic-template"``,
 ``status="fallback"``, and a warning naming the reason. The LLM never
 gates the product - it only ever improves the prose that survives every
 rejection layer.
+
+R03 sanitization boundary (S2): real upstream detail never reaches
+``_detail`` - ``briefing/llm.py`` now raises transport/response errors
+whose messages carry only a stable closed phrase plus a per-failure
+correlation ID (``corr=<32-hex>``), never the endpoint URL, the response
+body, or the raw upstream exception text. The correlation ID travels
+inside the sanitized exception detail quoted into the warning.
+``_detail``'s truncation stays as a defense-in-depth backstop (injected
+test exceptions still quote their detail, capped). The durable paid
+reservation wraps the real egress at the route (``api/briefing.py``);
+this module needs no reservation hook.
 """
 
 from __future__ import annotations
@@ -112,6 +123,10 @@ def compose_document(
 
 
 def _detail(exc: LLMError) -> str:
+    # Defense-in-depth backstop (R03/S2): real provider exceptions are
+    # already sanitized at the source (stable phrase + corr=<32-hex>,
+    # which travels inside this quoted detail); the cap still bounds any
+    # injected or legacy detail.
     text = str(exc)
     if len(text) > _MAX_WARNING_DETAIL:
         text = text[:_MAX_WARNING_DETAIL] + "..."

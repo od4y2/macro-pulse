@@ -5,7 +5,8 @@ Machine-readable sources of truth: `src/macropulse/db/models.py` (schema) and
 `bcc78be651f0` implements the schema on PostgreSQL 16 (docker-compose);
 `c9af6b543047` adds the S17 `refresh_runs` table; `f2a9c4e71b38` adds the U14
 `vintage_import_batches` table; `b7e3f1a9c2d4` adds the U15 `bis` value to the
-`source_system` enum (see the dated notes below).
+`source_system` enum; `a1b2c3d4e5f6` adds the R03 `briefing_paid_ledger`
+table (see the dated notes below).
 The S13 FastAPI service must implement the API contract below without
 changing response shapes; changes require a new decision entry.
 
@@ -35,7 +36,7 @@ the S06 pipeline (writing raw + normalized through them) and additionally
 writes its own `refresh_runs` audit rows — it adds no new observation tables
 or paths.
 
-## Tables (13)
+## Tables (14)
 
 | Table | Purpose | Key constraints |
 |---|---|---|
@@ -52,6 +53,7 @@ or paths.
 | briefing_claims | atomic claims with evidence refs | FK briefing_run; validated flag |
 | refresh_runs | one row per scheduled-refresh cycle (S17) | append-only lifecycle; outcomes JSON with closed reason vocabulary |
 | vintage_import_batches | one immutable row per deliberate ALFRED vintage-chain import (U14) | unique batch_key; per-vintage manifest JSON with payload sha256 + inserted row ids; status running/succeeded/failed |
+| briefing_paid_ledger | one durable reservation per authorized paid-generation attempt (R03) | unique (principal, idempotency_key); nullable FK briefing_runs; status reserved/completed/fallback/failed/pending_reconcile/released; integer minor-unit cost bounds; stored result document for idempotent replay |
 
 Dated note (S17, 2026-09-10): the twelfth table `refresh_runs` was added by
 migration `c9af6b543047` — the operational audit layer. It breaks no S03
@@ -88,6 +90,38 @@ update/delete); the pre-existing 8764-row store stays byte-identical
 CODE change: long-running API/Streamlit processes must be restarted to rebuild
 `Enum(*SOURCE_SYSTEMS)` / re-import the catalog (a stale process raises
 `LookupError: 'bis' is not among the defined enum values` → HTTP 500).
+
+Dated note (R03, 2026-12-17): the fourteenth table `briefing_paid_ledger`
+was added by additive migration `a1b2c3d4e5f6` (chain `b7e3f1a9c2d4` →
+`a1b2c3d4e5f6`, single head) — the durable paid-generation reservation
+ledger closing audit finding S1 (no authorization/quota/idempotency on
+`POST /briefing`). REASON: a cross-process guarantee that at most one
+real paid LLM call happens per (principal, idempotency_key), within
+concurrent-slot and global/per-principal UTC-day cost caps; an
+in-memory-only acceptance is forbidden (ARCHITECTURE_TARGET).
+COMPATIBILITY: additive only — no S03 observation/provenance column,
+table, index or enum is altered (the non-ledger schema was verified
+byte-identical before/after on the disposable cluster); the nullable
+`briefing_run_id` FK references `briefing_runs.id` (BigInteger,
+explicitly typed in the model to match the migration publication).
+LOCKING: `pg_advisory_xact_lock` (global day key, then principal day
+key — fixed order) serializes reservations; `UNIQUE(principal,
+idempotency_key)` is the durable dedup backstop; finalize-once uses a
+`FOR UPDATE` row lock; the reservation transaction COMMITS BEFORE any
+network egress. UPGRADE: `alembic upgrade head` (transactional DDL);
+re-upgrade is a no-op; two concurrent upgrades converge cleanly (one
+winner). RECOVERY/ROLLBACK: `downgrade -1` drops the three indexes and
+the table, restoring the pre-R03 schema exactly (digest-verified).
+OLD-CODE COMPAT: pre-R03 code never reads the table, so both upgrade
+and downgrade are safe for the old code path. Verified ONLY within the
+run's guarded disposable cluster (88-check migration matrix ALL_TRUE:
+revision identity, additive-only, idempotency, publication consistency
+incl. types/nullables/PK/unique/FK/indexes, exact downgrade reversal,
+concurrent-upgrade convergence); NOT applied to any pre-existing
+environment (separate explicit authorization required). Known
+pre-existing debt (untouched by R03, recorded for the R05 handoff):
+`briefing_claims.briefing_run_id` is inferred Integer in the model while
+the initial migration published BigInteger.
 
 Governance enforced at the schema level:
 

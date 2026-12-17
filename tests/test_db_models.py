@@ -34,6 +34,11 @@ def test_all_core_entities_present() -> None:
         # f2a9c4e71b38, docs/DatabaseContract.md updated with it. No existing
         # table is altered; the 12 S03/S17 core entities above are unchanged.
         "vintage_import_batches",
+        # 14th table, added by R03 (durable paid-generation reservation
+        # ledger, audit S1); additive migration a1b2c3d4e5f6,
+        # docs/DatabaseContract.md updated with it. No existing table is
+        # altered; the 13 S03/S17/U14 core entities above are unchanged.
+        "briefing_paid_ledger",
     }
     assert set(Base.metadata.tables) == expected
 
