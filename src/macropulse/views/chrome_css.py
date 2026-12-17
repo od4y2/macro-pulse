@@ -13,6 +13,19 @@ chart-mode entry at 390px. The pass only ADDS rules: every first-round
 rule below is preserved verbatim, and where a value is tightened the
 later declaration wins by cascade order (noted inline).
 
+U16.3 DESIGN refresh (2026-12-16, prompts/MacroPulse_Review/DESIGN.md):
+the chrome tokens now carry the DESIGN palette and config.toml sets a
+16px root. Metric values are 1.75rem (= 28px) with tabular digits, metric
+labels 0.875rem (= 14px); at <= 480px every column STACKS to one (metric
+cards 1-col, controls/charts full-width, no app-level horizontal scroll)
+and tap targets are >= 2.75rem (= 44px). Like the U16 pass, this only
+ADDS rules: earlier declarations are preserved verbatim and later ones
+win by cascade order. No st.metric/st.caption DOM or values change -
+CSS only restyles what Streamlit already renders. The Overview card
+stack (st.container(key="overview-cards")) gets a tighter 0.25rem rhythm
+so the four dated cards stay above the 1440x900 fold at the 16px root;
+the global rules are untouched.
+
 Selector policy (user constraints, 2026-11-01):
 
 - Only stable hooks: Streamlit ``data-testid`` attributes (including the
@@ -40,6 +53,13 @@ from macropulse.views.theme import (
     INK_SECONDARY,
     SELECTED,
 )
+
+
+def _rgba(hex_color: str, alpha: float) -> str:
+    """Token hex -> CSS ``rgba()``, so hover washes stay token-derived."""
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i : i + 2], 16) for i in (0, 2, 4))
+    return f"rgba({r}, {g}, {b}, {alpha})"
 
 
 def dashboard_css() -> str:
@@ -271,6 +291,100 @@ h1 {{
   [data-testid="stMarkdownContainer"] {{
     overflow-wrap: anywhere;
   }}
+}}
+
+/* --- U16.3 DESIGN refresh: 16px root, tabular values, 1-col mobile ------------ */
+/* DESIGN.md metric values are 28-36px: 1.75rem = 28px at the 16px root
+   (config.toml baseFontSize). Tabular digits keep value columns aligned.
+   The U16 1.375rem rule above is preserved verbatim; this later
+   declaration wins by cascade order. The native sans metric face and
+   all st.metric DOM / values are untouched - CSS only restyles. */
+[data-testid="stMetricValue"] {{
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+}}
+
+/* DESIGN.md labels are 14px: 0.875rem at the 16px root. Overrides the
+   U16 0.8125rem above by cascade order. */
+[data-testid="stMetricLabel"] [data-testid="stMarkdownContainer"] {{
+  font-size: 0.875rem;
+}}
+
+/* The Remove-chip hover wash follows the refreshed ACCENT token (the
+   first-round rgba above is preserved verbatim; this later declaration
+   wins by cascade order). */
+[data-testid="stMultiSelectTagsContainer"] button[aria-label^="Remove"]:hover {{
+  background-color: {_rgba(ACCENT, 0.12)};
+}}
+
+/* --- U16.3 narrow screens: stack columns, full-width controls/charts ---------- */
+/* DESIGN.md mobile contract: metric cards STACK to one column, controls
+   and charts go full-width, and the app never scrolls horizontally.
+   Streamlit columns are flex children of stHorizontalBlock; stacking the
+   block and giving each column a full basis/max-width does it through
+   stable testid hooks only (no positional selectors, no generated
+   classes, nothing hidden). The U16 480px block above is preserved;
+   this later block wins where they overlap. Wide labeled tables keep
+   their native local scroll. */
+@media (max-width: 480px) {{
+  [data-testid="stHorizontalBlock"] {{
+    flex-direction: column;
+  }}
+
+  [data-testid="stColumn"] {{
+    flex-basis: 100%;
+    max-width: 100%;
+  }}
+
+  /* 28px metric values hold on mobile - the stacked full-width cards
+     have the room (DESIGN floor is 28px). Overrides the U16 1.25rem
+     shrink above by cascade order. */
+  [data-testid="stMetricValue"] {{
+    font-size: 1.75rem;
+  }}
+
+  /* >=44px tap targets (2.75rem at the 16px root) on radio options and
+     the other native controls; nothing is hidden or re-DOMed. */
+  [data-testid="stRadio"] [role="radiogroup"] label {{
+    min-height: 2.75rem;
+    align-items: center;
+  }}
+
+  [data-testid="stButton"] button,
+  [data-testid="stDownloadButton"] button,
+  [data-testid="stSelectbox"] [role="combobox"],
+  [data-testid="stMultiSelect"] [role="combobox"],
+  [data-testid="stTab"],
+  [data-testid="stExpander"] summary {{
+    min-height: 2.75rem;
+  }}
+
+  /* Long unbroken text (metric values, sparkline glyphs, source URLs)
+     wraps instead of forcing horizontal page scroll. */
+  [data-testid="stMetricValue"],
+  [data-testid="stMetricLabel"],
+  [data-testid="stCaptionContainer"],
+  [data-testid="stMarkdownContainer"] {{
+    overflow-wrap: anywhere;
+  }}
+}}
+
+/* --- U16.3 fold fix: compact Overview card stack (add-only) ------------------ */
+/* The DESIGN 16px root + 28px tabular values are taller than the U16 15px
+   chrome. The Overview snapshot keeps all four cards + date captions above
+   the 1440x900 fold by tightening ONLY the keyed card container's rhythm
+   (0.25rem = 4px); the global 0.5rem rule above is preserved verbatim and
+   every other page keeps it. The sparkline + provider link share one row
+   inside each card (dashboard.py), so the stack is metric / date caption /
+   spark+link. Stable keyed-container hook only - no positional selectors,
+   nothing hidden. */
+.st-key-overview-cards[data-testid="stVerticalBlock"],
+.st-key-overview-cards [data-testid="stVerticalBlock"] {{
+  gap: 0.25rem;
+}}
+
+.st-key-overview-cards [data-testid="stHorizontalBlock"] {{
+  gap: 0.5rem;
 }}
 """
 

@@ -128,6 +128,22 @@
  *     mobile section renders indexed account with no horizontal overflow.
  *     All nine earlier sessions still run; no assertion is weakened.
  *
+ * U16.3 extension (Overview Redesign) - the changed flow, on REAL data:
+ *   - ONE u163-overview-layout session: the compact Overview header status
+ *     line (served count / human provider names / freshness cue, no raw field
+ *     codes), the four headline cards + their period captions measured from
+ *     the LIVE render at 1440x900 (all four bottoms above the fold at
+ *     scrollTop 0, rendered fonts recorded), no value clipping or horizontal
+ *     overflow at 1366x768 (the prompt's fold target is 1440x900), and a
+ *     390x844 mobile pass (cards stacked one column
+ *     at full width, first card value + period in the viewport, no app-level
+ *     horizontal overflow). USA -> BRA -> USA via the Economy selector, a
+ *     Research lab visit and return, then the displayed rounded GDP card
+ *     value reconciled against the Country table's FULL-precision raw value
+ *     (2-decimal rounding, same period). A request recorder proves zero paid
+ *     generation calls and no duplicate /observations fetch. All 19 earlier
+ *     core sessions and every pin are kept unchanged.
+ *
  * The AI briefing tab is inspected only - "Generate briefing" is NEVER
  * clicked (no paid LLM generation during smoke).
  *
@@ -153,7 +169,7 @@
  *              db-sentinel session: expand the Provenance "Database sentinel"
  *              panel and assert alias / normalized count / alembic head from
  *              PINS.sentinel plus the sanitization contract. Off by default;
- *              the 19 core sessions and their pass gate are unchanged.)
+ *              the 20 core sessions and their pass gate are unchanged.)
  * Exit code: 0 = smoke passed, 1 = smoke failed, 2 = environment/app unreachable.
  */
 "use strict";
@@ -379,7 +395,7 @@ function loadPins() {
   return merge(DEFAULT_PINS, raw);
 }
 const PINS = loadPins();
-// U16.2 sentinel-panel session gate (default OFF; the 19 core sessions unchanged).
+// U16.2 sentinel-panel session gate (default OFF; the 20 core sessions unchanged).
 const SENTINEL = process.env.MACROPULSE_SMOKE_SENTINEL === "1";
 
 // U07: the Research lab tab is inserted after Comparison view, before Provenance
@@ -1553,11 +1569,15 @@ const COUNTRY_COLORS = {
   ZAF: "#b8912a", MEX: "#17a6b3",
 };
 
-// The sequential heatmap scale (views/theme.py HEATMAP_COLORSCALE): existing
-// validated chrome tokens, light -> dark; the lowest stop is visibly tinted
-// against the white plot surface so a real 0.0 never reads as a blank cell.
+// The sequential heatmap scale (views/theme.py HEATMAP_COLORSCALE): chrome
+// tokens, light -> dark; the lowest stop is visibly tinted against the white
+// plot surface so a real 0.0 never reads as a blank cell. U16.3 DESIGN refresh:
+// SELECTED -> BORDER -> ACCENT -> ACCENT_HOVER (the refresh made INK_SECONDARY
+// darker than ACCENT, so the dark end runs ACCENT -> ACCENT_HOVER to stay
+// strictly light-to-dark in one blue family). The pin tracks the verified new
+// tokens exactly - the strict full-ramp equality assertion is unchanged.
 const HEATMAP_COLORSCALE = [
-  [0.0, "#EAF0FA"], [1 / 3, "#DCE2EA"], [2 / 3, "#526174"], [1.0, "#2457A7"],
+  [0.0, "#E7EEF7"], [1 / 3, "#D8DEE7"], [2 / 3, "#1956A3"], [1.0, "#134A8C"],
 ];
 
 // Contract 2 exact texts (views/labels.py) - asserted verbatim via normText.
@@ -5681,13 +5701,421 @@ async function runU16Session(browser, name) {
   };
 }
 
+// --- U16.3: Overview layout legibility (fold at two desktop sizes, mobile ----
+// stack, rounded-card vs raw-table reconciliation, request neutrality).
+
+// The 13 ordered Country-table display headers (column_config labels; the
+// freshness table below it has no "Period"/"Value", so this signature is
+// unique). Structural app contract, not a dataset pin.
+const U163_COUNTRY_TABLE_HEADERS = [
+  "Indicator code", "Period", "Value", "Unit", "Frequency", "Vintage",
+  "Evidence", "Quality", "Source", "Role", "Released", "Retrieved", "Missing reason",
+];
+
+// U16.3 layout measurement: the four VISIBLE Overview headline cards with
+// their rendered boxes, fonts (getComputedStyle) and period captions, at the
+// CURRENT viewport. Resets BOTH scroll containers (window + stMain) to the
+// top first, so the desktop fold assertions are measured at scrollTop 0 -
+// never a scrolled position masquerading as the first screen. The period
+// caption is the first date-leading stCaptionContainer in the SAME stColumn
+// as the metric (the sparkline/source captions never lead with a date).
+async function overviewCardBoxes(page) {
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    const main = document.querySelector('[data-testid="stMain"]');
+    if (main) main.scrollTop = 0;
+  });
+  await page.waitForTimeout(600);
+  return page.evaluate(() => {
+    const vis = (el) => el.getClientRects().length > 0;
+    const box = (el) => {
+      const r = el.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), width: Math.round(r.width) };
+    };
+    const metrics = [...document.querySelectorAll('[data-testid="stMetric"]')].filter(vis);
+    const cards = metrics.map((el) => {
+      const valueEl = el.querySelector('[data-testid="stMetricValue"]');
+      const labelEl = el.querySelector('[data-testid="stMetricLabel"]');
+      const col = el.closest('[data-testid="stColumn"]');
+      const parent = col ? col.parentElement : null;
+      const caps = col ? [...col.querySelectorAll('[data-testid="stCaptionContainer"]')].filter(vis) : [];
+      const periodEl = caps.find((c) => /^\d{4}-\d{2}-\d{2}/.test((c.textContent || "").trim()));
+      const vs = valueEl ? getComputedStyle(valueEl) : null;
+      const ls = labelEl ? getComputedStyle(labelEl) : null;
+      // Clipping: any rendered value node whose content overflows its box.
+      let clipped = false;
+      if (valueEl) {
+        for (const n of [valueEl, ...valueEl.querySelectorAll("*")]) {
+          if (n.clientWidth > 0 && n.scrollWidth > n.clientWidth) clipped = true;
+        }
+      }
+      return {
+        label: labelEl ? (labelEl.textContent || "").trim() : "",
+        valueText: valueEl ? (valueEl.textContent || "").trim() : "",
+        metric: box(el),
+        value: valueEl ? box(valueEl) : null,
+        valueFontSize: vs ? vs.fontSize : null,
+        valueFontFamily: vs ? vs.fontFamily : null,
+        labelFontSize: ls ? ls.fontSize : null,
+        clipped,
+        periodText: periodEl ? (periodEl.textContent || "").trim() : null,
+        period: periodEl ? box(periodEl) : null,
+        column: col ? box(col) : null,
+        columnParentWidth: parent ? Math.round(parent.getBoundingClientRect().width) : null,
+      };
+    });
+    const main = document.querySelector('[data-testid="stMain"]');
+    return {
+      vw: window.innerWidth,
+      vh: window.innerHeight,
+      windowScrollY: Math.round(window.scrollY),
+      mainScrollTop: main ? Math.round(main.scrollTop) : null,
+      cards,
+    };
+  });
+}
+
+// All four cards (metric AND value AND period caption) fully above the fold
+// at scrollTop 0, with a rendered (nonzero) value font. No tolerance slack.
+function assertCardsAboveFold(data, scope) {
+  if (data.cards.length !== 4)
+    throw new Error(`${scope}: expected 4 visible headline cards, saw ${data.cards.length}`);
+  if (data.windowScrollY !== 0 || (data.mainScrollTop !== null && data.mainScrollTop !== 0))
+    throw new Error(`${scope}: fold measured at a scrolled position (window ${data.windowScrollY} / main ${data.mainScrollTop})`);
+  for (const c of data.cards) {
+    if (!(c.metric.top >= 0 && c.metric.bottom <= data.vh))
+      throw new Error(`${scope}: card "${c.label}" bottom ${c.metric.bottom} below the ${data.vh}px fold`);
+    if (!c.value || !(c.value.top >= 0 && c.value.bottom <= data.vh))
+      throw new Error(`${scope}: card "${c.label}" value not fully above the ${data.vh}px fold`);
+    if (!c.valueFontSize || !(parseFloat(c.valueFontSize) > 0))
+      throw new Error(`${scope}: card "${c.label}" value has no rendered font size`);
+    if (!c.period) throw new Error(`${scope}: card "${c.label}" period caption not found`);
+    if (!(c.period.top >= 0 && c.period.bottom <= data.vh))
+      throw new Error(`${scope}: card "${c.label}" period caption below the ${data.vh}px fold`);
+  }
+}
+
+// The U16.3 compact header status line: served count derived from the SAME
+// pins as the cards (unavailable counted out), human provider names, the
+// closed freshness vocabulary - and NEVER a raw field code.
+async function assertStatusLine(page, cards, observations, scope) {
+  const caps = (await visibleCaptions(page)).map(normText);
+  const line = caps.find((t) => /\d+ of 4 headline series · .+ · freshness: /.test(t));
+  if (!line) throw new Error(`${scope}: overview status line missing among visible captions`);
+  const served = cards.filter((c) => c.value !== "Unavailable").length;
+  if (!line.startsWith(`${served} of 4 headline series`))
+    throw new Error(`${scope}: status line "${line}" does not start with "${served} of 4 headline series"`);
+  if (!/freshness: (current|lagging|no data|n\/a)$/.test(line))
+    throw new Error(`${scope}: status line freshness cue outside the closed vocabulary: "${line}"`);
+  for (const raw of ["world_bank", "fred", "gdp_real_growth", "cpi_inflation", "unemployment_rate", "policy_rate", "FEDFUNDS", "NY.GDP", "FP.CPI", "SL.UEM"]) {
+    if (line.includes(raw)) throw new Error(`${scope}: raw field code "${raw}" leaked into the status line`);
+  }
+  observations.push({ u163StatusLine: { scope, line, served } });
+  log(`u163 status line (${scope}): ${line}`);
+}
+
+// Narrow the Country view's Indicators multiselect to ONE series so the raw
+// table carries the same headline figure. Clear-all first (the default is the
+// survey series), then pick the option; readiness is CONTENT-based (the keyed
+// Country chart must carry the series title), never a fixed sleep alone.
+async function selectCountryIndicatorOnly(page, label) {
+  const root = page.locator('[data-testid="stMultiSelect"]')
+    .filter({ hasText: "Indicators (one for the chart" }).first();
+  await root.waitFor({ timeout: STEP_TIMEOUT });
+  const clear = root.locator('[aria-label="Clear all"]').first();
+  if (await clear.isVisible().catch(() => false)) {
+    await clear.click({ timeout: 10_000 });
+    await page.waitForFunction(() => {
+      const r = [...document.querySelectorAll('[data-testid="stMultiSelect"]')]
+        .find((x) => (x.textContent || "").includes("Indicators (one for the chart"));
+      return r && r.querySelectorAll("[data-tag]").length === 0;
+    }, { timeout: STEP_TIMEOUT });
+    await page.waitForTimeout(1500);
+  }
+  const input = root.locator("input").first();
+  const options = page.locator('[role="option"]');
+  // Retry the open: a click landing mid-rerun can be swallowed (U05 lesson).
+  let opened = false;
+  for (let attempt = 0; attempt < 6 && !opened; attempt++) {
+    await input.click({ timeout: 10_000 });
+    opened = await options.first().waitFor({ state: "visible", timeout: 4_000 }).then(() => true, () => false);
+  }
+  if (!opened) throw new Error(`Indicators multiselect did not open for "${label}"`);
+  await options.filter({ hasText: label }).first().click();
+  await page.waitForFunction((lbl) => {
+    const el = document.querySelector(".st-key-country-view-chart .js-plotly-plot");
+    if (!el || !el.layout || !el.layout.title) return false;
+    return ((el.layout.title.text || "").replace(/<[^>]+>/g, " ")).includes(lbl);
+  }, label, { timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1500);
+  // Close the options popover: Streamlit's multiselect keeps it OPEN after a
+  // selection, and the overlay intercepts the next tab click (u163 step 7
+  // lesson: evaluate-only grid reads never dismiss it). Escape dismisses the
+  // popover without changing the selection - interaction hygiene only, no
+  // assertion touched.
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  const exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error(`stException after Country indicator switch to "${label}"`);
+  log(`country indicator narrowed to: ${label}`);
+}
+
+// glide-data-grid virtualizes ROWS too (~12-row accessibility window): the
+// latest GDP row is the LAST of 66, so scroll the country grid's .dvn-scroller
+// to the BOTTOM before readGridByHeaders' horizontal column sweep. The grid
+// is identified by its visible "Indicator code"/"Period"/"Value" headers (the
+// freshness table has no Period/Value; other tabs' grids are hidden).
+async function scrollCountryGridToBottom(page) {
+  const scrolled = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (const df of document.querySelectorAll('[data-testid="stDataFrame"]')) {
+      if (df.getClientRects().length === 0) continue;
+      const grid = df.querySelector('[role="grid"]');
+      if (!grid) continue;
+      const headers = [...grid.querySelectorAll('[role="columnheader"]')].map((h) => (h.textContent || "").trim());
+      if (!(headers.includes("Indicator code") && headers.includes("Period") && headers.includes("Value"))) continue;
+      const scroller = df.querySelector(".dvn-scroller");
+      if (!scroller) return { found: true, scrolled: false };
+      scroller.scrollTop = scroller.scrollHeight;
+      scroller.dispatchEvent(new Event("scroll"));
+      await sleep(500); // let glide re-render the accessibility row window
+      return { found: true, scrolled: true, scrollTop: Math.round(scroller.scrollTop), scrollHeight: Math.round(scroller.scrollHeight) };
+    }
+    return { found: false };
+  });
+  if (!scrolled.found)
+    throw new Error("u163: country table (Indicator code/Period/Value) not found among visible dataframes");
+  return scrolled;
+}
+
+// U16.3 changed-flow session on REAL data: the compact status line, the four
+// headline cards + dates measured from the LIVE render at 1440x900 (scrollTop
+// 0, rendered fonts), no clipping / no horizontal overflow at 1366x768 (the
+// prompt's fold target is 1440x900, asserted at full strength in steps 1/6
+// and by the u16 session), the 390x844
+// one-column mobile stack with the first card readable and no app-level
+// horizontal overflow, USA->BRA->USA via the Economy selector, a Research lab
+// visit and return, and the displayed rounded GDP card value reconciled
+// against the Country table's FULL-precision raw value at the SAME period.
+// A request recorder proves zero paid generation calls and no duplicate
+// /observations fetch. Briefing inspected only (no paid generation).
+async function runU163Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  const obsRequests = [];
+  const paidRequests = [];
+  page.on("request", (r) => {
+    const url = r.url();
+    if (url.includes("/observations")) obsRequests.push({ method: r.method(), url });
+    if (r.method() === "POST" && (url.includes("/briefing") || url.includes("/generate")))
+      paidRequests.push({ method: r.method(), url });
+  });
+
+  log(`session ${name} (u163-overview-layout): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+
+  // --- (1) Entry: Overview selected, four USA cards + dates, native summary,
+  // compact status line, and the LIVE fold measurement at 1440x900.
+  await page.waitForFunction(
+    (n) => document.querySelectorAll('[role="tab"]').length >= n,
+    TABS.length + 1,
+    { timeout: STEP_TIMEOUT }
+  );
+  await assertOverviewActive(page, "u163-entry", USA_CARDS[0].value, observations);
+  await assertTextSummary(page, OVERVIEW_TAB, observations, { requireValue: true });
+  await assertOverviewCards(page, "u163-USA", USA_CARDS, observations);
+  await assertStatusLine(page, USA_CARDS, observations, "u163-USA");
+  const desk = await overviewCardBoxes(page);
+  assertCardsAboveFold(desk, "u163-fold-1440");
+  observations.push({ u163Fold1440: desk });
+  await fullShot(page, `${name}-fold-1440x900`, shots);
+  steps.push("overview-usa-cards-dates-status-line-fold-1440x900");
+
+  // --- (2) USA -> BRA -> USA via the Economy selector (pins unchanged; BRA
+  // policy rate stays the explicit Unavailable card, served count 3 of 4).
+  await selectEconomy(page, "BRA");
+  await assertOverviewCards(page, "u163-BRA", BRA_CARDS, observations);
+  await assertStatusLine(page, BRA_CARDS, observations, "u163-BRA");
+  steps.push("bra-switch-unavailable-policy-status-3-of-4");
+  await selectEconomy(page, "USA");
+  await assertOverviewCards(page, "u163-USA-restored", USA_CARDS, observations);
+  steps.push("usa-restored");
+  if (paidRequests.length)
+    throw new Error(`u163: ${paidRequests.length} paid request(s) during Overview navigation`);
+
+  // --- (3) Research lab visit and return (Overview state kept).
+  await clickTab(page, RESEARCH_TAB, `${name}-research`, shots, observations, { checkSummary: true });
+  await page.getByRole("tab", { name: OVERVIEW_TAB }).click();
+  await page.waitForTimeout(1500);
+  await assertOverviewActive(page, "u163-return-from-research", USA_CARDS[0].value, observations);
+  steps.push("return-from-research-lab");
+
+  // --- (4) 1366x768 per the prompt: all four cards present, no value
+  // clipping, no app-level horizontal overflow. (The prompt's fold target is
+  // 1440x900 - asserted at full strength in steps 1 and 6 and by the u16
+  // session; at 768 the pinned legend/group-map/tab-bar/native summary sit
+  // above the cards, so a full fold there is not the contract.)
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(1200);
+  const mid = await overviewCardBoxes(page);
+  if (mid.cards.length !== 4)
+    throw new Error(`u163 1366: expected 4 cards, saw ${mid.cards.length}`);
+  for (const c of mid.cards) {
+    if (c.clipped)
+      throw new Error(`u163 1366: card "${c.label}" value clipped (scrollWidth > clientWidth)`);
+  }
+  const midOverflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  if (midOverflow.scrollWidth > midOverflow.innerWidth)
+    throw new Error(`u163 1366 horizontal overflow: ${JSON.stringify(midOverflow)}`);
+  observations.push({ u163NoClipping1366: mid });
+  await fullShot(page, `${name}-no-clipping-1366x768`, shots);
+  steps.push("1366x768-no-clipping");
+
+  // --- (5) Mobile 390x844: one-column full-width stack, first card value +
+  // period in the viewport, no app-level horizontal overflow.
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1500);
+  const mob = await overviewCardBoxes(page);
+  if (mob.cards.length !== 4)
+    throw new Error(`u163 mobile: expected 4 cards, saw ${mob.cards.length}`);
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  if (overflow.scrollWidth > overflow.innerWidth)
+    throw new Error(`u163 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  for (const c of mob.cards) {
+    if (!c.column || c.columnParentWidth === null)
+      throw new Error(`u163 mobile: card "${c.label}" has no stColumn box`);
+    if (c.column.width < 0.9 * c.columnParentWidth)
+      throw new Error(`u163 mobile: card "${c.label}" column ${c.column.width}px not full width (parent ${c.columnParentWidth}px)`);
+  }
+  const stacked = [...mob.cards].sort((a, b) => a.column.top - b.column.top);
+  for (let i = 1; i < stacked.length; i++) {
+    if (stacked[i].column.top < stacked[i - 1].column.bottom - 2)
+      throw new Error(`u163 mobile: cards not stacked one column ("${stacked[i - 1].label}" bottom ${stacked[i - 1].column.bottom} vs "${stacked[i].label}" top ${stacked[i].column.top})`);
+  }
+  const firstAtTop = !!(mob.cards[0].value && mob.cards[0].period &&
+    mob.cards[0].value.top >= 0 && mob.cards[0].value.bottom <= mob.vh &&
+    mob.cards[0].period.top >= 0 && mob.cards[0].period.bottom <= mob.vh);
+  await page.locator('[data-testid="stMetric"]:visible').first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const first = await page.evaluate(() => {
+    const vis = (el) => el.getClientRects().length > 0;
+    const m = [...document.querySelectorAll('[data-testid="stMetric"]')].filter(vis)[0];
+    const v = m.querySelector('[data-testid="stMetricValue"]');
+    const col = m.closest('[data-testid="stColumn"]');
+    const p = [...col.querySelectorAll('[data-testid="stCaptionContainer"]')].filter(vis)
+      .find((c) => /^\d{4}-\d{2}-\d{2}/.test((c.textContent || "").trim()));
+    const b = (el) => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; };
+    return {
+      vh: window.innerHeight,
+      label: (m.querySelector('[data-testid="stMetricLabel"]').textContent || "").trim(),
+      value: b(v),
+      period: p ? b(p) : null,
+    };
+  });
+  if (!(first.value.top >= 0 && first.value.bottom <= first.vh))
+    throw new Error(`u163 mobile: first card value not in the viewport: ${JSON.stringify(first)}`);
+  if (!first.period || !(first.period.top >= 0 && first.period.bottom <= first.vh))
+    throw new Error(`u163 mobile: first card period caption not in the viewport: ${JSON.stringify(first)}`);
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("u163: stException on mobile Overview");
+  observations.push({
+    u163Mobile: { viewport: MOBILE, ...overflow, stackedOneColumn: true, firstCardVisibleAtTop: firstAtTop, firstCard: first, stExceptionWidgets: mobExc },
+  });
+  await fullShot(page, `${name}-mobile-390x844`, shots);
+  steps.push("mobile-stacked-one-column-first-card-visible-no-overflow");
+
+  // --- (6) Rounded card vs FULL-precision Country table (same period). The
+  // displayed GDP number is read from the LIVE Overview DOM; the raw value
+  // from the Country table's last row (rows sort by indicator, period).
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(1200);
+  const restored = await overviewCardBoxes(page);
+  assertCardsAboveFold(restored, "u163-fold-1440-restored");
+  const gdpCard = restored.cards.find((c) => c.label === USA_CARDS[0].label);
+  if (!gdpCard) throw new Error("u163: GDP headline card not found for reconciliation");
+  const numMatch = gdpCard.valueText.match(/^-?\d+(?:\.\d+)?/);
+  if (!numMatch) throw new Error(`u163: GDP card value "${gdpCard.valueText}" has no leading number`);
+  const displayed = Number(numMatch[0]);
+  const cardPeriod = (gdpCard.periodText || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cardPeriod))
+    throw new Error(`u163: GDP card period caption missing: "${gdpCard.periodText}"`);
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+  await selectCountry(page, "USA");
+  await selectCountryIndicatorOnly(page, "Real GDP growth");
+  const gridScroll = await scrollCountryGridToBottom(page);
+  const grid = await readGridByHeaders(page, U163_COUNTRY_TABLE_HEADERS, "u163-country-table");
+  const row = grid.rows.find((r) => r[0] === "gdp_real_growth" && r[1] === cardPeriod);
+  if (!row)
+    throw new Error(`u163: Country table has no gdp_real_growth row at ${cardPeriod} (rows=${grid.rows.length}, ariaRowCount=${grid.ariaRowCount})`);
+  const rawText = row[2];
+  const raw = Number(rawText);
+  if (!Number.isFinite(raw))
+    throw new Error(`u163: Country table raw value "${rawText}" is not a number`);
+  const rounded = Math.round(raw * 100) / 100;
+  if (rounded !== displayed)
+    throw new Error(`u163: rounded table value ${rounded} != displayed card value ${displayed} (raw "${rawText}")`);
+  if (raw !== rounded && rawText === String(rounded))
+    throw new Error(`u163: Country table value pre-rounded to "${rawText}" (full precision required)`);
+  observations.push({
+    u163CardTableReconcile: { period: cardPeriod, displayed, raw: rawText, rounded, gridScroll, ariaRowCount: grid.ariaRowCount },
+  });
+  await fullShot(page, `${name}-country-table-reconciled`, shots);
+  steps.push("rounded-card-reconciled-to-full-precision-country-table");
+
+  // --- (7) Briefing inspected only; request neutrality for the WHOLE session.
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  const dupCounts = {};
+  for (const r of obsRequests) {
+    const k = `${r.method} ${r.url}`;
+    dupCounts[k] = (dupCounts[k] || 0) + 1;
+  }
+  const duplicates = Object.entries(dupCounts).filter(([, n]) => n > 1);
+  if (duplicates.length)
+    throw new Error(`u163: duplicate /observations requests: ${JSON.stringify(duplicates)}`);
+  if (paidRequests.length)
+    throw new Error(`u163: ${paidRequests.length} paid generation request(s) without a click`);
+  observations.push({
+    u163Requests: { observations: obsRequests.length, duplicateObservations: duplicates.length, paid: paidRequests.length },
+  });
+  steps.push("briefing-inspected-only-zero-paid-no-duplicate-observations");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u163-overview-layout",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // U16.2 ADDITIVE session (env-gated, default OFF): the sanitized database
 // sentinel panel at the BOTTOM of the Provenance tab. Expands the "Database
 // sentinel" expander, asserts the operator alias plus (when pinned non-null)
 // the normalized-observation count and the alembic head, and verifies the
 // sanitization contract (no connection URL, no password, host TAIL only, no
 // degraded-unavailable note). Collapses the panel again afterwards. With
-// MACROPULSE_SMOKE_SENTINEL unset this session never runs and the 19 core
+// MACROPULSE_SMOKE_SENTINEL unset this session never runs and the 20 core
 // sessions + their pass gate are unchanged.
 async function runSentinelSession(browser, name) {
   const context = await browser.newContext({ viewport: DESKTOP });
@@ -5867,6 +6295,15 @@ function sessionPassed(r) {
     // research results-before-tables with byte-identical exports, the collapsed
     // provenance full-vintage table, and a blocked-Plotly-bundle fallback check.
     results.push(await runU16Session(browser, "u16-dashboard-ux"));
+    // U16.3: the Overview-layout legibility changed flow on real data — the
+    // compact status line (served count / human providers / freshness cue, no
+    // raw codes), four cards + dates measured live above the fold at 1440x900
+    // (scrollTop 0, rendered fonts) and 1366x768 (no clipping), the 390x844
+    // one-column mobile stack with the first card readable and no horizontal
+    // overflow, USA->BRA->USA + Research lab return, the rounded GDP card
+    // reconciled to the Country table's full-precision raw value, and request
+    // neutrality (zero paid calls, no duplicate /observations fetch).
+    results.push(await runU163Session(browser, "u163-overview-layout"));
     // U16.2 ADDITIVE (env-gated, default OFF): the sanitized DB sentinel panel.
     if (SENTINEL) results.push(await runSentinelSession(browser, "db-sentinel"));
   } catch (err) {
@@ -5888,8 +6325,8 @@ function sessionPassed(r) {
         `passed=${ok}`
     );
   }
-  if (results.length < 19) failed = true; // a session never completed
-  if (SENTINEL && results.length < 20) failed = true; // the gated sentinel session never completed
+  if (results.length < 20) failed = true; // a session never completed
+  if (SENTINEL && results.length < 21) failed = true; // the gated sentinel session never completed
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -5916,6 +6353,7 @@ function sessionPassed(r) {
     u14Gdpc1Flow: results.some((r) => r.mode === "u14-gdpc1"),
     u15GdpRatesFlow: results.some((r) => r.mode === "u15-gdp-rates"),
     u16DashboardUxFlow: results.some((r) => r.mode === "u16-dashboard-ux"),
+    u163OverviewLayoutFlow: results.some((r) => r.mode === "u163-overview-layout"),
     sentinelPanel: results.some((r) => r.mode === "db-sentinel"),
     pinsFile: process.env.MACROPULSE_SMOKE_PINS || null,
     entryTab: OVERVIEW_TAB,

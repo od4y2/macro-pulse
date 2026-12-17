@@ -1,0 +1,32 @@
+U16.3 acceptance: 30 passed, 0 failed
+  PASS pure import (no streamlit/plotly) — fresh subprocess clean
+  PASS stable id: registry.ids() == ('overview',)
+  PASS descriptor default + namespace + order
+  PASS capabilities ⊆ KNOWN_CAPABILITIES
+  PASS loader/fallback callable
+  PASS duplicate id rejected
+  PASS unsupported transform rejected
+  PASS invalid id '' rejected
+  PASS invalid id 123 rejected
+  PASS USA result is FeatureResult
+  PASS USA feature_id stable
+  PASS USA four cards in HEADLINE order
+  PASS USA gdp_real_growth pin 2.16@2025-01-01 -0.63 pp — got 2.16@2025-01-01 -0.63 pp (down)
+  PASS USA cpi_inflation pin 2.95@2024-01-01 -1.17 pp — got 2.95@2024-01-01 -1.17 pp (down)
+  PASS USA unemployment_rate pin 4.2@2025-01-01 +0.18 pp — got 4.2@2025-01-01 +0.18 pp (up)
+  PASS USA policy_rate pin 3.63@2026-08-01 0 pp — got 3.63@2026-08-01 0 pp (unchanged)
+  PASS USA mixed dates labeled — dates=['2025-01-01', '2024-01-01', '2025-01-01', '2026-08-01']
+  PASS USA no exclusions / no warnings
+  PASS USA parameters carry the canonical query
+  PASS USA text_summary non-empty (component-free fallback)
+  PASS BRA four cards, order preserved (missing does not displace)
+  PASS BRA policy_rate Unavailable (named reason, not zero) — No observations served for this economy. The catalog covers USA only.
+  PASS BRA exclusions == ['policy_rate']
+  PASS BRA one warning naming the unavailable series
+  PASS BRA gdp_real_growth still ok
+  PASS BRA cpi_inflation still ok
+  PASS BRA unemployment_rate still ok
+  PASS header status names served count — 4 of 4 headline series · World Bank + FRED · freshness: n/a
+  PASS header status has no raw field codes — 4 of 4 headline series · World Bank + FRED · freshness: n/a
+  PASS header uses human provider names — 4 of 4 headline series · World Bank + FRED · freshness: n/a
+ACCEPTANCE_EXIT=0

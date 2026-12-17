@@ -50,6 +50,22 @@ mirrored in ``.streamlit/config.toml``). ``COUNTRY_COLORS`` is UNCHANGED
 hexes, so that validation's chrome rows are stale for them; a re-run of
 the palette validator is a noted follow-up, and the relief rule above
 now ships per-country texture as well as legend, hover and table.
+
+U16.3 DESIGN refresh (2026-12-16, prompts/MacroPulse_Review/DESIGN.md):
+the chrome tokens now carry the DESIGN palette - ACCENT #1956A3 (hover
+#134A8C), PAGE #F6F8FB, SURFACE #FFFFFF, INK #14283F, INK_SECONDARY
+#43566D, SELECTED #E7EEF7, BORDER #D8DEE7 - mirrored in
+``.streamlit/config.toml`` at a 16px root. GRID / BASELINE keep their
+cool hairlines. ``COUNTRY_COLORS``, ``RELIEF_DASH`` and ``RELIEF_SYMBOL``
+are UNCHANGED: the entity hues still carry identity exactly as validated
+in ``evidence/S18/palette-validation.txt``. ``HEATMAP_COLORSCALE`` stays
+token-derived, but the refresh made INK_SECONDARY darker than ACCENT, so
+its dark end now runs ACCENT -> ACCENT_HOVER to keep the ramp strictly
+light-to-dark (still one cool blue family; the missing != zero rule still
+starts the ramp at tinted SELECTED, not white SURFACE - see the comment
+below). As after the first round, the recorded validation's chrome rows
+are stale for the new hexes; a re-run of the palette validator remains a
+noted follow-up.
 """
 
 from __future__ import annotations
@@ -93,17 +109,17 @@ COUNTRY_COLORS: dict[str, str] = {
 RELIEF_DASH: dict[str, str] = {"ZAF": "dash", "MEX": "dot"}
 RELIEF_SYMBOL: dict[str, str] = {"ZAF": "diamond", "MEX": "square"}
 
-# --- brand accent (ink blue) ------------------------------------------------------
-ACCENT = "#2457A7"  # primary actions, active tab, single-series focus line
-ACCENT_HOVER = "#1D4687"  # hover/pressed state for accent surfaces
-SELECTED = "#EAF0FA"  # selected_background (multiselect tags, selected rows)
+# --- brand accent (ink blue; U16.3 DESIGN hexes, see module docstring) -------------
+ACCENT = "#1956A3"  # primary actions, active tab, single-series focus line
+ACCENT_HOVER = "#134A8C"  # hover/pressed state for accent surfaces
+SELECTED = "#E7EEF7"  # selected_background (multiselect tags, selected rows)
 
 # --- chart chrome and ink (light mode; cool-white tones) --------------------------
-PAGE = "#F8FAFC"  # page plane (also the Streamlit background)
+PAGE = "#F6F8FB"  # page plane (also the Streamlit background)
 SURFACE = "#FFFFFF"  # card/plot plane (chart plotting area is white)
-BORDER = "#DCE2EA"  # hairline borders on chrome elements
-INK = "#17212F"  # primary text
-INK_SECONDARY = "#526174"  # titles, captions, legend text
+BORDER = "#D8DEE7"  # hairline borders on chrome elements
+INK = "#14283F"  # primary text
+INK_SECONDARY = "#43566D"  # titles, captions, legend text
 GRID = "#E7EBF0"  # hairline gridlines (chart_grid)
 BASELINE = "#DCE2EA"  # axis lines and the zero line
 
@@ -114,18 +130,24 @@ EPISODE_WASH = "rgba(154, 166, 181, 0.18)"
 
 # --- U05 sequential heatmap scale (magnitude, one cool hue family) --------------
 #
-# A sequential, muted ramp built ONLY from the existing validated chrome
-# tokens above - no new hue families, no new hexes. Light -> dark in the
-# cool blue/gray family the chrome already wears (OKLab lightness L):
+# A sequential, muted ramp built ONLY from the chrome tokens above - no
+# new hue families, no new hexes. Light -> dark in the cool blue family
+# the chrome wears (OKLab lightness L, U16.3 DESIGN tokens):
 #
-#   stop 0.0   SELECTED      #EAF0FA  L=0.9535  (lightest cool wash)
-#   stop 1/3   BORDER        #DCE2EA  L=0.9105  (cool hairline gray-blue)
-#   stop 2/3   INK_SECONDARY #526174  L=0.4873  (mid slate)
-#   stop 1.0   ACCENT        #2457A7  L=0.4678  (brand ink blue)
+#   stop 0.0   SELECTED      #E7EEF7  L=0.9464  (lightest cool wash)
+#   stop 1/3   BORDER        #D8DEE7  L=0.8987  (cool hairline gray-blue)
+#   stop 2/3   ACCENT        #1956A3  L=0.4594  (brand ink blue)
+#   stop 1.0   ACCENT_HOVER  #134A8C  L=0.4131  (deep ink blue)
+#
+# U16.3 note: the DESIGN refresh made INK_SECONDARY (#43566D, L=0.4468)
+# DARKER than ACCENT (L=0.4594), so the first-round dark end
+# (INK_SECONDARY -> ACCENT) would no longer be monotonic. The dark end
+# now runs ACCENT -> ACCENT_HOVER: still one cool blue family, strictly
+# light-to-dark, no new hue families.
 #
 # Lightness is strictly monotonic (the sequential-ramp check; a categorical
 # CVD validator does not apply to a sequential ramp). The token set has no
-# cool tone between L 0.91 and 0.49, so the pale->slate transition carries
+# cool tone between L 0.90 and 0.46, so the pale->blue transition carries
 # the middle of the value range - documented, not hidden.
 #
 # Deliberate deviation from the contract's illustrative "SURFACE -> ... ->
@@ -139,8 +161,8 @@ EPISODE_WASH = "rgba(154, 166, 181, 0.18)"
 HEATMAP_COLORSCALE = [
     [0.0, SELECTED],
     [1 / 3, BORDER],
-    [2 / 3, INK_SECONDARY],
-    [1.0, ACCENT],
+    [2 / 3, ACCENT],
+    [1.0, ACCENT_HOVER],
 ]
 
 # --- typography -----------------------------------------------------------------

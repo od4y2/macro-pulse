@@ -54,6 +54,11 @@ try:
     from macropulse.ops.db_sentinel import build_sentinel
 except ImportError:
     build_sentinel = None
+# U16.3 foundation boundary: features register explicitly through a shared
+# result + registry (pure import, no Streamlit). The Overview below is driven
+# by real served data through this boundary; a second feature registers the
+# same way without editing the macro calculation, navigation core or schema.
+from macropulse.features import build_default_registry
 from macropulse.views.annotations import (
     episode_captions,
     episodes_in_range,
@@ -122,6 +127,7 @@ from macropulse.views.gdp_levels import (
     GDP_RELATIVE_GROWTH_NOTE,
     gdp_level_coverage_rows,
 )
+from macropulse.views.header import overview_status_line
 from macropulse.views.indexing import (
     base_values,
     eligible_common_bases,
@@ -218,8 +224,6 @@ from macropulse.views.naming import (
 )
 from macropulse.views.overview import (
     PERCENT_UNITS,
-    overview_cards,
-    overview_text_summary,
     ten_year_range,
 )
 from macropulse.views.pairing import (
@@ -287,6 +291,9 @@ from macropulse.views.vintage_archive import (
 )
 
 st.set_page_config(page_title="MacroPulse", page_icon="🌍", layout="wide")
+
+# One explicit feature registry for the shell (Overview registered first).
+FEATURE_REGISTRY = build_default_registry()
 
 # Chrome styling is centrally managed: colors come from the views.theme
 # tokens, selectors are stable data-testid/data-baseweb hooks only, and
@@ -778,25 +785,25 @@ with st.expander("Chart display mode", expanded=False):
 # --- Overview (U04): the entry point - headline cards + ten-year trends ------
 
 with tab_overview:
-    st.subheader("Headline overview")
-    # U16: a compact one-line lead; the full methodology moved into the
-    # collapsed "Methodology & reading guide" expander below the cards so the
+    # U16.3: compact header - the economy picker beside a concise freshness /
+    # source status line (rendered after the fetch below). The verbose lead
+    # paragraph moved into the "Methodology & reading guide" disclosure so the
     # four headline values + dates sit above the desktop fold.
-    st.caption(
-        "Latest observed value, period, change and provider source for one "
-        "economy. Unavailable series are named, never filled."
-    )
     overview_countries = list(country_labels)
-    overview_iso3 = st.selectbox(
-        "Economy",
-        overview_countries,
-        # USA is the only economy covered by all four headline series
-        # (policy_rate is USA-only in the catalog); default to it when
-        # registered, else the first registered economy.
-        index=(overview_countries.index("USA") if "USA" in overview_countries else 0),
-        format_func=lambda iso3: f"{iso3} — {country_labels[iso3]}",
-        key="overview-economy",
-    )
+    pick_col, status_col = st.columns([1, 2])
+    with pick_col:
+        overview_iso3 = st.selectbox(
+            "Economy",
+            overview_countries,
+            # USA is the only economy covered by all four headline series
+            # (policy_rate is USA-only in the catalog); default to it when
+            # registered, else the first registered economy.
+            index=(
+                overview_countries.index("USA") if "USA" in overview_countries else 0
+            ),
+            format_func=lambda iso3: f"{iso3} — {country_labels[iso3]}",
+            key="overview-economy",
+        )
     try:
         with st.spinner(f"Loading {overview_iso3}…"):
             overview_obs = fetch_observations(
@@ -812,70 +819,113 @@ with tab_overview:
             st.rerun()
         overview_obs = None
     if overview_obs is not None:
-        cards = overview_cards(overview_obs, indicator_by_id, catalog_by_id)
+        # U16.3: the Overview is driven by real served data through the shared
+        # feature-registration boundary (the existing real adapter fetched the
+        # rows above). The loader shapes them via the pinned pure assembler;
+        # the envelope adds no new data logic.
+        overview_result = FEATURE_REGISTRY.get("overview").loader(
+            overview_obs,
+            indicator_by_id,
+            catalog_by_id,
+            economy=overview_iso3,
+            vintage_mode="latest",
+            data_version=DATA_VERSION,
+        )
+        cards = overview_result.values
+        # U16.3 compact header status: served count, providers and freshness
+        # cue (no raw field codes; reuses the pinned freshness convention).
+        # Beside the picker on desktop; stacks below it on narrow phones.
+        with status_col:
+            st.caption(overview_status_line(cards, overview_obs, as_of))
         # U02 component-free fallback FIRST: the headline numbers survive a
         # plotly.js / glide-data-grid static-bundle failure.
         st.caption(SUMMARY_PREAMBLE)
-        st.markdown(overview_text_summary(cards))
+        st.markdown(overview_result.text_summary)
         # 2x2 card grid (two horizontal blocks): four-across ellipsized the
         # longest value+unit ("3.63 % per annum") at desktop width; two-across
         # fits every card, and narrow screens stack the columns (verified by
-        # the u04-overview browser session at 390x844).
-        cols = st.columns(2) + st.columns(2)
-        # U16: the headline value, period, change and source stay above the
-        # fold; the per-card frequency/vintage/evidence/quality detail and the
-        # reading guide move into collapsed expanders (plan: long/repeated
-        # technical text goes into expandable detail). Nothing is removed.
-        card_details: list[str] = []
-        for col, card in zip(cols, cards):
-            with col:
-                if card["state"] == "unavailable":
-                    st.metric(card["title"], "Unavailable")
-                    st.caption(card["unavailable_reason"])
-                    continue
-                latest = card["latest"]
-                st.metric(
-                    card["title"],
-                    f"{latest['value_display']} {latest['unit_display']}",
-                )
-                # No st.metric delta (arrow-glyph lesson): direction, change
-                # and prior period live in the caption.
-                if card["change"] is not None:
-                    ch = card["change"]
-                    st.caption(
-                        f"{latest['period']} · {ch['change_display']} vs "
-                        f"{ch['prior_period']} ({ch['direction']})"
+        # the u04-overview browser session at 390x844). The keyed container
+        # scopes the fold-fix rhythm CSS to this stack only.
+        with st.container(key="overview-cards"):
+            cols = st.columns(2) + st.columns(2)
+            # U16: the headline value, period, change and source stay above
+            # the fold; the per-card frequency/vintage/evidence/quality detail
+            # and the reading guide move into collapsed expanders (plan:
+            # long/repeated technical text goes into expandable detail).
+            # Nothing is removed.
+            card_details: list[str] = []
+            for col, card in zip(cols, cards):
+                with col:
+                    if card["state"] == "unavailable":
+                        st.metric(card["title"], "Unavailable")
+                        st.caption(card["unavailable_reason"])
+                        continue
+                    latest = card["latest"]
+                    st.metric(
+                        card["title"],
+                        f"{latest['value_display']} {latest['unit_display']}",
                     )
-                else:
-                    st.caption(f"{latest['period']} · {card['change_reason']}")
-                # U16: a decorative unicode trajectory hint over the served
-                # ten-year window - TEXT, not a fifth Plotly figure (the four
-                # trend charts stay exactly four). The metric and the native
-                # summary remain authoritative; a missing observation is a gap
-                # marker, never interpolated or zero-filled.
-                spark_rows = [
-                    o for o in overview_obs if o["indicator_id"] == card["indicator_id"]
-                ]
-                spark_window = ten_year_range(spark_rows)
-                if spark_window is not None:
-                    w_start, w_end = spark_window
-                    win_values = [
-                        o["value"]
-                        for o in sorted(spark_rows, key=lambda o: o["period"])
-                        if w_start <= o["period"] <= w_end
+                    # No st.metric delta (arrow-glyph lesson): direction,
+                    # change and prior period live in the caption.
+                    if card["change"] is not None:
+                        ch = card["change"]
+                        st.caption(
+                            f"{latest['period']} · {ch['change_display']} vs "
+                            f"{ch['prior_period']} ({ch['direction']})"
+                        )
+                    else:
+                        st.caption(f"{latest['period']} · {card['change_reason']}")
+                    # U16: a decorative unicode trajectory hint over the
+                    # served ten-year window - TEXT, not a fifth Plotly figure
+                    # (the four trend charts stay exactly four). The metric
+                    # and the native summary remain authoritative; a missing
+                    # observation is a gap marker, never interpolated or
+                    # zero-filled.
+                    spark_rows = [
+                        o
+                        for o in overview_obs
+                        if o["indicator_id"] == card["indicator_id"]
                     ]
-                    spark = sparkline(win_values, width=24)
-                    if spark:
-                        st.caption(spark)
-                if latest["source_url"]:
-                    st.markdown(f"[{latest['source_label']}]({latest['source_url']})")
-                else:
-                    st.caption(latest["source_label"])
-                card_details.append(
-                    f"**{card['title']}** — {latest['frequency']} · vintage "
-                    f"{latest['vintage']} · evidence {latest['evidence_label']} · "
-                    f"quality {quality_badge(latest['quality_grade'])}"
-                )
+                    spark_window = ten_year_range(spark_rows)
+                    spark = ""
+                    if spark_window is not None:
+                        w_start, w_end = spark_window
+                        win_values = [
+                            o["value"]
+                            for o in sorted(spark_rows, key=lambda o: o["period"])
+                            if w_start <= o["period"] <= w_end
+                        ]
+                        # 14 glyphs x 14px = 196px fit the half-width footer
+                        # column on one line at both fold targets (measured:
+                        # 239px at 1440, 221px at 1366). Annual cards have
+                        # <= 11 points; the monthly policy trajectory is
+                        # downsampled by the pinned pure sparkline function
+                        # (first and last positions always kept).
+                        spark = sparkline(win_values, width=14)
+                    # U16.3 fold fix: the trajectory hint and the provider
+                    # link share ONE row - the sparkline stays a pure-glyph
+                    # caption and the link stays visible on the card face
+                    # (both pinned by the browser sessions). Equal halves:
+                    # the longest source label ("World Bank NY.GDP.MKTP.KD.ZG")
+                    # fits one line at the 1440/1366 fold targets, so row 1
+                    # stays compact; a wrapped sparkline below the caption
+                    # never moves the pinned fold boxes.
+                    foot_cols = st.columns(2)
+                    with foot_cols[0]:
+                        if spark:
+                            st.caption(spark)
+                    with foot_cols[1]:
+                        if latest["source_url"]:
+                            st.markdown(
+                                f"[{latest['source_label']}]({latest['source_url']})"
+                            )
+                        else:
+                            st.caption(latest["source_label"])
+                    card_details.append(
+                        f"**{card['title']}** — {latest['frequency']} · vintage "
+                        f"{latest['vintage']} · evidence {latest['evidence_label']} · "
+                        f"quality {quality_badge(latest['quality_grade'])}"
+                    )
         with st.expander("Card details — frequency, vintage, evidence, quality"):
             for detail in card_details:
                 st.caption(detail)
@@ -1069,10 +1119,10 @@ with tab_overview:
             "- **Methodology** — the *Labels legend* above the tabs and each "
             "view's *Indicator methodology and limitations* expander."
         )
-        st.caption(
-            "Use the tab bar to move between tools - each tab keeps its own "
-            "selections. Streamlit tabs are clicked, not linked."
-        )
+        # U16.3: the duplicate "use the tab bar" navigation sentence was removed;
+        # the "Where to go next" path above is the one clear route into
+        # Comparison / Research (the pinned group map above the tabs is the
+        # compact index). No fake buttons - Streamlit tabs are clicked.
 
 # --- Country view: the current picture of one country ------------------------
 

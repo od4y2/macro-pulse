@@ -5,4 +5,8 @@
 # wheel so the installed package includes the new ops.db_sentinel module
 # (a stale cached wheel crashed the cloud app at import). dashboard.py also
 # guards that import so the sentinel degrades to a note instead of crashing.
+# U16.3: version bumped 0.1.1 -> 0.1.2 to invalidate the cached cloud wheel so
+# the installed package includes the new macropulse.features boundary package
+# (the Overview is now driven through it). Same stale-cache guard as fix01: a
+# new module shipped without a version bump would not reach the cached wheel.
 .
