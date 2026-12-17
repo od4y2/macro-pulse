@@ -15,8 +15,12 @@ Governance carried into the paired structures:
   never zero-filled or interpolated, and every dropped leg is named in
   the closed ``EXCLUSION_REASONS`` vocabulary;
 - VINTAGE_POLICY "latest": one row per (country, period) at MAX vintage
-  (the ``indexing._resolve_latest`` tie-break), so duplicate vintages
-  never create duplicate pairs;
+  via the shared ``analysis.vintage.resolve_latest`` selector (R04/E4,
+  the same selector behind ``indexing._resolve_latest``): rows are
+  partitioned by indicator_id (different series never conflict), exact
+  duplicates collapse, conflicting records WITHIN an indicator raise
+  ``VintageConflictError`` (never first-wins), so duplicate vintages never
+  create duplicate pairs;
 - incompatible frequencies pair only through the DOCUMENTED
   ``annual_mean`` aggregation: the mean of OBSERVED members, missing
   months neither counted nor filled, the contributor count disclosed
@@ -36,6 +40,7 @@ import io
 from dataclasses import dataclass
 from datetime import date
 
+from macropulse.analysis.vintage import resolve_latest
 from macropulse.catalog import CATALOG
 from macropulse.metrics import transforms
 from macropulse.metrics.transforms import FREQUENCY_STEP_MONTHS
@@ -251,20 +256,21 @@ def _observed_year_counts(
 
 
 def _resolve_latest(observations: list[dict]) -> dict[tuple[str, str], dict]:
-    """(country, period) -> the served row at MAX vintage (first wins ties).
+    """(country, period) -> the served row at MAX vintage (shared selector).
 
-    The same tie-break as ``indexing._resolve_latest`` /
-    ``assembly.latest_observed_by_country``: strict > on the ISO vintage
-    string, so on equal vintages the first-seen row wins. The served
-    record itself is kept - every field travels untouched.
+    Thin delegation to ``analysis.vintage.resolve_latest`` (R04/E4 - THE
+    shared version selector, also behind ``indexing._resolve_latest``):
+    strict > on the ISO vintage string WITHIN each indicator_id partition
+    (different indicators are different series, never conflicts; the
+    per-indicator winners project deterministically back to the (country,
+    period) key); exact duplicates at the max vintage collapse to one;
+    differing value/provenance raises ``conflicting_values`` and >1 source
+    identity raises ``ambiguous_source`` (never first-wins, never a silent
+    source choice). Well-formed single-source distinct-vintage inputs
+    resolve exactly as before. The served record itself is kept -
+    every field travels untouched.
     """
-    latest: dict[tuple[str, str], dict] = {}
-    for o in observations:
-        key = (o["country_iso3"], o["period"])
-        current = latest.get(key)
-        if current is None or o["vintage"] > current["vintage"]:
-            latest[key] = o
-    return latest
+    return resolve_latest(observations)
 
 
 def _transformed_leg(
@@ -397,7 +403,9 @@ def build_pair_sample(
        renders the incompatible state BEFORE calling; this is a guard).
        With compatible frequencies no aggregation is applied;
     3. one vintage per (country, period) = MAX vintage, resolved BEFORE
-       aggregation and pairing (duplicates never double-count);
+       aggregation and pairing via the shared ``analysis.vintage``
+       selector (duplicates never double-count; conflicting ties raise
+       ``VintageConflictError``, never first-wins);
     4. countries = ``country_order`` when given (order kept, duplicates
        dropped) else the sorted union of countries present in BOTH
        inputs; date_range windows the Y periods (inclusive);

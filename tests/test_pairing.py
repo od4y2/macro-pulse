@@ -44,6 +44,7 @@ from dataclasses import FrozenInstanceError, fields
 import pytest
 
 import macropulse.views.pairing as pairing_mod
+from macropulse.analysis.vintage import VintageConflictError
 from macropulse.catalog import CATALOG
 from macropulse.views.assembly import MISSING
 from macropulse.views.pairing import (
@@ -904,12 +905,19 @@ def test_duplicate_vintages_resolve_to_max_exactly_one_pair() -> None:
         assert sample.vintage_policy == "latest"
 
 
-def test_duplicate_equal_vintage_first_seen_wins() -> None:
+def test_duplicate_equal_vintage_conflict_rejected() -> None:
+    # R04/E4 amendment (declared integration duty): conflicting same-source
+    # equal-vintage duplicates are no longer order-dependent first-wins. The
+    # shared selector rejects them with a named conflict under BOTH input
+    # orders (shuffle-invariant: same error). Such duplicates cannot exist in
+    # the governed store (uq_observation_identity); this is the defensive path.
     first = obs(period="2020-01-01", value=5.0, vintage="2026-01-01")
     second = obs(period="2020-01-01", value=9.0, vintage="2026-01-01")
     y = [obs(indicator_id="cpi_inflation", unit="percent_per_year", value=2.0)]
-    assert build([first, second], y).points[0].x_value == 5.0
-    assert build([second, first], y).points[0].x_value == 9.0
+    for rows in ([first, second], [second, first]):
+        with pytest.raises(VintageConflictError) as excinfo:
+            build(rows, y)
+        assert excinfo.value.reason == "conflicting_values"
 
 
 def test_duplicate_vintages_never_double_count_in_annual_mean() -> None:

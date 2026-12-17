@@ -3,6 +3,12 @@
 A thin typed client over the S13 FastAPI service: one method per endpoint,
 transparent pagination (the service caps pages at 500 rows), and explicit
 errors - never fabricated rows on failure.
+
+R04 (snapshot consistency): list reads can pin an acquired dataset revision
+(``X-Dataset-Revision-Pin`` on EVERY page request); a service whose current
+revision differs answers HTTP 409 -> ``DatasetRevisionConflict`` (a
+``QueryServiceError`` subclass) BEFORE any rows, so a same-total content
+swap can never be served as a complete list.
 """
 
 from __future__ import annotations
@@ -40,6 +46,20 @@ def _is_loopback(url: str) -> bool:
 
 class QueryServiceError(RuntimeError):
     """The query service is unreachable or answered with an error."""
+
+
+class DatasetRevisionConflict(QueryServiceError):
+    """HTTP 409: the pinned dataset revision no longer matches the service.
+
+    R04 (A4/E4): raised when a request carrying ``X-Dataset-Revision-Pin``
+    reaches a service whose current revision differs (a publication landed
+    mid-run). The service answers BEFORE any count/rows query with the
+    sanitized conflict JSON (``error_code``, ``pinned_revision``,
+    ``current_revision``). A subclass of ``QueryServiceError`` so existing
+    ``except QueryServiceError`` callers keep working; the dashboard discards
+    the ENTIRE batch and offers an explicit fresh run (never a stale render,
+    never an automatic retry loop). A logical error - never retried.
+    """
 
 
 class QueryServiceClient:
@@ -140,10 +160,17 @@ class QueryServiceClient:
                         f"query service unreachable at {self._base_url}: {exc}"
                     ) from exc
             if response.status_code != 200:
-                raise QueryServiceError(
+                message = (
                     f"{method} {path} -> HTTP {response.status_code}: "
                     f"{response.text[:200]}"
                 )
+                if response.status_code == 409:
+                    # R04: the pinned dataset revision conflicts with the
+                    # service's current revision. Same stable message shape
+                    # (the body is the sanitized conflict JSON, excerpted to
+                    # <=200 chars as today); a logical error, never retried.
+                    raise DatasetRevisionConflict(message)
+                raise QueryServiceError(message)
             return response
         # Unreachable: the loop either returns or raises above.
         raise QueryServiceError(f"query service unreachable at {self._base_url}")
@@ -157,6 +184,7 @@ class QueryServiceClient:
         params: dict[str, str],
         *,
         identity_keys: tuple = (),
+        revision: str | None = None,
     ) -> list[dict]:
         """GET every page of a list endpoint: a COMPLETE VERIFIED list or raise.
 
@@ -175,13 +203,20 @@ class QueryServiceClient:
           pinned total exactly; an early empty page, an oversized page, an
           overrun ("more rows"), or a non-list body all raise.
         - Identity collisions (per ``identity_keys``) across ALL pages raise.
-        - ``X-Dataset-Revision`` is READ only (reserved for R04): pinned from
-          page one if present, and a later change/disappearance (or an
-          appearance after an unpinned page one) raises. The count alone does
-          NOT detect a same-size content swap - the R04 revision pin will.
+        - ``X-Dataset-Revision`` response verification (R02, UNCHANGED): pinned
+          from page one if present, and a later change/disappearance (or an
+          appearance after an unpinned page one) raises.
+        - R04 request pin: when ``revision`` is given, EVERY page request
+          (including page one) carries ``X-Dataset-Revision-Pin: <revision>``.
+          A service whose current revision differs answers HTTP 409 ->
+          ``DatasetRevisionConflict`` BEFORE any count/rows query, so a
+          same-total content swap (undetectable by the count alone) is
+          rejected and the whole batch discarded. Without a revision the
+          wire behavior is exactly the R02 one (old clients never 409).
 
-        Pagination logical errors are NOT transport errors: ``_request``'s
-        bounded GET retry (U02) is unchanged and never retries them.
+        Pagination logical errors (and a 409 revision conflict) are NOT
+        transport errors: ``_request``'s bounded GET retry (U02) is unchanged
+        and never retries them.
         """
         rows: list[dict] = []
         seen: set[tuple] = set()
@@ -189,11 +224,13 @@ class QueryServiceClient:
         # Pinned from page one's X-Total-Count before it is ever read; 0 is a
         # placeholder the first-page branch always overwrites (or returns []).
         expected_total = 0
-        revision: str | None = None
+        response_revision: str | None = None
         first_page = True
         key_names = ", ".join(
             k if isinstance(k, str) else ".".join(k) for k in identity_keys
         )
+        # R04: the request pin travels on EVERY page (including page one).
+        headers = {"X-Dataset-Revision-Pin": revision} if revision is not None else None
         while True:
             response = self._request(
                 "GET",
@@ -203,6 +240,7 @@ class QueryServiceClient:
                     "limit": str(self._page_size),
                     "offset": str(offset),
                 },
+                headers=headers,
             )
             try:
                 page = response.json()
@@ -240,9 +278,9 @@ class QueryServiceClient:
                     # unverified and never cached or used for research.
                     return []
                 expected_total = self._parse_total_count(path, announced)
-                # Read-only revision pin (R04 reserves emission); absent on
-                # page one -> no pin (R02 routes emit none).
-                revision = page_revision
+                # Response-revision pin (R02 verification, unchanged): absent
+                # on page one -> no response pin (old routes emit none).
+                response_revision = page_revision
             else:
                 if announced is None:
                     raise QueryServiceError(
@@ -257,7 +295,7 @@ class QueryServiceClient:
                         f"{expected_total}, offset {offset} announced "
                         f"{later_total})"
                     )
-                if revision is None:
+                if response_revision is None:
                     if page_revision is not None:
                         raise QueryServiceError(
                             f"GET {path}: X-Dataset-Revision appeared at offset "
@@ -269,7 +307,7 @@ class QueryServiceClient:
                         f"GET {path}: X-Dataset-Revision disappeared at offset "
                         f"{offset} (pinned revision lost)"
                     )
-                elif page_revision != revision:
+                elif page_revision != response_revision:
                     raise QueryServiceError(
                         f"GET {path}: X-Dataset-Revision changed at offset "
                         f"{offset} (dataset revision drift)"
@@ -360,12 +398,38 @@ class QueryServiceClient:
     def health(self) -> dict:
         return self._get("/health", {})
 
-    def countries(self) -> list[dict]:
-        return self._get_all("/countries", {}, identity_keys=("iso3",))
+    def dataset_revision(self) -> dict:
+        """GET /dataset-revision: the service's current dataset revision.
 
-    def indicators(self, module: str | None = None) -> list[dict]:
+        R04: acquired once per dashboard run BEFORE the first fetch and
+        threaded into every list read as the request pin. Plain dict
+        ``{"revision", "namespace", "generation"}`` (schemas.py unchanged).
+        """
+        return self._get("/dataset-revision", {})
+
+    def diagnostics(self) -> dict:
+        """GET /diagnostics: the service's OWN sanitized identity + sentinel.
+
+        R04: the dashboard renders this instead of building any UI engine.
+        No client-supplied URL/engine/target - the service exposes only its
+        own bound, allowlisted identity (the unchanged ops/db_sentinel
+        contract); the sentinel may be omitted with a ``note`` when the
+        service cannot resolve its engine.
+        """
+        return self._get("/diagnostics", {})
+
+    def countries(self, *, revision: str | None = None) -> list[dict]:
+        return self._get_all(
+            "/countries", {}, identity_keys=("iso3",), revision=revision
+        )
+
+    def indicators(
+        self, module: str | None = None, *, revision: str | None = None
+    ) -> list[dict]:
         params = {"module": module} if module else {}
-        return self._get_all("/indicators", params, identity_keys=("indicator_id",))
+        return self._get_all(
+            "/indicators", params, identity_keys=("indicator_id",), revision=revision
+        )
 
     def observations(
         self,
@@ -378,6 +442,8 @@ class QueryServiceClient:
         quality_grade: str | None = None,
         missing: bool | None = None,
         latest_vintage: bool = False,
+        *,
+        revision: str | None = None,
     ) -> list[dict]:
         params: dict[str, str] = {}
         if indicator_id is not None:
@@ -410,6 +476,7 @@ class QueryServiceClient:
                 ("source", "code"),
                 ("source", "role"),
             ),
+            revision=revision,
         )
 
     def metrics(
@@ -418,6 +485,8 @@ class QueryServiceClient:
         country_iso3: str | None = None,
         period_start: str | None = None,
         period_end: str | None = None,
+        *,
+        revision: str | None = None,
     ) -> list[dict]:
         params: dict[str, str] = {}
         if metric_key is not None:
@@ -429,7 +498,10 @@ class QueryServiceClient:
         if period_end is not None:
             params["period_end"] = period_end
         return self._get_all(
-            "/metrics", params, identity_keys=("metric_key", "country_iso3", "period")
+            "/metrics",
+            params,
+            identity_keys=("metric_key", "country_iso3", "period"),
+            revision=revision,
         )
 
     def generate_briefing(

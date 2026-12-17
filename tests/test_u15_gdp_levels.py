@@ -41,6 +41,7 @@ import io
 import pytest
 
 import macropulse.views.gdp_levels as gdp_levels_mod
+from macropulse.analysis.vintage import VintageConflictError
 from macropulse.catalog import CATALOG
 from macropulse.scope import COUNTRIES
 from macropulse.views.gdp_levels import (
@@ -346,13 +347,19 @@ def test_coverage_duplicate_max_vintage_observed_then_null() -> None:
         assert usa["first_observed"] is None
 
 
-def test_coverage_duplicate_equal_vintage_first_wins() -> None:
+def test_coverage_duplicate_equal_vintage_conflict_rejected() -> None:
+    # R04/E4 amendment (declared integration duty): GDP-level coverage resolves
+    # through indexing._resolve_latest -> the shared selector. A conflicting
+    # same-source equal-vintage duplicate (observed vs missing) is no longer
+    # order-dependent first-wins; it is rejected with a named conflict under
+    # BOTH input orders (shuffle-invariant). Such duplicates cannot exist in
+    # the governed store (uq_observation_identity); this is the defensive path.
     first = obs(period="1960-01-01", value=100.0)
     second = null_row("USA", 1960)
-    usa = gdp_level_coverage_rows([first, second], ["USA"])[0]
-    assert usa["observed_years"] == 1  # strict > on vintage: first wins
-    usa = gdp_level_coverage_rows([second, first], ["USA"])[0]
-    assert usa["observed_years"] == 0
+    for rows in ([first, second], [second, first]):
+        with pytest.raises(VintageConflictError) as excinfo:
+            gdp_level_coverage_rows(rows, ["USA"])
+        assert excinfo.value.reason == "conflicting_values"
 
 
 def test_coverage_all_ten_economies_one_row_each() -> None:
@@ -608,7 +615,13 @@ def test_csv_duplicate_max_vintage_row() -> None:
 
 def test_csv_identity_with_engine_export() -> None:
     # The wrapper REUSES indexed_export_csv verbatim - byte-identical.
-    rows = export_fixture() + real_pin_rows()
+    # R04/E4 integration duty: export_fixture and real_pin_rows overlap on
+    # gdp_real_level CHN 1960 at the SAME default vintage with different
+    # values - a genuine same-identity conflict the shared selector now
+    # rejects (impossible in the governed store, uq_observation_identity).
+    # Give the export rows a NEWER vintage so the overlap resolves by max
+    # vintage (no equal-vintage tie); the byte-identity assertion is unchanged.
+    rows = [r | {"vintage": "2026-12-17"} for r in export_fixture()] + real_pin_rows()
     for order, base in (
         (["BRA", "CHN"], BASE),
         (["USA", "CHN"], REAL_BASE_PERIOD),
@@ -852,7 +865,16 @@ def test_gdp_levels_module_does_not_import_streamlit_or_plotly() -> None:
 
 
 def test_gdp_levels_builders_do_not_mutate_inputs() -> None:
-    rows = coverage_fixture() + export_fixture() + real_pin_rows()
+    # R04/E4 integration duty: the three concatenated fixtures overlap on
+    # gdp_real_level USA/CHN 1960 and CHN 1963 at the same default vintage with
+    # different values (same-identity conflicts the selector now rejects).
+    # Distinct vintages (coverage < export < real_pin) make every overlap
+    # resolve by max vintage; the non-mutation assertions are unchanged.
+    rows = (
+        coverage_fixture()
+        + [r | {"vintage": "2026-12-17"} for r in export_fixture()]
+        + [r | {"vintage": "2026-12-18"} for r in real_pin_rows()]
+    )
     order = ["USA", "CHN", "BRA"]
     rows_before = copy.deepcopy(rows)
     order_before = order[:]
@@ -864,7 +886,13 @@ def test_gdp_levels_builders_do_not_mutate_inputs() -> None:
 
 
 def test_gdp_levels_outputs_reproducible() -> None:
-    rows = coverage_fixture() + export_fixture()
+    # R04/E4 integration duty: coverage_fixture CHN 1963 (65.0) and
+    # export_fixture CHN 1963 (60.0) share the default vintage - a same-identity
+    # conflict the selector now rejects. A newer export vintage resolves the
+    # overlap by max vintage; the reproducibility assertions are unchanged.
+    rows = coverage_fixture() + [
+        r | {"vintage": "2026-12-17"} for r in export_fixture()
+    ]
     order = ["USA", "CHN", "BRA"]
     assert gdp_level_coverage_rows(rows, order) == gdp_level_coverage_rows(rows, order)
     assert gdp_indexed_sample_csv(rows, ["BRA", "CHN"], BASE) == (
@@ -873,10 +901,11 @@ def test_gdp_levels_outputs_reproducible() -> None:
 
 
 def test_gdp_levels_outputs_input_order_independent() -> None:
-    # No duplicate (country, period) keys here: equal-vintage first-wins
-    # ties never arise, so scrambling the input cannot change the output.
-    # (Conflicting equal-vintage duplicates are deliberately first-wins -
-    # covered by test_coverage_duplicate_equal_vintage_first_wins.)
+    # No duplicate (country, period) keys here: equal-vintage ties never
+    # arise, so scrambling the input cannot change the output. (Conflicting
+    # equal-vintage duplicates are rejected with a named conflict under any
+    # order - R04/E4, covered by
+    # test_coverage_duplicate_equal_vintage_conflict_rejected.)
     for rows, order, base in (
         (real_pin_rows(), ["USA", "CHN"], REAL_BASE_PERIOD),
         (export_fixture(), ["BRA", "CHN"], BASE),

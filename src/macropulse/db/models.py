@@ -5,7 +5,8 @@ source_catalog, release_calendar, raw_observations, normalized_observations,
 derived_metrics, metric_versions, data_quality_flags, briefing_runs,
 briefing_claims. Additive side-tables: refresh_runs (S17),
 vintage_import_batches (U14), briefing_paid_ledger (R03 paid-generation
-reservation ledger; no S03 observation/provenance column is altered).
+reservation ledger), dataset_generation (R04 monotonic committed dataset
+generation; no S03 observation/provenance column is altered).
 
 Vocabularies are imported from the locked S01 scope (macropulse.scope) and
 the S02 catalog (macropulse.catalog) so the schema cannot drift from them.
@@ -442,4 +443,38 @@ class BriefingPaidLedger(Base):
         Index("ix_paid_ledger_utc_day", "utc_day"),
         Index("ix_paid_ledger_principal_day", "principal", "utc_day"),
         Index("ix_paid_ledger_status", "status"),
+    )
+
+
+class DatasetGeneration(Base):
+    """Monotonic committed dataset generation (R04, audit A4/E4).
+
+    Single row (id=1). Statement-level AFTER INSERT/UPDATE/DELETE/TRUNCATE
+    triggers on the ten dataset tables (countries, indicators,
+    source_catalog, release_calendar, raw_observations,
+    normalized_observations, derived_metrics, metric_versions,
+    data_quality_flags, vintage_import_batches) bump ``generation`` inside
+    the SAME writer transaction, so concurrent writers serialize on this
+    row and a committed write is never invisible to a later revision read.
+    Operational audit tables (refresh_runs, briefing_runs, briefing_claims,
+    briefing_paid_ledger) deliberately do NOT bump it: they change no
+    research row. The revision served to clients is
+    ``f"{namespace}:{generation}"`` where namespace identifies the database
+    instance (PostgreSQL: ``dbname.oid`` from pg_database; a restored copy
+    is a new database with a new OID and therefore a new namespace).
+
+    This is drift DETECTION, not permanent history: old generations are not
+    retained. Additive side-table: no S03 observation/provenance column is
+    altered (docs/DatabaseContract.md R04 note). The function/triggers/seed
+    row are installed by migration c3d4e5f6a7b8; create_all test databases
+    get the bare table (no seed row) and readers tolerate a missing row as
+    generation 0.
+    """
+
+    __tablename__ = "dataset_generation"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    generation: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )

@@ -39,6 +39,12 @@ def test_all_core_entities_present() -> None:
         # docs/DatabaseContract.md updated with it. No existing table is
         # altered; the 13 S03/S17/U14 core entities above are unchanged.
         "briefing_paid_ledger",
+        # 15th table, added by R04 (monotonic committed dataset generation
+        # for snapshot revision binding, audit A4/E4); additive migration
+        # c3d4e5f6a7b8, docs/DatabaseContract.md updated with it. No existing
+        # table is altered; the 14 S03/S17/U14/R03 entities above are
+        # unchanged.
+        "dataset_generation",
     }
     assert set(Base.metadata.tables) == expected
 

@@ -15,7 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from macropulse.api import briefing, methodology, routes
+from macropulse.api import briefing, methodology, routes, snapshot
 from macropulse.api.deps import DbSession
 from macropulse.api.schemas import HealthOut
 from macropulse.briefing import LlmSource
@@ -58,6 +58,7 @@ def create_app(
     app.include_router(routes.router)
     app.include_router(methodology.router)
     app.include_router(briefing.router)
+    app.include_router(snapshot.router)
 
     @app.get("/health", response_model=HealthOut)
     def health(db: DbSession) -> HealthOut:

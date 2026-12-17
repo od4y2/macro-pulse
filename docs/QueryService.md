@@ -19,7 +19,8 @@ Interactive docs at `/docs` (FastAPI auto-generated).
 |---|---|
 | `src/macropulse/api/main.py` | `create_app()` factory, `/health` |
 | `src/macropulse/api/deps.py` | per-request DB session dependency (`get_session`, `DbSession`) |
-| `src/macropulse/api/routes.py` | data endpoints |
+| `src/macropulse/api/routes.py` | data endpoints (R04: snapshot-guarded) |
+| `src/macropulse/api/snapshot.py` | R04 dataset-revision pin/409 guard, `/dataset-revision`, `/diagnostics` |
 | `src/macropulse/api/methodology.py` | methodology endpoints |
 | `src/macropulse/api/briefing.py` | briefing generation + audit-read endpoints |
 | `src/macropulse/api/schemas.py` | S03-pinned response shapes (unchanged) |
@@ -77,12 +78,54 @@ an empty page silently returned 100 (audit A1). The contract now:
 Because `st.cache_data` stores no exceptions, only complete verified lists
 reach the dashboard cache and any export (`src/macropulse/views/fetch.py`).
 
-**Reserved for R04 — `X-Dataset-Revision`.** The client already reads and
-pins `X-Dataset-Revision` from page one when the service supplies it, and
-rejects a change or disappearance mid-read. The R02 routes do **not** emit
-it yet, so the count alone does **not** detect a same-total content
-replacement within one schema version; mid-read publication consistency
-(the per-request independent count/offset snapshot race) is R04's job.
+### Snapshot consistency (R04/A4·E4) — `X-Dataset-Revision`
+
+R04 closes the two R02-era limitations: the routes now **emit**
+`X-Dataset-Revision`, and a same-total content replacement within one schema
+version **is** detected.
+
+- **Dataset generation.** An additive single-row side table
+  `dataset_generation` (`id=1`, `generation BigInteger`, `updated_at`) is
+  bumped by a statement-level `AFTER INSERT/UPDATE/DELETE/TRUNCATE` trigger on
+  each of the **ten dataset tables** (countries, indicators, source_catalog,
+  release_calendar, raw_observations, normalized_observations,
+  derived_metrics, metric_versions, data_quality_flags,
+  vintage_import_batches), inside the **same writer transaction**. The four
+  operational audit tables (refresh_runs, briefing_runs, briefing_claims,
+  briefing_paid_ledger) do **not** bump — a briefing POST changes no research
+  row. Migration `c3d4e5f6a7b8` (additive; tested only in disposable DBs).
+- **Revision string.** `revision = f"{namespace}:{generation}"`. On
+  PostgreSQL `namespace = f"{current_database()}.{oid}"` (the `pg_database`
+  OID), so a **logical** restore into a new database yields a new namespace;
+  other dialects use the dialect name. A missing seed row reads as
+  generation 0. This is drift **detection**, not permanent history (old
+  generations are not retained). *Limitation:* a **physical** restore / Neon
+  branch that preserves the same dbname+OID does not change the namespace
+  (generation still advances on write, so drift is still detected).
+- **Per-request snapshot.** Every list request runs
+  `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ` as its first statement
+  (PostgreSQL), so the generation, `X-Total-Count` and the rows are read in
+  **one** repeatable-read transaction — no per-request count/offset race.
+- **Request pin / 409.** A client may send `X-Dataset-Revision-Pin: <rev>`.
+  If it differs from the service's current revision the service answers
+  **`409`** with `{"error_code": "dataset_revision_conflict",
+  "pinned_revision": <pin>, "current_revision": <rev>}` **before** any
+  count/rows query. The `409` (and every list response) carries
+  `X-Dataset-Revision: <current>`. The client maps `409` →
+  `DatasetRevisionConflict` (a `QueryServiceError` subclass, never retried)
+  and discards the whole batch.
+- **Old clients unchanged.** No pin header → never `409`; the extra response
+  header is ignored; wire shapes, filters, ordering, pagination and
+  `X-Total-Count` are identical. The R02 client response-pin verification
+  (read `X-Dataset-Revision` from page one; reject change/disappearance/
+  appearance mid-read) is unchanged and now actually exercised.
+- **Dashboard.** Acquires the revision once per run (`GET /dataset-revision`)
+  after the health gate and pins it on every list read; a service without the
+  endpoint degrades to an unpinned legacy run. A mid-run conflict discards the
+  batch with an explicit "Start fresh run" recovery. Retry paths use scoped
+  per-function `.clear()` (never a global cache clear). The branch-identity
+  diagnostic is service-side and click-gated (`GET /diagnostics`); the
+  dashboard builds no UI database engine.
 
 ## Endpoints
 
@@ -128,6 +171,24 @@ record one). **R02/A1:** that exclusion is applied to the query itself, so
 `X-Total-Count` equals the number of rows actually served (versioned rows
 only) and pagination offsets stay stable — a strict paginating client can
 always reach the exact announced total.
+
+### `GET /dataset-revision`
+R04. The service's current dataset revision:
+`{"revision": str, "namespace": str, "generation": int}` (plain dict;
+`schemas.py` unchanged). Own repeatable-read transaction; also emits
+`X-Dataset-Revision`. Acquired once per dashboard run before the first fetch.
+
+### `GET /diagnostics`
+R04. The service's **own** sanitized identity + sentinel:
+`{"source": "query-service", "revision": str, "sentinel": {...}}`. The
+sentinel is `build_sentinel(engine)` against the service's own bound engine
+(the unchanged `ops/db_sentinel` allowlist: alias/branch/host_tail/dbname +
+optional alembic_head/normalized_observations/preserved_md5). When the engine
+cannot be resolved or the database is unreachable, `sentinel` is omitted and a
+`note` names the reason. No client-supplied URL/engine/target — the service
+exposes only its own allowlisted identity; no secrets. Snapshot-guarded (a pin
+mismatch answers `409`). The dashboard renders this behind an explicit
+"Load service diagnostic" button (no UI engine, no connection on render).
 
 ### `GET /methodology/formulas`
 The implemented formula registry (`FORMULAS`), sorted; optional `name`

@@ -27,8 +27,13 @@ Governance carried into the indexed structures:
   interpolated; the observed structure (gaps, isolated points, bridge
   pairs) is invariant under indexing, so the U04.1 display modes work
   unchanged on indexed ys;
-- duplicate (country, period) rows resolve by MAX vintage (the same
-  tie-break as ``assembly.latest_observed_by_country``).
+- duplicate (country, period) rows resolve by MAX vintage via the shared
+  ``analysis.vintage.resolve_latest`` selector (R04/E4, the same selector
+  behind ``pairing._resolve_latest``): rows are partitioned by indicator_id
+  (different series never conflict), exact duplicates collapse, conflicting
+  records WITHIN an indicator raise ``VintageConflictError`` (never
+  first-wins). ``assembly.latest_observed_by_country`` keeps its own legacy
+  resolution (a documented residual outside the E4 crosswalk).
 """
 
 from __future__ import annotations
@@ -36,6 +41,7 @@ from __future__ import annotations
 import csv
 import io
 
+from macropulse.analysis.vintage import resolve_latest
 from macropulse.catalog import CATALOG
 from macropulse.views.assembly import (
     MISSING,
@@ -120,20 +126,23 @@ def index_eligibility(indicator_id: str) -> dict:
 
 
 def _resolve_latest(observations: list[dict]) -> dict[tuple[str, str], dict]:
-    """(country, period) -> the served row at MAX vintage (first wins ties).
+    """(country, period) -> the served row at MAX vintage (shared selector).
 
-    The client serves ``latest_vintage=True`` (one row per country/period);
-    defensively, duplicates resolve by max vintage - the same tie-break as
-    ``assembly.latest_observed_by_country`` / ``common_period_bars``. The
-    served record itself is kept: every field travels untouched.
+    Thin delegation to ``analysis.vintage.resolve_latest`` (R04/E4 - THE
+    shared version selector, also behind ``pairing._resolve_latest``). The
+    client serves ``latest_vintage=True`` (one row per country/period);
+    defensively, duplicates resolve by max vintage - strict > on the ISO
+    vintage string - WITHIN each indicator_id partition (different
+    indicators are different series, never conflicts; the per-indicator
+    winners project deterministically back to the (country, period) key).
+    Exact duplicates at the max vintage collapse to one; differing
+    value/provenance raises ``conflicting_values`` and >1 source identity
+    raises ``ambiguous_source`` (never first-wins, never a silent source
+    choice). Well-formed single-source distinct-vintage inputs resolve
+    exactly as before. The served record itself is kept: every field
+    travels untouched.
     """
-    latest: dict[tuple[str, str], dict] = {}
-    for o in observations:
-        key = (o["country_iso3"], o["period"])
-        current = latest.get(key)
-        if current is None or o["vintage"] > current["vintage"]:
-            latest[key] = o
-    return latest
+    return resolve_latest(observations)
 
 
 def _eligible_bases(

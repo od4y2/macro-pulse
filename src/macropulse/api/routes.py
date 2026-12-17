@@ -10,6 +10,12 @@ Pagination contract for every list endpoint: ``limit`` (default 50, max
 500) and ``offset`` rows into the deterministically ordered result, with
 the unpaginated count of the filtered set in the ``X-Total-Count``
 response header.
+
+R04 (A4/E4): every list endpoint calls ``snapshot.guard`` FIRST — the
+generation read, count and rows share ONE repeatable-read transaction per
+request, the response carries ``X-Dataset-Revision``, and a client pin
+(``X-Dataset-Revision-Pin``) that no longer matches is rejected with 409
+before any data query. Shapes, filters, ordering and pagination unchanged.
 """
 
 from __future__ import annotations
@@ -17,11 +23,12 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Request, Response
 from sqlalchemy import ColumnElement, and_, func
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.selectable import Subquery
 
+from macropulse.api import snapshot
 from macropulse.api.deps import DbSession
 from macropulse.api.schemas import (
     QUALITY_GRADES,
@@ -135,10 +142,12 @@ def latest_vintage_condition(latest_sq: Subquery) -> ColumnElement[bool]:
 @router.get("/countries", response_model=list[CountryOut])
 def list_countries(
     db: DbSession,
+    request: Request,
     response: Response,
     limit: PageLimit = DEFAULT_LIMIT,
     offset: PageOffset = 0,
 ) -> list[CountryOut]:
+    snapshot.guard(db, request, response)
     query = db.query(Country)
     response.headers["X-Total-Count"] = str(query.count())
     rows = query.order_by(Country.iso3).limit(limit).offset(offset).all()
@@ -148,11 +157,13 @@ def list_countries(
 @router.get("/indicators", response_model=list[IndicatorOut])
 def list_indicators(
     db: DbSession,
+    request: Request,
     response: Response,
     module: ModuleFilter | None = None,
     limit: PageLimit = DEFAULT_LIMIT,
     offset: PageOffset = 0,
 ) -> list[IndicatorOut]:
+    snapshot.guard(db, request, response)
     query = db.query(Indicator)
     if module is not None:
         query = query.filter(Indicator.module == module)
@@ -175,6 +186,7 @@ def list_indicators(
 @router.get("/observations", response_model=list[ObservationOut])
 def list_observations(
     db: DbSession,
+    request: Request,
     response: Response,
     indicator_id: str | None = None,
     country_iso3: str | None = None,
@@ -197,6 +209,7 @@ def list_observations(
     selects rows whose value is NULL (each carries a missing_reason);
     ``missing=False`` selects rows with a value.
     """
+    snapshot.guard(db, request, response)
     filters: list[ColumnElement[bool]] = []
     if indicator_id is not None:
         filters.append(NormalizedObservation.indicator_id == indicator_id)
@@ -246,6 +259,7 @@ def list_observations(
 @router.get("/metrics", response_model=list[MetricOut])
 def list_metrics(
     db: DbSession,
+    request: Request,
     response: Response,
     metric_key: str | None = None,
     country_iso3: str | None = None,
@@ -269,6 +283,7 @@ def list_metrics(
     reach the exact total. The per-row ``version is None`` skip below stays
     as a defensive no-op.
     """
+    snapshot.guard(db, request, response)
     # Restrict to metrics that have at least one recorded version so that
     # count == served and pagination offsets stay stable (R02/A1).
     query = db.query(DerivedMetric).filter(DerivedMetric.versions.any())

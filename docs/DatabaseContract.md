@@ -6,7 +6,8 @@ Machine-readable sources of truth: `src/macropulse/db/models.py` (schema) and
 `c9af6b543047` adds the S17 `refresh_runs` table; `f2a9c4e71b38` adds the U14
 `vintage_import_batches` table; `b7e3f1a9c2d4` adds the U15 `bis` value to the
 `source_system` enum; `a1b2c3d4e5f6` adds the R03 `briefing_paid_ledger`
-table (see the dated notes below).
+table; `c3d4e5f6a7b8` adds the R04 `dataset_generation` table (see the dated
+notes below).
 The S13 FastAPI service must implement the API contract below without
 changing response shapes; changes require a new decision entry.
 
@@ -36,7 +37,7 @@ the S06 pipeline (writing raw + normalized through them) and additionally
 writes its own `refresh_runs` audit rows — it adds no new observation tables
 or paths.
 
-## Tables (14)
+## Tables (15)
 
 | Table | Purpose | Key constraints |
 |---|---|---|
@@ -54,6 +55,7 @@ or paths.
 | refresh_runs | one row per scheduled-refresh cycle (S17) | append-only lifecycle; outcomes JSON with closed reason vocabulary |
 | vintage_import_batches | one immutable row per deliberate ALFRED vintage-chain import (U14) | unique batch_key; per-vintage manifest JSON with payload sha256 + inserted row ids; status running/succeeded/failed |
 | briefing_paid_ledger | one durable reservation per authorized paid-generation attempt (R03) | unique (principal, idempotency_key); nullable FK briefing_runs; status reserved/completed/fallback/failed/pending_reconcile/released; integer minor-unit cost bounds; stored result document for idempotent replay |
+| dataset_generation | monotonic committed dataset generation for snapshot revision binding (R04) | single row PK id=1; generation BigInteger NOT NULL default 0; updated_at timestamptz; statement-level AFTER INSERT/UPDATE/DELETE/TRUNCATE triggers on the ten dataset tables bump it in the writer txn; operational audit tables do not bump |
 
 Dated note (S17, 2026-09-10): the twelfth table `refresh_runs` was added by
 migration `c9af6b543047` — the operational audit layer. It breaks no S03
@@ -122,6 +124,47 @@ environment (separate explicit authorization required). Known
 pre-existing debt (untouched by R03, recorded for the R05 handoff):
 `briefing_claims.briefing_run_id` is inferred Integer in the model while
 the initial migration published BigInteger.
+
+Dated note (R04, 2026-12-17): the fifteenth table `dataset_generation`
+was added by additive migration `c3d4e5f6a7b8` (chain `a1b2c3d4e5f6` →
+`c3d4e5f6a7b8`, single head) — the monotonic committed dataset generation
+behind the query service's snapshot revision binding, closing audit
+findings A4 (TTL/fixed-schema cache key did not lock a refresh batch; the
+dashboard cleared the entire data cache) and E4 (same-version conflicts
+resolved by arrival order). REASON: a cross-process guarantee that a
+multi-page list read and its count come from ONE committed dataset
+snapshot, and that a mid-read publication is detected (HTTP 409) rather
+than served as a same-total content swap; an in-memory-only acceptance is
+forbidden (ARCHITECTURE_TARGET). COMPATIBILITY: additive only — no S03
+observation/provenance column, table, index or enum is altered (the
+non-generation schema was verified byte-identical before/after on the
+disposable cluster); the ten dataset tables gain statement-level AFTER
+INSERT/UPDATE/DELETE/TRUNCATE triggers (triggers are not columns/indexes,
+so the published column/index schema is unchanged); the four operational
+audit tables (refresh_runs, briefing_runs, briefing_claims,
+briefing_paid_ledger) do NOT bump. LOCKING: the trigger UPDATEs the single
+generation row inside the writer transaction (row lock serializes
+concurrent writers; generation is monotonic per committed transaction);
+overlapping-row writers may deadlock (standard PG aborts one — retryable;
+the retry owner is the R08 refresh worker, a documented residual).
+UPGRADE: `alembic upgrade head` (transactional DDL); re-upgrade is a no-op;
+two concurrent upgrades converge cleanly. RECOVERY/ROLLBACK: `downgrade -1`
+drops the ten triggers, the function and the table, restoring the pre-R04
+schema exactly (digest-verified). OLD-CODE COMPAT: pre-R04 code never reads
+the table; readers tolerate a missing seed row as generation 0; old clients
+send no pin header and never 409. The revision namespace is
+`f"{dbname}.{pg_database OID}"` on PostgreSQL — a LOGICAL restore into a new
+database yields a new namespace; a PHYSICAL restore / Neon branch preserving
+dbname+OID does not (generation still advances on write, so drift is still
+detected — documented limitation). SQLite/create_all test DBs get the bare
+table (no triggers, no seed); the cross-process guarantee is PostgreSQL-only.
+Verified ONLY within the run's guarded disposable cluster (114-check
+migration matrix ALL_TRUE: revision identity/single head, additive-only,
+idempotency, publication consistency incl. types/nullables/PK, trigger
+coverage 10 tables × 4 events, functional bumps + operational no-bump,
+exact downgrade reversal incl. trigger/function removal, namespace OID
+distinction, concurrent-upgrade convergence); NOT applied to any
+pre-existing environment (separate explicit authorization required).
 
 Governance enforced at the schema level:
 

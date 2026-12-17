@@ -47,14 +47,11 @@ else:
 from macropulse.briefing.prose import display_value
 from macropulse.case_study.macro_episodes import MACRO_EPISODES
 from macropulse.catalog import CATALOG
-from macropulse.db.base import make_engine
 
-# The sentinel is a diagnostic nicety: a stale installed cloud package or a
-# missing dependency must degrade to a note, never crash the whole dashboard.
-try:
-    from macropulse.ops.db_sentinel import build_sentinel
-except ImportError:
-    build_sentinel = None
+# R04 (A4 companion): the dashboard NEVER builds a UI database engine. The
+# sanitized branch-identity diagnostic is SERVICE-SIDE and click-gated below
+# (the query service exposes its own allowlisted identity + sentinel); the
+# former direct make_engine()/build_sentinel() imports are removed.
 # U16.3 foundation boundary: features register explicitly through a shared
 # result + registry (pure import, no Streamlit). The Overview below is driven
 # by real served data through this boundary; a second feature registers the
@@ -127,7 +124,11 @@ from macropulse.views.charts import (
     scatter_chart,
 )
 from macropulse.views.chrome_css import dashboard_css
-from macropulse.views.client import QueryServiceClient, QueryServiceError
+from macropulse.views.client import (
+    DatasetRevisionConflict,
+    QueryServiceClient,
+    QueryServiceError,
+)
 from macropulse.views.fetch import (
     CACHE_TTL,
     DATA_VERSION,
@@ -341,6 +342,56 @@ client = QueryServiceClient.from_env()
 API_URL = client.base_url
 
 
+def _clear_read_cache() -> None:
+    """R04: SCOPED read-cache invalidation (never a global clear).
+
+    Each cached fetch function owns its ``.clear()`` seam; the retry paths
+    clear ONLY the three read caches, leaving any unrelated cached
+    computation untouched. The "Retry once" labels/keys are unchanged.
+    """
+    fetch_countries.clear()
+    fetch_indicators.clear()
+    fetch_observations.clear()
+
+
+def _note_export_revision(export_key: str) -> None:
+    """R04: stamp the dataset revision behind an export (filenames UNCHANGED).
+
+    Records the revision in ``st.session_state["export-revisions"]`` keyed by
+    the export widget key, and renders a caption so a downloaded CSV is
+    traceable to the exact snapshot it was built from. An unpinned legacy run
+    (a service without /dataset-revision) records None and says so.
+    """
+    revisions = st.session_state.setdefault("export-revisions", {})
+    revisions[export_key] = DATASET_REVISION
+    label = (
+        DATASET_REVISION
+        if DATASET_REVISION is not None
+        else "unpinned (legacy service)"
+    )
+    st.caption(f"Dataset revision: {label}")
+
+
+def _render_revision_conflict(exc: DatasetRevisionConflict, retry_key: str) -> None:
+    """R04 (A4/E4): a mid-run publication invalidated the pinned revision.
+
+    The ENTIRE batch is discarded - nothing partial is rendered or cached.
+    Names the conflict and offers ONE explicit fresh run that re-acquires
+    the revision (module-level, per run) and reruns. Never an automatic
+    retry loop, never a stale render. ``st.stop`` keeps the rest of the page
+    from rendering against an inconsistent snapshot.
+    """
+    st.error(
+        "Dataset updated mid-run — the pinned snapshot no longer matches the "
+        "service. No partial data is shown rather than inferred."
+    )
+    st.markdown(str(exc))
+    if st.button("Start fresh run", key=retry_key):
+        _clear_read_cache()
+        st.rerun()
+    st.stop()
+
+
 def _render_query_failure(exc: Exception, retry_key: str) -> None:
     """Readable context + a BOUNDED recovery path, then stop (U02).
 
@@ -349,11 +400,18 @@ def _render_query_failure(exc: Exception, retry_key: str) -> None:
     ONCE - user-initiated, never an automatic loop. Failures are never
     cached, so a retry always re-fetches. ``st.stop`` keeps the rest of the
     page from rendering against absent data (nothing is inferred).
+
+    R04: a pinned-revision conflict (``DatasetRevisionConflict``, a
+    ``QueryServiceError`` subclass) is routed to the distinct fresh-run
+    recovery instead of the bounded retry - the snapshot changed, so a
+    plain retry of the same pinned read would conflict again.
     """
+    if isinstance(exc, DatasetRevisionConflict):
+        _render_revision_conflict(exc, f"{retry_key}-fresh")
     st.error("Query service problem — no data is shown rather than inferred.")
     st.markdown(failure_recovery_message(API_URL, exc))
     if st.button("Retry once", key=retry_key):
-        st.cache_data.clear()
+        _clear_read_cache()
         st.rerun()
     st.stop()
 
@@ -424,10 +482,23 @@ with st.sidebar:
     # value, never from a hidden clock.
     as_of = st.date_input("As-of date (freshness)", value=datetime.now(UTC).date())
 
+# R04 (A4/E4): acquire the service's current dataset revision ONCE per run,
+# AFTER the health gate and BEFORE the first fetch, then pin it on every list
+# read so a mid-run publication can never mix old/new rows. A service that
+# does not expose /dataset-revision (older deployments, or the protected
+# AppTest mocks that 404 unknown paths) degrades to an UNPINNED legacy run
+# (revision=None) - the R02 response-header verification still applies. A
+# revision-supporting service whose revision changes mid-run answers 409 ->
+# the whole batch is discarded with an explicit fresh-run recovery.
+try:
+    DATASET_REVISION = client.dataset_revision().get("revision")
+except QueryServiceError:
+    DATASET_REVISION = None
+
 try:
     with st.spinner("Loading panel data…"):
-        countries = fetch_countries(API_URL)
-        indicators = fetch_indicators(API_URL)
+        countries = fetch_countries(API_URL, revision=DATASET_REVISION)
+        indicators = fetch_indicators(API_URL, revision=DATASET_REVISION)
 except QueryServiceError as exc:
     _render_query_failure(exc, "retry-panel")
 
@@ -832,27 +903,51 @@ def _render_research_case(case_id: str) -> None:
         with st.spinner(f"Loading {desc.title}…"):
             if case_id == "phillips_curve":
                 x_obs = fetch_observations(
-                    API_URL, "unemployment_rate", None, vintage_mode="latest"
+                    API_URL,
+                    "unemployment_rate",
+                    None,
+                    vintage_mode="latest",
+                    revision=DATASET_REVISION,
                 )
                 y_obs = fetch_observations(
-                    API_URL, "cpi_inflation", None, vintage_mode="latest"
+                    API_URL,
+                    "cpi_inflation",
+                    None,
+                    vintage_mode="latest",
+                    revision=DATASET_REVISION,
                 )
                 rows = x_obs + y_obs
             elif case_id == "rates_inflation":
                 x_obs = fetch_observations(
-                    API_URL, "policy_rate", None, vintage_mode="latest"
+                    API_URL,
+                    "policy_rate",
+                    None,
+                    vintage_mode="latest",
+                    revision=DATASET_REVISION,
                 )
                 y_obs = fetch_observations(
-                    API_URL, "cpi_inflation", None, vintage_mode="latest"
+                    API_URL,
+                    "cpi_inflation",
+                    None,
+                    vintage_mode="latest",
+                    revision=DATASET_REVISION,
                 )
                 rows = x_obs + y_obs
             elif case_id == "us_china_gdp":
                 rows = fetch_observations(
-                    API_URL, GDP_INDICATOR_ID, None, vintage_mode="latest"
+                    API_URL,
+                    GDP_INDICATOR_ID,
+                    None,
+                    vintage_mode="latest",
+                    revision=DATASET_REVISION,
                 )
             else:  # policymakers_knew — ALL-vintage raw GDPC1 rows
                 rows = fetch_observations(
-                    API_URL, _GDPC1_INDICATOR, "USA", vintage_mode="all"
+                    API_URL,
+                    _GDPC1_INDICATOR,
+                    "USA",
+                    vintage_mode="all",
+                    revision=DATASET_REVISION,
                 )
     except QueryServiceError as exc:
         _render_query_failure(exc, f"{ns}-retry")
@@ -1152,15 +1247,32 @@ with tab_overview:
     try:
         with st.spinner(f"Loading {overview_iso3}…"):
             overview_obs = fetch_observations(
-                API_URL, None, overview_iso3, vintage_mode="latest"
+                API_URL,
+                None,
+                overview_iso3,
+                vintage_mode="latest",
+                revision=DATASET_REVISION,
             )
+    except DatasetRevisionConflict as exc:
+        # R04: a mid-run publication invalidated the pinned revision. Discard
+        # THIS tab's batch (no partial overview); scoped like the U02 recovery
+        # below (no st.stop), so the other tabs still render their own fetches.
+        st.error(
+            "Dataset updated mid-run — the pinned snapshot no longer matches "
+            "the service. No partial overview is shown rather than inferred."
+        )
+        st.markdown(str(exc))
+        if st.button("Start fresh run", key="revision-conflict-overview"):
+            _clear_read_cache()
+            st.rerun()
+        overview_obs = None
     except QueryServiceError as exc:
         # U02 recovery pattern scoped to this tab: no st.stop, so the other
         # tabs still render against their own fetches.
         st.error("Query service problem — no overview is shown rather than inferred.")
         st.markdown(failure_recovery_message(API_URL, exc))
         if st.button("Retry once", key="retry-overview"):
-            st.cache_data.clear()
+            _clear_read_cache()
             st.rerun()
         overview_obs = None
     if overview_obs is not None:
@@ -1597,7 +1709,11 @@ def _render_profile_comparison(economy: str, peer: str, indicator_id: str) -> No
     try:
         with st.spinner(f"Loading {indicator_id} comparison…"):
             comp_obs = fetch_observations(
-                API_URL, indicator_id, None, vintage_mode="latest"
+                API_URL,
+                indicator_id,
+                None,
+                vintage_mode="latest",
+                revision=DATASET_REVISION,
             )
     except QueryServiceError as exc:
         _render_query_failure(exc, f"{ns}-compare-retry")
@@ -1672,7 +1788,9 @@ def _render_country_profile(economy: str) -> None:
 
     try:
         with st.spinner(f"Loading {economy} profile…"):
-            obs = fetch_observations(API_URL, None, economy, vintage_mode="latest")
+            obs = fetch_observations(
+                API_URL, None, economy, vintage_mode="latest", revision=DATASET_REVISION
+            )
     except QueryServiceError as exc:
         _render_query_failure(exc, f"{ns}-retry")
         return
@@ -1842,7 +1960,11 @@ with tab_country:
             obs = [
                 o
                 for o in fetch_observations(
-                    API_URL, None, selected_iso3, vintage_mode="latest"
+                    API_URL,
+                    None,
+                    selected_iso3,
+                    vintage_mode="latest",
+                    revision=DATASET_REVISION,
                 )
                 if o["indicator_id"] in selected_indicators
             ]
@@ -2017,7 +2139,11 @@ with tab_comparison:
     # costs ZERO extra API requests. Spinner kept; failure behavior unchanged.
     with st.spinner("Loading comparison…"):
         all_obs = fetch_observations(
-            API_URL, comparison_indicator, None, vintage_mode="latest"
+            API_URL,
+            comparison_indicator,
+            None,
+            vintage_mode="latest",
+            revision=DATASET_REVISION,
         )
     covered = covered_countries(all_obs, list(country_labels))
     presets = comparison_presets(covered, list(country_labels))
@@ -2394,6 +2520,7 @@ with tab_comparison:
                             column_config=_matrix_columns(comparison_countries),
                             key="comparison-indexed-matrix",
                         )
+                        _note_export_revision("comparison-indexed-export")
                         st.download_button(
                             f"Download indexed CSV (base {ib})",
                             data=indexed_export_csv(
@@ -2787,10 +2914,18 @@ with tab_research:
     try:
         with st.spinner("Loading paired-sample observations…"):
             x_obs_all = fetch_observations(
-                API_URL, x_indicator, None, vintage_mode="latest"
+                API_URL,
+                x_indicator,
+                None,
+                vintage_mode="latest",
+                revision=DATASET_REVISION,
             )
             y_obs_all = fetch_observations(
-                API_URL, y_indicator, None, vintage_mode="latest"
+                API_URL,
+                y_indicator,
+                None,
+                vintage_mode="latest",
+                revision=DATASET_REVISION,
             )
     except QueryServiceError as exc:
         _render_query_failure(exc, "retry-research")
@@ -3036,6 +3171,7 @@ with tab_research:
                 column_config=_EXCLUSION_COLUMNS,
                 key="research-lab-exclusions-table",
             )
+            _note_export_revision("research-lab-export")
             st.download_button(
                 "Download pairs CSV",
                 data=pair_export_csv(sample),
@@ -3150,6 +3286,7 @@ with tab_research:
                     )
                 else:
                     st.info(window_unavailable_message(sample))
+            _note_export_revision("research-lab-regression-export")
             st.download_button(
                 "Download regression CSV",
                 data=regression_export_csv(sample, fit, window_fits),
@@ -3175,7 +3312,13 @@ with tab_provenance:
         key="provenance-indicator",
     )
     with st.spinner("Loading provenance…"):
-        obs = fetch_observations(API_URL, prov_indicator, prov_iso3, vintage_mode="all")
+        obs = fetch_observations(
+            API_URL,
+            prov_indicator,
+            prov_iso3,
+            vintage_mode="all",
+            revision=DATASET_REVISION,
+        )
     if not obs:
         st.info(f"No observations (any vintage) for {prov_iso3} / {prov_indicator}.")
     else:
@@ -3267,6 +3410,7 @@ with tab_provenance:
                     column_config=_VINTAGE_COVERAGE_COLUMNS,
                     key="provenance-vintage-coverage",
                 )
+        _note_export_revision("provenance-revision-export")
         st.download_button(
             "Download revision CSV",
             data=revision_export_csv(chains),
@@ -3372,6 +3516,7 @@ with tab_provenance:
             width="stretch",
             key="provenance-replay-chart",
         )
+        _note_export_revision("provenance-replay-export")
         st.download_button(
             "Download replay CSV",
             data=replay_export_csv(result),
@@ -3760,6 +3905,7 @@ with tab_provenance:
                     width="stretch",
                     key="timeline-replay-chart",
                 )
+                _note_export_revision("timeline-replay-export")
                 st.download_button(
                     "Download three-cutoff replay CSV",
                     data=replay_export_csv(tl_sel_result),
@@ -3778,17 +3924,18 @@ with tab_provenance:
             "Sanitized DB identity for local / staging / website branch "
             "verification - read-only queries, no secrets."
         )
-        try:
-            if build_sentinel is None:
-                raise ImportError("macropulse.ops.db_sentinel not importable")
-            sentinel_engine = make_engine()
+        # R04 (A4 companion): the diagnostic is SERVICE-SIDE and CLICK-GATED.
+        # The dashboard builds no UI engine and touches no database directly;
+        # it asks the query service for its OWN allowlisted identity + sentinel
+        # (the unchanged ops/db_sentinel contract, rendered by the service).
+        # No connection is opened on render - only on an explicit button press.
+        st.caption(f"Source: query service {API_URL}")
+        if st.button("Load service diagnostic", key="load-service-diagnostic"):
             try:
-                sentinel = build_sentinel(sentinel_engine)
-            finally:
-                sentinel_engine.dispose()
-            st.json(sentinel)
-        except Exception as exc:  # noqa: BLE001 - degrade to a note; never leak details
-            st.info(f"Database sentinel unavailable ({type(exc).__name__}).")
+                diagnostic = QueryServiceClient(API_URL).diagnostics()
+                st.json(diagnostic)
+            except QueryServiceError as exc:
+                st.info(f"Service diagnostic unavailable ({type(exc).__name__}).")
 
 # --- AI briefing: on-demand structured document for one country ----------------
 
@@ -3858,7 +4005,11 @@ with tab_briefing:
         # shaping in the view helpers - no value computed/converted/zero-filled).
         try:
             tile_obs = fetch_observations(
-                API_URL, None, result_iso3, vintage_mode="latest"
+                API_URL,
+                None,
+                result_iso3,
+                vintage_mode="latest",
+                revision=DATASET_REVISION,
             )
         except QueryServiceError as exc:
             tile_obs = []
@@ -3987,6 +4138,7 @@ with tab_briefing:
                             h["indicator_id"],
                             result_iso3,
                             vintage_mode="latest",
+                            revision=DATASET_REVISION,
                         )
                     except QueryServiceError as exc:
                         st.caption(f"Trend unavailable for {h['indicator_id']}: {exc}")
@@ -4071,6 +4223,8 @@ with st.expander("Developer diagnostics"):
     st.markdown(
         f"- data version: `{DATA_VERSION}` · read-cache TTL: {CACHE_TTL}s "
         "(failures and paid generation are never cached)\n"
+        f"- dataset revision: `{DATASET_REVISION or 'unpinned (legacy service)'}` "
+        "(acquired once per run; pinned on every list read)\n"
         f"- health: {health.get('status')} / {health.get('data_mode')} · "
         "vintage modes: latest / all"
     )

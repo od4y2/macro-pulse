@@ -42,6 +42,7 @@ import io
 import pytest
 
 import macropulse.views.indexing as indexing_mod
+from macropulse.analysis.vintage import VintageConflictError
 from macropulse.catalog import CATALOG
 from macropulse.views.assembly import (
     MISSING,
@@ -519,13 +520,17 @@ def test_bases_duplicate_newer_null_or_negative_excludes_period() -> None:
             assert eligible_common_bases(rows, ["USA"]) == ["2024-01-01"]
 
 
-def test_bases_duplicate_equal_vintage_first_wins() -> None:
-    # Mirrors latest_observed_by_country: strict > on vintage, so on a tie
-    # the first-served row wins (both input orders pinned).
+def test_bases_duplicate_equal_vintage_conflict_rejected() -> None:
+    # R04/E4 amendment (declared integration duty): strict > on vintage still
+    # selects the newest, but conflicting same-source equal-vintage ties are no
+    # longer order-dependent first-wins - the shared selector rejects them with
+    # a named conflict under BOTH input orders (shuffle-invariant: same error).
     first = obs(period="2011-01-01", value=5.0, vintage="2026-01-25")
     second = obs(period="2011-01-01", value=9.0, vintage="2026-01-25")
-    assert base_values([first, second], ["USA"], "2011-01-01") == {"USA": 5.0}
-    assert base_values([second, first], ["USA"], "2011-01-01") == {"USA": 9.0}
+    for rows in ([first, second], [second, first]):
+        with pytest.raises(VintageConflictError) as excinfo:
+            base_values(rows, ["USA"], "2011-01-01")
+        assert excinfo.value.reason == "conflicting_values"
 
 
 # --- base_values -------------------------------------------------------------------
@@ -1470,7 +1475,17 @@ def test_indexing_module_does_not_import_streamlit_or_plotly() -> None:
 
 
 def test_indexing_builders_do_not_mutate_inputs() -> None:
-    rows = real_pin_rows() + internet_rows() + export_fixture()
+    # R04/E4 integration duty: real_pin_rows and export_fixture overlap on
+    # account_ownership_pct BRA/CHN 2011 at the same default vintage with
+    # different values - a same-identity conflict the shared selector now
+    # rejects (impossible in the governed store, uq_observation_identity).
+    # A newer export vintage resolves the overlap by max vintage; the
+    # non-mutation assertions are unchanged.
+    rows = (
+        real_pin_rows()
+        + internet_rows()
+        + [r | {"vintage": "2026-01-26"} for r in export_fixture()]
+    )
     order = ["BRA", "CHN", "DEU"]
     rows_before = copy.deepcopy(rows)
     order_before = order[:]
