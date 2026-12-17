@@ -1,0 +1,197 @@
+{
+  "generatedAt": "2026-12-17T04:44:41.884Z",
+  "dashUrl": "http://127.0.0.1:8131",
+  "apiUrl": "http://127.0.0.1:8001",
+  "tabs": [
+    "Country view",
+    "Comparison view",
+    "Research lab",
+    "Provenance view",
+    "AI briefing"
+  ],
+  "viewportDesktop": {
+    "width": 1440,
+    "height": 900
+  },
+  "viewportMobile": {
+    "width": 390,
+    "height": 844
+  },
+  "briefingGenerationTriggered": false,
+  "coldLoads": 0,
+  "warmCountrySwitch": false,
+  "chartAssetIsolation": false,
+  "u03CoverageFlow": false,
+  "u04OverviewFlow": false,
+  "u041DisplayModesFlow": false,
+  "u05ComparisonFlow": false,
+  "u06IndexedFlow": false,
+  "u07ResearchLabFlow": false,
+  "u08RegressionFlow": false,
+  "u09RevisionFlow": false,
+  "u10ReplayFlow": false,
+  "u11BriefingFlow": false,
+  "u12IntegrationFlow": false,
+  "u14Gdpc1Flow": false,
+  "u15GdpRatesFlow": false,
+  "u16DashboardUxFlow": false,
+  "u163OverviewLayoutFlow": false,
+  "u164ChartComparisonFlow": false,
+  "u165ResearchCasesFlow": false,
+  "u166CountryProfilesFlow": true,
+  "sentinelPanel": false,
+  "pinsFile": "evidence/U16.2/staging-pins.json",
+  "entryTab": "Overview",
+  "passed": true,
+  "sessions": [
+    {
+      "session": "u166-country-profiles",
+      "mode": "u166-country-profiles",
+      "steps": [
+        "initial-load",
+        "profile-snapshot-five-sections-native-fallback",
+        "atomic-usa-chn-bra-usa-no-leak-reconciled-to-raw",
+        "non-us-rate-unavailable-named-bis-alternative",
+        "survey-wave-prior-is-prior-wave",
+        "peer-handoff-common-period-bar-stable-colors",
+        "comparison-tab-preseeded-same-indicator-economies",
+        "cross-currency-level-refused-named-alternative-no-chart",
+        "no-common-period-pinned-by-apptest-no-real-disjoint-pair",
+        "mobile-390-profile-no-overflow",
+        "briefing-button-visible:true",
+        "briefing-inspected-only-zero-paid-no-duplicate-observations"
+      ],
+      "shots": [
+        "evidence/U16.6/u166-country-profiles-country.png",
+        "evidence/U16.6/u166-country-profiles-comparison.png",
+        "evidence/U16.6/u166-country-profiles-country-return.png",
+        "evidence/U16.6/u166-country-profiles-briefing.png"
+      ],
+      "observations": [
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 18
+        },
+        {
+          "tab": "Country view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 273,
+          "valueBullets": 20
+        },
+        {
+          "u166ProfileBoot": {
+            "economy": "USA",
+            "sections": 5,
+            "datedSnapshot": true
+          }
+        },
+        {
+          "u166AtomicSwitch": {
+            "usa": "2.16 % per year",
+            "chn": "4.96 % per year",
+            "bra": "2.29 % per year",
+            "usaReturn": "2.16 % per year",
+            "servedUsaLatest": 2.16138195623856
+          }
+        },
+        {
+          "u166NonUsRate": {
+            "economy": "CHN",
+            "usaOnly": "Unavailable",
+            "bisCard": "3 % per annum"
+          }
+        },
+        {
+          "u166SurveyWave": {
+            "economy": "USA",
+            "value": "97.02 % of adults",
+            "priorWaveCaption": true
+          }
+        },
+        {
+          "u166PeerComparison": {
+            "indicator": "gdp_real_growth",
+            "commonPeriod": "2025-01-01",
+            "bars": {
+              "USA": 2.16138195623856,
+              "CHN": 4.95994886240992
+            },
+            "colors": [
+              "#9d2244",
+              "#0e95a6"
+            ]
+          }
+        },
+        {
+          "tab": "Comparison view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 14,
+          "dataFrames": 18
+        },
+        {
+          "u166Handoff": {
+            "selection": [
+              "USA",
+              "CHN"
+            ],
+            "indicator": "Real GDP growth · % per year"
+          }
+        },
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 14,
+          "dataFrames": 18
+        },
+        {
+          "u166CrossCurrencyRefusal": {
+            "indicator": "gdp_real_level",
+            "chartDrawn": false,
+            "alternativeNamed": true
+          }
+        },
+        {
+          "u166NoCommonPeriod": {
+            "realDataDisjointPair": false,
+            "pinnedBy": "tests/test_u16_6_profile_ui.py"
+          }
+        },
+        {
+          "u166Mobile": {
+            "viewport": {
+              "width": 390,
+              "height": 844
+            },
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "visibleMetrics": 15,
+            "stExceptionWidgets": 0
+          }
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 19
+        },
+        {
+          "u166Requests": {
+            "observations": 0,
+            "duplicateObservations": 0,
+            "paid": 0
+          }
+        }
+      ],
+      "elapsedMs": 58127,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    }
+  ]
+}

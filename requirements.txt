@@ -26,4 +26,12 @@
 # stale-cache guard as fix01/U16.3/U16.4-fix01: a new installed module without a
 # version bump would not reach the cached wheel. Packaging proven independently of
 # the editable install by building the 0.1.4 wheel (python -m pip wheel . --no-deps).
+# U16.6: version bumped 0.1.4 -> 0.1.5 to invalidate the cached cloud wheel so the
+# NEW installed module features/country_profile.py (the country-profile assembler +
+# adapter + entity-kind registry) and the additive features/__init__.py exports reach
+# the cloud test app. dashboard.py imports build_country_profile / build_peer_comparison
+# from macropulse.features at runtime, so a stale 0.1.4 wheel would crash the Country
+# profile at import. Same stale-cache guard as fix01/U16.3/U16.4-fix01/U16.5: a new
+# installed module without a version bump would not reach the cached wheel. Packaging
+# proven independently of the editable install by building the 0.1.5 wheel.
 .

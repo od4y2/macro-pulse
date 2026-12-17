@@ -1184,9 +1184,15 @@ async function setDisplayMode(page, label, observations, scope) {
 
 async function selectCountry(page, iso3) {
   const box = page.getByLabel(/^Country$/, { exact: true }).first();
-  await box.click({ timeout: 10_000 });
   const options = page.locator('[role="option"]');
-  await options.first().waitFor({ timeout: 10_000 });
+  // Retry the open: a click landing mid-rerun (the heavier U16.6 profile render)
+  // can be swallowed, leaving the listbox closed (the proven selectEconomy idiom).
+  let opened = false;
+  for (let attempt = 0; attempt < 6 && !opened; attempt++) {
+    await box.click({ timeout: 10_000 });
+    opened = await options.first().waitFor({ state: "visible", timeout: 4_000 }).then(() => true, () => false);
+  }
+  if (!opened) throw new Error(`Country dropdown did not open for "${iso3}"`);
   await options.filter({ hasText: iso3 }).first().click();
   // Wait until a visible chart actually carries the new country's series.
   await page.waitForFunction((iso) => {
@@ -6483,6 +6489,310 @@ async function runU165Session(browser, name) {
   };
 }
 
+// --- U16.6 Country Profile helpers (scoped to the keyed profile containers) ---
+
+// Read ONE profile snapshot metric's displayed value by its label, scoped to the
+// keyed snapshot container so Overview / detailed-view metrics never leak in.
+async function profileMetricValue(page, label) {
+  const metric = page
+    .locator('.st-key-country-profile-snapshot [data-testid="stMetric"]:visible')
+    .filter({ hasText: label })
+    .first();
+  await metric.waitFor({ timeout: STEP_TIMEOUT });
+  return (await metric.locator('[data-testid="stMetricValue"]').innerText()).trim();
+}
+
+// Wait until the profile header reflects `iso3` (the rerun landed) and the keyed
+// snapshot container is present. Content-based, never a fixed sleep alone.
+async function waitProfileEconomy(page, iso3) {
+  await page.waitForFunction((iso) => {
+    return Array.from(document.querySelectorAll('[data-testid="stMarkdownContainer"]'))
+      .some((el) => (el.textContent || "").includes(`${iso} —`));
+  }, iso3, { timeout: STEP_TIMEOUT });
+  await page.locator(".st-key-country-profile-snapshot").first().waitFor({ timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1200);
+}
+
+// Drive a profile selectbox by its widget key (react-aria ComboBox): open the
+// input, pick the option whose text contains `match`, let the rerun settle.
+async function pickProfileSelect(page, key, match) {
+  const input = page.locator(`.st-key-${key} input`).first();
+  await input.scrollIntoViewIfNeeded();
+  const options = page.locator('[role="option"]');
+  let opened = false;
+  for (let attempt = 0; attempt < 6 && !opened; attempt++) {
+    await input.click({ timeout: 10_000 });
+    opened = await options.first().waitFor({ state: "visible", timeout: 4_000 }).then(() => true, () => false);
+  }
+  if (!opened) throw new Error(`u166: selectbox ${key} did not open`);
+  await options.filter({ hasText: match }).first().click();
+  await page.waitForTimeout(2000);
+}
+
+// The latest OBSERVED value of a served series (NULLs skipped), for reconciliation.
+function latestObserved(rows) {
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].value !== null) return rows[i];
+  return null;
+}
+
+// U16.6 Country Profile changed flow on REAL staging data: the structured dated
+// snapshot (output/prices/labour/monetary/structural) with a native fallback
+// first; an ATOMIC USA->CHN->BRA->USA switch (distinct latest values, no stale
+// value under a new name, USA-on-return byte-identical) reconciled to the raw
+// served series; the USA-only FEDFUNDS rate named Unavailable for a non-US
+// economy with its BIS alternative; a survey-wave prior labelled "prior wave";
+// the peer action opening a same-indicator / same-economies / COMMON-PERIOD bar
+// comparison (stable per-country colors) AND pre-seeding the full Comparison
+// tab; a cross-currency constant-LCU level REFUSED as size with a named
+// alternative (no chart); a best-effort real-data no-common-period explanation;
+// mobile 390x844 with no overflow; briefing inspect-only, zero paid, no dup fetch.
+async function runU166Session(browser, name) {
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const record = attachRecorder(context, name);
+  const page = await context.newPage();
+  const steps = [];
+  const shots = [];
+  const observations = [];
+  const t0 = Date.now();
+  const obsRequests = [];
+  const paidRequests = [];
+  page.on("request", (r) => {
+    const url = r.url();
+    if (url.includes("/observations")) obsRequests.push({ method: r.method(), url });
+    if (r.method() === "POST" && (url.includes("/briefing") || url.includes("/generate")))
+      paidRequests.push({ method: r.method(), url });
+  });
+
+  log(`session ${name} (u166-country-profiles): navigating to ${DASH_URL}`);
+  await page.goto(DASH_URL, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await waitApp(page);
+  steps.push("initial-load");
+  await clickTab(page, COUNTRY_TAB, `${name}-country`, shots, observations, { checkSummary: true });
+
+  // --- (1) the structured profile boots: keyed snapshot + native fallback first.
+  await selectCountry(page, "USA");
+  await waitProfileEconomy(page, "USA");
+  await page.locator(".st-key-country-profile-snapshot").first().waitFor({ timeout: STEP_TIMEOUT });
+  const sectionHeaders = await visibleText(page, '[data-testid="stMarkdownContainer"]');
+  for (const label of ["Output", "Prices", "Labour", "Monetary", "Structural"]) {
+    if (!sectionHeaders.includes(label)) throw new Error(`u166: profile section "${label}" missing`);
+  }
+  const caps0 = await visibleCaptions(page);
+  if (!caps0.some((t) => t.includes("Dated snapshot as of")))
+    throw new Error("u166: dated-snapshot caption missing");
+  if (!caps0.some((t) => t.includes("Sections share no single reference date")))
+    throw new Error("u166: no-shared-reference-date disclosure missing");
+  observations.push({ u166ProfileBoot: { economy: "USA", sections: 5, datedSnapshot: true } });
+  steps.push("profile-snapshot-five-sections-native-fallback");
+
+  // --- (2) ATOMIC switch USA->CHN->BRA->USA: distinct values, no leak, return.
+  const gdpLabel = "Real GDP growth";
+  const usaGdp = await profileMetricValue(page, gdpLabel);
+  await selectCountry(page, "CHN");
+  await waitProfileEconomy(page, "CHN");
+  const chnGdp = await profileMetricValue(page, gdpLabel);
+  await selectCountry(page, "BRA");
+  await waitProfileEconomy(page, "BRA");
+  const braGdp = await profileMetricValue(page, gdpLabel);
+  await selectCountry(page, "USA");
+  await waitProfileEconomy(page, "USA");
+  const usaReturn = await profileMetricValue(page, gdpLabel);
+  if (new Set([usaGdp, chnGdp, braGdp]).size !== 3)
+    throw new Error(`u166: country switch did not change the latest value (${usaGdp}/${chnGdp}/${braGdp})`);
+  if (usaReturn !== usaGdp)
+    throw new Error(`u166: USA-on-return "${usaReturn}" != original "${usaGdp}" (stale leak)`);
+  // Reconcile ONE profile (USA) with the raw served series (display rounds to 2dp).
+  const usaRows = await apiObs("gdp_real_growth", "USA");
+  const usaLatest = latestObserved(usaRows);
+  const usaNum = parseFloat(usaGdp);
+  if (usaLatest && Number.isFinite(usaNum) && Math.abs(usaNum - usaLatest.value) > 0.0051)
+    throw new Error(`u166: USA profile GDP ${usaGdp} != served latest ${usaLatest.value}`);
+  observations.push({
+    u166AtomicSwitch: { usa: usaGdp, chn: chnGdp, bra: braGdp, usaReturn, servedUsaLatest: usaLatest && usaLatest.value },
+  });
+  steps.push("atomic-usa-chn-bra-usa-no-leak-reconciled-to-raw");
+
+  // --- (3) non-US rate convention: FEDFUNDS Unavailable for CHN, BIS named.
+  await selectCountry(page, "CHN");
+  await waitProfileEconomy(page, "CHN");
+  const chnRate = await profileMetricValue(page, "Short-term policy rate");
+  if (chnRate !== "Unavailable")
+    throw new Error(`u166: CHN USA-only policy rate should be Unavailable, saw "${chnRate}"`);
+  const chnCaps = await visibleCaptions(page);
+  if (!chnCaps.some((t) => t.includes("covers the USA only") && t.includes("policy_rate_international")))
+    throw new Error("u166: CHN unavailable-rate reason does not name the BIS alternative");
+  const chnIntl = await profileMetricValue(page, "Policy rate (international)");
+  observations.push({ u166NonUsRate: { economy: "CHN", usaOnly: chnRate, bisCard: chnIntl } });
+  steps.push("non-us-rate-unavailable-named-bis-alternative");
+
+  // --- (4) survey-wave prior is the prior WAVE (USA account ownership).
+  await selectCountry(page, "USA");
+  await waitProfileEconomy(page, "USA");
+  const acctLabel = "Account ownership (financial or mobile-money)";
+  const acctVal = await profileMetricValue(page, acctLabel);
+  const usaCaps = await visibleCaptions(page);
+  const surveyWave = usaCaps.some((t) => t.includes("prior wave"));
+  if (acctVal !== "Missing" && acctVal !== "Unavailable" && !surveyWave)
+    throw new Error("u166: served survey-wave card lacks a 'prior wave' comparable change");
+  observations.push({ u166SurveyWave: { economy: "USA", value: acctVal, priorWaveCaption: surveyWave } });
+  steps.push("survey-wave-prior-is-prior-wave");
+
+  // --- (5) peer handoff: USA vs CHN on Real GDP growth at the COMMON period.
+  await pickProfileSelect(page, "country-profile-peer", "CHN");
+  await pickProfileSelect(page, "country-profile-compare-indicator", "Real GDP growth");
+  await page.locator(".st-key-country-profile-compare button").first().click();
+  await page.locator(".st-key-country-profile-comparison-result").first().waitFor({ timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(2000);
+  let exc = await page.locator('[data-testid="stException"]').count();
+  if (exc > 0) throw new Error("u166: stException opening the peer comparison");
+  const compChart = await extractComparisonChart(page, "country-profile-comparison-chart");
+  const bar = compChart.traces.find((t) => t.type === "bar");
+  if (!bar) throw new Error("u166: peer comparison did not render a bar chart");
+  const barMap = Object.fromEntries(bar.x.map((c, i) => [c, bar.y[i]]));
+  if (!("USA" in barMap) || !("CHN" in barMap))
+    throw new Error(`u166: comparison bar economies ${JSON.stringify(bar.x)} != USA+CHN`);
+  // Independent common-period expectation from the raw served series.
+  const chnRows = await apiObs("gdp_real_growth", "CHN");
+  const usaPeriods = new Set(usaRows.filter((r) => r.value !== null).map((r) => r.period));
+  const common = chnRows.filter((r) => r.value !== null && usaPeriods.has(r.period)).map((r) => r.period).sort();
+  const commonPeriod = common[common.length - 1];
+  const usaAt = usaRows.find((r) => r.period === commonPeriod);
+  const chnAt = chnRows.find((r) => r.period === commonPeriod);
+  if (Math.abs(barMap.USA - usaAt.value) > 1e-6 || Math.abs(barMap.CHN - chnAt.value) > 1e-6)
+    throw new Error(`u166: comparison bars ${JSON.stringify(barMap)} != served common-period ${commonPeriod}`);
+  const colors = Array.isArray(bar.markerColor) ? bar.markerColor : [bar.markerColor];
+  if (new Set(colors).size < 2) throw new Error("u166: comparison lacks stable per-country colors");
+  const compCaps = await visibleCaptions(page);
+  if (!compCaps.some((t) => t.includes(`Same basis for both economies at ${commonPeriod}`)))
+    throw new Error("u166: common-period basis caption missing");
+  observations.push({
+    u166PeerComparison: { indicator: "gdp_real_growth", commonPeriod, bars: barMap, colors },
+  });
+  steps.push("peer-handoff-common-period-bar-stable-colors");
+
+  // The handoff pre-seeds the full Comparison tab (same indicator + economies).
+  await clickTab(page, COMPARISON_TAB, `${name}-comparison`, shots, observations);
+  await waitSelection(page, ["USA", "CHN"], "u166-handoff-selection");
+  const compIndicator = (await page.locator(".st-key-comparison-indicator input").first().inputValue()).trim();
+  if (!compIndicator.includes("Real GDP growth"))
+    throw new Error(`u166: Comparison tab indicator not pre-seeded (${compIndicator})`);
+  observations.push({ u166Handoff: { selection: ["USA", "CHN"], indicator: compIndicator } });
+  steps.push("comparison-tab-preseeded-same-indicator-economies");
+  await clickTab(page, COUNTRY_TAB, `${name}-country-return`, shots, observations);
+  await waitProfileEconomy(page, "USA");
+
+  // --- (6) cross-currency constant-LCU level REFUSED as size (named alternative).
+  await pickProfileSelect(page, "country-profile-compare-indicator", "constant LCU");
+  await page.locator(".st-key-country-profile-compare button").first().click();
+  await page.locator(".st-key-country-profile-comparison-result").first().waitFor({ timeout: STEP_TIMEOUT });
+  await page.waitForTimeout(1500);
+  const lcuChart = await page.locator(".st-key-country-profile-comparison-chart").count();
+  if (lcuChart > 0) throw new Error("u166: a raw cross-currency size comparison was drawn");
+  const alerts = await visibleText(page, '[data-testid="stAlert"]');
+  if (!alerts.includes("gdp_real_growth") || !(alerts.includes("INDEXED") || alerts.includes("constant-LCU")))
+    throw new Error("u166: cross-currency refusal does not name the growth/indexed alternative");
+  observations.push({ u166CrossCurrencyRefusal: { indicator: "gdp_real_level", chartDrawn: false, alternativeNamed: true } });
+  steps.push("cross-currency-level-refused-named-alternative-no-chart");
+
+  // --- (7) best-effort REAL-DATA no-common-period explanation (sparse survey).
+  // Staging's aligned annual panels share common periods; a disjoint pair exists
+  // only where a peer's survey waves are absent. Scan a bounded candidate set; if
+  // none is disjoint, the explanation stays pinned deterministically by the
+  // main-owned AppTest (custom disjoint panel) — recorded, never fabricated.
+  let noCommon = null;
+  for (const [ind, peer] of [
+    ["account_ownership_pct", "ZAF"],
+    ["internet_users_pct", "ZAF"],
+    ["account_ownership_pct", "BRA"],
+  ]) {
+    const u = (await apiObs(ind, "USA")).filter((r) => r.value !== null).map((r) => r.period);
+    const p = (await apiObs(ind, peer)).filter((r) => r.value !== null).map((r) => r.period);
+    const pset = new Set(p);
+    if (!u.some((x) => pset.has(x))) { noCommon = { ind, peer }; break; }
+  }
+  if (noCommon) {
+    await pickProfileSelect(page, "country-profile-peer", noCommon.peer);
+    // Select the indicator by its display name via the served option labels.
+    const indName = noCommon.ind === "account_ownership_pct"
+      ? "Account ownership" : "Internet users";
+    await pickProfileSelect(page, "country-profile-compare-indicator", indName);
+    await page.locator(".st-key-country-profile-compare button").first().click();
+    await page.locator(".st-key-country-profile-comparison-result").first().waitFor({ timeout: STEP_TIMEOUT });
+    await page.waitForTimeout(1500);
+    const ncChart = await page.locator(".st-key-country-profile-comparison-chart").count();
+    if (ncChart > 0) throw new Error("u166: a no-common-period comparison was drawn");
+    const ncAlerts = await visibleText(page, '[data-testid="stAlert"]');
+    if (!ncAlerts.includes("no common observed period"))
+      throw new Error("u166: no-common-period explanation missing");
+    observations.push({ u166NoCommonPeriod: { ...noCommon, chartDrawn: false, explained: true } });
+    steps.push("no-common-period-explained-no-chart");
+  } else {
+    observations.push({ u166NoCommonPeriod: { realDataDisjointPair: false, pinnedBy: "tests/test_u16_6_profile_ui.py" } });
+    steps.push("no-common-period-pinned-by-apptest-no-real-disjoint-pair");
+  }
+
+  // --- (8) mobile 390x844: a clean profile renders with no horizontal overflow.
+  // Let the prior comparison rerun settle so the country click is not swallowed.
+  await page
+    .waitForFunction(() => !document.querySelector('[data-testid="stStatusWidget"] img[alt="Running"]'), { timeout: STEP_TIMEOUT })
+    .catch(() => {});
+  await page.waitForTimeout(1000);
+  await selectCountry(page, "BRA"); // atomic change clears the active comparison
+  await waitProfileEconomy(page, "BRA");
+  await selectCountry(page, "USA");
+  await waitProfileEconomy(page, "USA");
+  await page.setViewportSize(MOBILE);
+  await page.waitForTimeout(1200);
+  await page.locator(".st-key-country-profile-snapshot").first().waitFor({ timeout: STEP_TIMEOUT });
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  if (overflow.scrollWidth > overflow.innerWidth)
+    throw new Error(`u166 mobile horizontal overflow: ${JSON.stringify(overflow)}`);
+  const mobMetrics = await page.locator('.st-key-country-profile-snapshot [data-testid="stMetric"]:visible').count();
+  if (mobMetrics === 0) throw new Error("u166: no profile metric visible on mobile");
+  const mobExc = await page.locator('[data-testid="stException"]').count();
+  if (mobExc > 0) throw new Error("u166: stException on mobile profile");
+  observations.push({ u166Mobile: { viewport: MOBILE, ...overflow, visibleMetrics: mobMetrics, stExceptionWidgets: mobExc } });
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(800);
+  steps.push("mobile-390-profile-no-overflow");
+
+  // --- (9) briefing inspect-only; request neutrality for the whole session.
+  await clickTab(page, BRIEFING_TAB, `${name}-briefing`, shots, observations);
+  await briefingUntouched(page, name, steps);
+  const dupCounts = {};
+  for (const r of obsRequests) {
+    const k = `${r.method} ${r.url}`;
+    dupCounts[k] = (dupCounts[k] || 0) + 1;
+  }
+  const duplicates = Object.entries(dupCounts).filter(([, n]) => n > 1);
+  if (duplicates.length)
+    throw new Error(`u166: duplicate /observations requests: ${JSON.stringify(duplicates)}`);
+  if (paidRequests.length)
+    throw new Error(`u166: ${paidRequests.length} paid generation request(s) without a click`);
+  observations.push({
+    u166Requests: { observations: obsRequests.length, duplicateObservations: duplicates.length, paid: paidRequests.length },
+  });
+  steps.push("briefing-inspected-only-zero-paid-no-duplicate-observations");
+
+  const elapsedMs = Date.now() - t0;
+  await context.close();
+  return {
+    session: name,
+    mode: "u166-country-profiles",
+    steps,
+    shots,
+    observations,
+    elapsedMs,
+    consoleErrors: record.consoleErrors,
+    pageErrors: record.pageErrors,
+    failedRequests: record.failedRequests,
+    classification: classify(record),
+  };
+}
+
 // U16.2 ADDITIVE session (env-gated, default OFF): the sanitized database
 // sentinel panel at the BOTTOM of the Provenance tab. Expands the "Database
 // sentinel" expander, asserts the operator alias plus (when pinned non-null)
@@ -6688,6 +6998,13 @@ function sessionPassed(r) {
     // U16.5: the four one-click research cases on Overview — open each, change one
     // parameter, return with no stale-sample leakage; mobile; zero paid / no dup fetch.
     if (want("u165-research-cases")) results.push(await runU165Session(browser, "u165-research-cases"));
+    // U16.6: the structured Country Profile on real data — five-section dated
+    // snapshot + native fallback, atomic USA->CHN->BRA->USA switch reconciled to
+    // the raw series, USA-only rate named Unavailable for a non-US economy, a
+    // survey-wave prior, the peer handoff opening a common-period bar comparison
+    // AND pre-seeding the Comparison tab, a cross-currency level refused as size,
+    // a best-effort no-common-period explanation, mobile; zero paid / no dup fetch.
+    if (want("u166-country-profiles")) results.push(await runU166Session(browser, "u166-country-profiles"));
     // U16.2 ADDITIVE (env-gated, default OFF): the sanitized DB sentinel panel.
     if (SENTINEL && want("db-sentinel")) results.push(await runSentinelSession(browser, "db-sentinel"));
   } catch (err) {
@@ -6746,6 +7063,7 @@ function sessionPassed(r) {
     u163OverviewLayoutFlow: results.some((r) => r.mode === "u163-overview-layout"),
     u164ChartComparisonFlow: results.some((r) => r.mode === "u164-chart-comparison"),
     u165ResearchCasesFlow: results.some((r) => r.mode === "u165-research-cases"),
+    u166CountryProfilesFlow: results.some((r) => r.mode === "u166-country-profiles"),
     sentinelPanel: results.some((r) => r.mode === "db-sentinel"),
     pinsFile: process.env.MACROPULSE_SMOKE_PINS || null,
     entryTab: OVERVIEW_TAB,

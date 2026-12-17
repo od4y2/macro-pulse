@@ -201,3 +201,76 @@ reg.register(ResearchCaseDescriptor(
   cutoff before the first release yields an explicit warning + a valid alternative
   path; undefined estimates stay `None` and incompatible rates pairs return empty
   values (never a silent resample or a raise into the UI).
+
+## Country-profile extension (U16.6)
+
+The same registration discipline drives a structured **Country Profile** on the
+Country view: one dated economic snapshot (output / prices / labour / monetary
+conditions / structural), then trends, coverage, definitions and evidence, plus a
+peer selector and an action opening a same-basis Comparison. The detailed Country
+view (chart, full-history table, freshness table, methodology expander) is preserved.
+
+| Concern | Path |
+| --- | --- |
+| Profile assembler + adapter + entity-kind registry | `src/macropulse/features/country_profile.py` (`ProfileEntityKindRegistry`, `ProfileEntityKind`, `ProfileSection`, `CountryProfileAdapter`, `KNOWN_PROFILE_CAPABILITIES`) |
+| Snapshot / coverage / peer-comparison builders | `build_profile_snapshot`, `build_profile_coverage`, `build_peer_comparison`, `build_country_profile` |
+| Default registration | `build_default_profile_registry()` (exactly the real `country` entity kind) |
+| Public re-exports | `src/macropulse/features/__init__.py` |
+| Shell wiring | `app/dashboard.py` (`PROFILE_REGISTRY = build_default_profile_registry()`; the Country view renders `_render_country_profile(selected_iso3)` + an inline `_render_profile_comparison(...)`) |
+| Tests | `tests/test_u16_6_country_profile.py`; browser `u166-country-profiles` session |
+
+- **Pure boundary, no new data logic.** `country_profile.py` imports no Streamlit,
+  Plotly or DB session at import (pinned by a fresh-subprocess test). It reuses the
+  pinned helpers — `assembly.coverage_counts` / `coverage_state` / `latest_common_period`
+  / `common_observed_periods` / `latest_observed_by_country` / `covered_countries`,
+  `labels.freshness_summary` / `survey_wave_note`, `naming.display_name` / `unit_display`,
+  `overview.source_label` / `source_url`, `theme.country_color`, `annual_comparison` and
+  `indexing` for compatible transformations. The assembler shapes the snapshot /
+  coverage / comparison envelope; it never recomputes or imputes a value.
+- **Economy-specific assumptions live in the adapter.** `CountryProfileAdapter`
+  decides the monetary-section rate source (USA → FRED `policy_rate`; other economies →
+  BIS `policy_rate_international`, with FEDFUNDS named unavailable), flags the Findex/g20
+  **survey waves** (`account_ownership_pct`, `digital_payments_made_pct`) whose prior
+  comparable change is the prior WAVE (not the prior calendar year), and guards the
+  **cross-currency** `gdp_real_level` (constant local currency) against level comparisons
+  and rankings on different dates. No global per-country if-chain in the shell.
+- **Shared envelope.** `build_country_profile` returns the same `FeatureResult`
+  (`values` = snapshot rows, `parameters` carries economy / as_of / data_version /
+  entity_kind / peer / compare_indicator / sections / n_served / n_unavailable,
+  `warnings` name stale / missing / unavailable with reasons, `exclusions` name
+  unsupported indicators). `build_peer_comparison` returns a comparison at the COMMON
+  date only (`latest_common_period`); no common period → an explicit reason + a supported
+  alternative indicator (empty values, never fabricated); mixed units and cross-currency
+  levels are refused with a named alternative.
+- **Registering a second entity kind (minimal example).** A test-only second entity kind
+  (e.g. a `peer_bloc` grouping REAL economies) registers through the same path with only
+  its own descriptor + resolver — no fake ISO3 code, no edit to `catalog.py` / `scope.py` /
+  `COUNTRIES`, the macro calculation, the navigation core or the schema:
+
+```python
+from macropulse.features import ProfileEntityKind, build_default_profile_registry
+
+reg = build_default_profile_registry()          # real "country" kind registered
+reg.register(ProfileEntityKind(
+    id="peer_bloc", label="Peer bloc (test-only)", order=1,
+    capabilities=frozenset({"dated_snapshot", "coverage_panel", "peer_comparison"}),
+    resolver=lambda token: {"economies": ["USA", "CHN"], "label": "US–China bloc"},
+    widget_namespace="country-profile-peer_bloc",
+))
+```
+
+  A contract test proves the second kind registers by calling `register` alone and leaves
+  the real `country` kind byte-unchanged; duplicate / empty / non-string ids and unsupported
+  capabilities are rejected at registration.
+- **Atomic country change + bounded queries.** The profile reads the one shared country
+  selector (`country-view-economy`) and the SAME cached `fetch_observations(API_URL, None,
+  economy, vintage_mode="latest")` the detailed view uses (one network fetch per country,
+  cache hit on rerun). Changing country recomputes the whole profile from the new economy's
+  rows — no previous values under a new name. The peer comparison fetches one indicator
+  across countries (the same cached call the Comparison tab uses) only when active.
+- **Comparison handoff (no unsafe tab switch).** `st.tabs` cannot be switched programmatically
+  (DESIGN.md), so the "Open comparison" action pre-seeds the Comparison tab session_state
+  (`comparison-countries` = [economy, peer]; the new init-once `comparison-indicator` key;
+  compatible transformation) AND renders the same-basis comparison INLINE through the same
+  Comparison engines, in a keyed container (`country-profile-comparison-result`). The
+  Comparison tab is consistent when opened manually; no navigation mockup, no paid call.
