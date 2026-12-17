@@ -6,7 +6,7 @@
 Official APIs / approved files
         |
         v
-Connector layer (FRED, World Bank, ILOSTAT; later IMF/OECD/ITU)
+Connector layer (FRED, World Bank, ILOSTAT, BIS; later IMF/OECD/ITU)
         |
         v
 Raw observation store -> validation -> normalized observations
@@ -21,6 +21,17 @@ Raw observation store -> validation -> normalized observations
                   v                                       v
           Streamlit dashboard                    Structured AI briefing
 ```
+
+Provider dispatch (R07, audit A5): `ops.refresh` binds each source system in
+ONE explicit table — `connectors/adapters.py::PROVIDER_BINDINGS` — pairing a
+lazy connector factory with an adapter `fetch(connector, target) -> FetchedSeries`.
+`default_connector_factory` and `_do_fetch` are thin delegations to that table;
+adding a provider means one new binding (plus its connector and catalog/schema
+governance), never an edit to existing providers or macros. Targets satisfy a
+structural `FetchTarget` protocol, so connectors/adapters never import `ops`.
+Retry and persistence orchestration plus the FRED no-API-key guard stay in
+`ops.refresh`; provider-specific parsing, timeout/retry classification and
+raw-payload preservation stay in the connectors. No dynamic plugin discovery.
 
 ## 2. Baseline technology
 - Python 3.12+

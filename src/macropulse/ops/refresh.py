@@ -44,11 +44,9 @@ import httpx
 from sqlalchemy.exc import SQLAlchemyError
 
 from macropulse.catalog import CATALOG
+from macropulse.connectors import adapters
 from macropulse.connectors.base import ConnectorError, FetchedSeries
-from macropulse.connectors.fred import FredConnector
-from macropulse.connectors.ilostat import IlostatConnector
 from macropulse.connectors.persist import PersistError, persist_raw_series
-from macropulse.connectors.worldbank import WorldBankConnector
 from macropulse.db.base import database_url, make_engine, make_session_factory
 from macropulse.db.models import NormalizedObservation, RefreshRun
 from macropulse.ops.logging_setup import log_event, setup_logging
@@ -161,33 +159,21 @@ def ensure_reference_data(session) -> dict[str, int]:
 
 
 def default_connector_factory(system: str):
-    """Build the real connector for a source system (env-driven)."""
-    if system == "world_bank":
-        return WorldBankConnector()
-    if system == "fred":
-        return FredConnector()
-    if system == "ilostat":
-        return IlostatConnector()
-    if system == "bis":
-        # U15 additive: lazy import keeps the refresh layer loadable independent
-        # of the BIS connector module (keyless public SDMX service).
-        from macropulse.connectors.bis import BisConnector
+    """Build the real connector for a source system (env-driven).
 
-        return BisConnector()
-    raise ValueError(f"unknown source system {system!r}")
+    R07 (audit A5): construction is bound in ONE provider table
+    (``connectors.adapters.PROVIDER_BINDINGS``); this remains the public
+    factory seam that ``refresh_series``/``run_refresh`` inject through.
+    """
+    return adapters.connector_for(system)
 
 
 def _do_fetch(connector, target: SeriesTarget) -> FetchedSeries:
-    if target.system == "world_bank":
-        return connector.fetch_indicator(target.code, target.country_iso3)
-    if target.system == "fred":
-        return connector.fetch_series(target.code, target.country_iso3)
-    if target.system == "ilostat":
-        return connector.fetch_dataflow(target.code, target.country_iso3)
-    if target.system == "bis":
-        # U15 additive: monthly (M) national policy instrument, full history.
-        return connector.fetch_policy_rate(target.country_iso3)
-    raise ValueError(f"unknown source system {target.system!r}")
+    """Dispatch one fetch through the R07 provider binding table (A5).
+
+    Kept as a module-level seam: ``ops.snapshot_import`` imports it.
+    """
+    return adapters.fetch_via_binding(connector, target)
 
 
 def _latest_by_period(
