@@ -25,8 +25,23 @@ by real served data through one existing real adapter.
 ```
 app/dashboard.py  ──imports──>  macropulse.features  ──>  macropulse.views  ──>  macropulse.briefing
         (Streamlit)                     (PURE)                  (PURE)                 (PURE)
+                                           │                      │
+                                           └──────┬───────────────┘
+                                                  ▼
+                                         macropulse.analysis   (PURE, R04/R05)
+                                                  │
+                                                  ▼
+                                  macropulse.metrics / catalog  (PURE)
 ```
 
+- R05 (A3): the shared research COMPUTATION lives below views in
+  `macropulse.analysis.research` (pairing + OLS cores, presets, the unified
+  `compute_pair_research` entry) and `macropulse.analysis.aggregation` (the
+  named annual-mean kernel). `views.pairing` / `views.regression` /
+  `views.annual_comparison` are compatibility + display layers re-exporting
+  the analysis objects (identity preserved); `features.research_cases`
+  imports computation from analysis and only PRESENTATION helpers from
+  views. `analysis` never imports views or features.
 - `macropulse.features` is a **pure import**: no Streamlit, no Plotly, no DB
   session and no app code at import (pinned by a fresh-subprocess test). It
   only shapes already-served rows.
@@ -45,6 +60,17 @@ named with their reason — never imputed), `exclusions` (indicator ids not
 served) and `parameters` (the canonical request: economy, vintage mode, data
 version). A result is reproducible and cacheable by its full query; a failed
 or paid request is never cached.
+
+R05 (A3 companion) hardened the envelope without changing its public shape:
+an optional `computation` field carries the ONE shared `PairResearch`
+(sample + fit + facts) behind a research result so charts and summaries
+consume the same computation; it is excluded from equality/repr, so every
+pre-R05 equality pin holds. The mutable containers are defensively copied at
+construction (the envelope never aliases caller-owned lists/dicts); their
+public types stay list/dict for caller compatibility. The loader/fallback
+descriptor types are narrowed to the caller-compatible `FeatureLoader` /
+`FeatureFallback` protocols (`(rows, *args, **kwargs)`), matching the
+documented promise that a loader returns a `FeatureResult`.
 
 ## Registering a second feature (minimal example)
 
@@ -150,13 +176,17 @@ opens its configured result inline (DESIGN.md: when native routing cannot switch
 
 - **Pure boundary, no new data logic.** `research_cases.py` imports no Streamlit,
   Plotly or DB session at import (pinned by a fresh-subprocess test). Every
-  builder reuses the existing pinned engines — `pairing.build_pair_sample` +
-  `regression.fit_sample` (Phillips, rates), `indexing.eligible_common_bases` /
-  `indexed_chart_traces` (GDP), `annual_comparison.complete_year_means` (rates
-  complete-year basis), `vintage_archive.three_timepoints` / `vintage_marks` +
-  `replay` (policymakers). The builder shapes the finding / metadata / evidence
-  envelope; the dashboard chart calls the **same** engines so the rendered sample
-  equals the finding (rates replicates the complete-year filter before pairing).
+  builder reuses the existing pinned engines — R05: `analysis.research.
+  compute_pair_research` (Phillips, rates: ONE shared sample + fit, presets
+  mapped in ONE place), `indexing.eligible_common_bases` / `indexed_chart_traces`
+  (GDP), `annual_comparison` messages (rates warnings), `vintage_archive.
+  three_timepoints` / `vintage_marks` + `replay` (policymakers). The builder
+  shapes the finding / metadata / evidence envelope AND carries the computation
+  on it (`result.computation`); the dashboard chart consumes that **same**
+  sample + fit — it never rebuilds the sample, refits, or replicates the
+  complete-year filter (the pre-R05 duplicate computation is removed). GDP /
+  vintage charts consume the builder-resolved headline parameters (base period,
+  period, cutoff) instead of re-deciding them.
 - **Shared envelope.** Each builder returns the same `FeatureResult`
   (`values`, `units`, `provenance`, `dates`, `warnings`, `exclusions`,
   `parameters`). `parameters` always carries `sample_period`, `countries`,
@@ -318,3 +348,54 @@ cached rows (zero extra API requests).
   history==chart==CSV, filters/reset, proxy archive-only, feed labeling, count-of-4). Browser
   session `u167-releases-timeline` (staging, desktop+mobile) cross-checks every rendered value
   against an independent full-pagination API reference and the U14 release-evidence pins.
+
+## Unified research engine (R05 — A3 / E2 / E3)
+
+R05 moved the paired-sample + OLS computation BELOW views into
+`src/macropulse/analysis/research.py` and the annual-mean kernel into
+`src/macropulse/analysis/aggregation.py`, with NO schema change and NO
+behavior change to any existing export, caption, widget key or pinned
+methodology string.
+
+- **One computation per request (A3).** `compute_pair_research(request, x_obs,
+  y_obs)` is the single entry: it validates the frozen `ResearchRequest`,
+  applies the explicit annual policy, builds the sample, fits ONCE, and
+  returns the frozen `PairResearch` (request, sample, fit, sources,
+  aggregation facts, policy facts). `request_from_preset` is the ONE
+  parameter-mapping site. The Phillips/rates case builders attach the
+  computation to the envelope; the dashboard chart and the Research lab
+  consume the same result — no duplicate fitting, no divergent projection.
+  `views.pairing` / `views.regression` keep every public name as an
+  identity-preserving re-export plus display shaping (CSV/matrix/exclusion
+  formatting); `pairing._resolve_latest` still delegates to the R04 shared
+  vintage selector.
+- **Named annual policies (E2).** The shared kernel exposes
+  `partial_observed` (the U07 documented bridge: mean of the OBSERVED members
+  of a calendar year, any frequency) and `complete_12` (the U16 common-annual
+  basis: all 12 months observed, monthly resolution incl. newer-NULL
+  supersession). The lab `policy_rate` preset keeps the partial bridge; the
+  rates CASE explicitly requests `complete_12`. Rich facts travel with every
+  aggregated year: expected vs observed month counts, constituent periods,
+  missing months, vintage/evidence/quality, and `latest_verified_availability`
+  = the MAX observed-constituent release time iff ALL are known, else
+  `None` + a named reason (never retrieval-substituted; the first month never
+  represents the year). Conflicting duplicate months are rejected; exact
+  duplicates collapse.
+- **Reproducible exports (E3).** `sample_identity` = SHA-256 of the canonical
+  JSON of the normalized parameters + ordered full-precision rows — the
+  shared ID tying case text, scatter, tables and downloads to ONE sample.
+  The lab's new "Download research manifest (JSON)" button
+  (`research-lab-manifest-export`, `macropulse-manifest-{x}-{y}.json`) emits a
+  deterministic canonical manifest: parameters, ordered row identities +
+  values, both indicator IDs, units, sources, transformations, aggregation,
+  lag, range, exclusions, fit + windows, aggregation/policy facts, dataset
+  revision snapshot, algorithm version, code SHA and the two legacy CSV
+  SHA-256 hashes recorded SEPARATELY. Unknown values are null, never
+  fabricated. The legacy pairs/regression CSV schemas, filenames and
+  precision are byte-unchanged; the manifest reconstructs them exactly.
+- **Tests.** `tests/test_r05_research_parity.py` (independent golden fixtures:
+  numeric parity, one-fit-per-case, case↔lab reconciliation, policy naming +
+  availability, manifest canonicalization/reconstruction/tamper-evidence,
+  re-export identity/signature pins, envelope defensive copy, purity).
+  Browser sessions `u07-research-lab`, `u08-regression`, `u165-research-cases`
+  re-verify the unchanged harness pins plus the additive manifest export.

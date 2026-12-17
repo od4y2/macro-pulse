@@ -32,8 +32,11 @@ standalone service above is expected to be running.
 
 from __future__ import annotations
 
+import functools
+import subprocess
 import uuid
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 import streamlit as st
 
@@ -43,6 +46,13 @@ except ImportError:
     pass  # not a cloud deployment: the standalone service is expected
 else:
     boot()
+
+from macropulse.analysis.research import (
+    ResearchRequest,
+    compute_pair_research,
+    request_from_preset,
+    sample_identity,
+)
 
 from macropulse.briefing.prose import display_value
 from macropulse.case_study.macro_episodes import MACRO_EPISODES
@@ -78,7 +88,6 @@ from macropulse.views.annual_comparison import (
     annual_coverage_note,
     annual_incompatible_coverage,
     common_annual_bars,
-    complete_year_means,
     latest_common_complete_year,
     mixed_latest_dates_message,
     no_common_annual_message,
@@ -245,22 +254,20 @@ from macropulse.views.pairing import (
     PAIR_PRESETS,
     PAIR_TRANSFORM_LABELS,
     SAMPLE_MODE_LABELS,
-    build_pair_sample,
     exclusion_rows,
     frequencies_compatible,
     indicator_frequency,
     pair_export_csv,
     pair_matrix_rows,
     pair_transform_for_label,
-    preset_for_key,
     sample_mode_for_label,
 )
 from macropulse.views.regression import (
     Window,
     compare_windows,
     default_windows,
-    fit_sample,
     regression_export_csv,
+    research_export_manifest,
 )
 from macropulse.views.replay import (
     latest_releases_rows,
@@ -370,6 +377,29 @@ def _note_export_revision(export_key: str) -> None:
         else "unpinned (legacy service)"
     )
     st.caption(f"Dataset revision: {label}")
+
+
+@functools.cache
+def _code_sha() -> str | None:
+    """R05 (E3): the running checkout's commit SHA for research manifests.
+
+    Read lazily from the repository containing this file. ANY failure (no
+    git binary, not a checkout, timeout) returns None - the manifest records
+    unknown, never a fabricated identity. Recorded SEPARATELY from the CSV
+    hashes and the dataset revision snapshot.
+    """
+    try:
+        repo_root = Path(__file__).resolve().parent.parent
+        out = subprocess.run(
+            ["git", "-C", str(repo_root), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
+        )
+        return out.stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
 
 
 def _render_revision_conflict(exc: DatasetRevisionConflict, retry_key: str) -> None:
@@ -1038,49 +1068,29 @@ def _render_research_case(case_id: str) -> None:
         f"n={p.get('sample_size', 0)} · source {p.get('source', '—')}"
     )
 
-    # --- chart (reuse the existing engine + charts.py helpers) ---------------
+    # --- chart: consume the builder's ONE computation (R05/A3) ---------------
+    # The envelope carries the same sample + fit the finding was computed
+    # from - the chart NEVER rebuilds the sample or refits (no duplicate OLS,
+    # no divergent projection, no second complete-year filter).
     if case_id in ("phillips_curve", "rates_inflation"):
-        preset = preset_for_key(
-            "phillips" if case_id == "phillips_curve" else "policy_rate"
-        )
-        x_ind = preset["x_indicator"]
-        y_ind = preset["y_indicator"]
-        countries = params.get("country_order", ["USA"])
-        x_obs = [o for o in rows if o["indicator_id"] == x_ind]
-        y_obs = [o for o in rows if o["indicator_id"] == y_ind]
-        x_freq = indicator_frequency(x_ind)
-        y_freq = indicator_frequency(y_ind)
-        aggregation = preset["aggregation"]
-        can_pair = frequencies_compatible(x_freq, y_freq) or (
-            aggregation == AGGREGATION_ANNUAL_MEAN and "annual" in (x_freq, y_freq)
-        )
-        if not can_pair:
-            st.info(frequency_incompatibility_message(x_ind, x_freq, y_ind, y_freq))
-        else:
-            # Rates use the complete calendar-year basis (all 12 months observed),
-            # filtered exactly as the builder does before pairing: a partial year
-            # is excluded, never partial-averaged. Phillips pairs annual levels.
-            if case_id == "rates_inflation":
-                means = complete_year_means(x_obs, countries)
-                x_obs = [
-                    o
-                    for o in x_obs
-                    if int(o["period"][:4]) in means.get(o["country_iso3"], {})
-                ]
-            sample = build_pair_sample(
-                x_obs,
-                y_obs,
-                x_indicator=x_ind,
-                y_indicator=y_ind,
-                mode=preset["mode"],
-                lag_steps=int(params.get("lag_steps", 0)),
-                x_transform=preset["x_transform"],
-                y_transform=preset["y_transform"],
-                date_range=params.get("date_range"),
-                aggregation=aggregation,
-                country_order=countries,
+        comp = result.computation
+        if comp is None:
+            # The builder's explicit incompatible-frequency rejection state
+            # (never silently resampled). Identity-only lookup for the message
+            # - no sample/fit recomputation.
+            req = request_from_preset(
+                "phillips" if case_id == "phillips_curve" else "policy_rate"
             )
-            fit = fit_sample(sample)
+            x_freq = indicator_frequency(req.x_indicator)
+            y_freq = indicator_frequency(req.y_indicator)
+            st.info(
+                frequency_incompatibility_message(
+                    req.x_indicator, x_freq, req.y_indicator, y_freq
+                )
+            )
+        else:
+            sample, fit = comp.sample, comp.fit
+            x_ind, y_ind = sample.x_indicator, sample.y_indicator
             x_name = display_name(
                 x_ind, indicator_by_id.get(x_ind, {}).get("name", x_ind)
             )
@@ -1099,6 +1109,9 @@ def _render_research_case(case_id: str) -> None:
             else:
                 st.info(empty_pair_message(sample))
             st.caption(regression_caption(fit))
+            # R05 (E3): the shared sample identity ties this chart, the finding
+            # and the Research-lab exports to ONE reproducible sample.
+            st.caption(f"Sample ID {sample_identity(sample)[:12]}…")
             if fit.status != "ok":
                 st.info(fit_unavailable_message(fit))
             if sample.aggregation is not None:
@@ -1110,8 +1123,11 @@ def _render_research_case(case_id: str) -> None:
             st.caption(NO_CAUSAL_NOTE)
     elif case_id == "us_china_gdp":
         bases = eligible_common_bases(rows, _CASE_GDP_COUNTRIES)
-        base = params.get("base_period")
-        if not bases or base is None:
+        # R05/A3: the builder-resolved base is the SINGLE parameter source
+        # (requested base or the earliest eligible common base); the chart
+        # mirrors the builder's eligibility guard instead of re-deciding.
+        base = head.get("base_period")
+        if not bases or base is None or base not in bases:
             st.info(no_eligible_base_message(_CASE_GDP_COUNTRIES))
         else:
             traces = indexed_chart_traces(rows, _CASE_GDP_COUNTRIES, base)
@@ -1133,12 +1149,15 @@ def _render_research_case(case_id: str) -> None:
             st.caption(INDEX_FORMULA_NOTE)
     else:  # policymakers_knew
         marks = vintage_marks(rows)
-        period = params.get("period")
+        # R05/A3: consume the builder-resolved period + cutoff (the builder
+        # resolves a default period and parses/validates the cutoff once);
+        # the chart never re-decides either parameter.
+        period = head.get("period")
         tp_unit = next(
             (m["unit"] for m in marks if m["period"] == period),
             rows[0]["unit"] if rows else "",
         )
-        cutoff_raw = params.get("cutoff")
+        cutoff_raw = head.get("cutoff")
         cutoff_date = date.fromisoformat(cutoff_raw) if cutoff_raw else None
         if period and rows:
             comparison = three_timepoints(
@@ -1186,9 +1205,7 @@ def _render_research_case(case_id: str) -> None:
                     f"At cutoff {cutoff_raw}, nothing was demonstrably public yet "
                     f"for {period}; no value or delta is reported (never look-ahead)."
                 )
-        st.caption(
-            f"Knowledge cutoff: {params.get('cutoff', '—')} (inclusive, no look-ahead)."
-        )
+        st.caption(f"Knowledge cutoff: {cutoff_raw or '—'} (inclusive, no look-ahead).")
         st.caption(CONFIRMED_RELEASE_NOTE)
         st.caption(REPLAY_NOTE)
 
@@ -3047,9 +3064,11 @@ with tab_research:
                 f"{_RESEARCH_FULL_RANGE}."
             )
         else:
-            sample = build_pair_sample(
-                x_obs_all,
-                y_obs_all,
+            # R05/A3: ONE shared computation per render - the same sample and
+            # fit feed the summary, scatter, tables, windows and every export.
+            # annual_policy=None: the lab keeps the documented partial-observed
+            # annual-mean bridge (the rates CASE explicitly uses complete_12).
+            request = ResearchRequest(
                 x_indicator=x_indicator,
                 y_indicator=y_indicator,
                 mode=mode,
@@ -3058,8 +3077,11 @@ with tab_research:
                 y_transform=y_transform,
                 date_range=date_range,
                 aggregation=aggregation,
-                country_order=country_order,
+                country_order=tuple(country_order),
+                annual_policy=None,
             )
+            comp = compute_pair_research(request, x_obs_all, y_obs_all)
+            sample, fit = comp.sample, comp.fit
             x_meta = indicator_by_id.get(x_indicator, {})
             y_meta = indicator_by_id.get(y_indicator, {})
             x_name = display_name(x_indicator, x_meta.get("name", x_indicator))
@@ -3080,7 +3102,8 @@ with tab_research:
                 chart_title += f" · cross-section {sample.matched_y_periods[0]}"
             # U08: descriptive OLS fit on the U07 paired sample (pure client-side;
             # no extra API request). Undefined estimates are labeled, never filled.
-            fit = fit_sample(sample)
+            # R05: the fit comes from the ONE shared computation above - never a
+            # second fit on the same sample.
             if sample.points:
                 fig = scatter_chart(
                     sample.points,
@@ -3171,10 +3194,13 @@ with tab_research:
                 column_config=_EXCLUSION_COLUMNS,
                 key="research-lab-exclusions-table",
             )
+            # R05/E3: capture each legacy CSV text ONCE; the manifest records
+            # their exact SHA-256 hashes alongside the shared sample identity.
+            pairs_csv = pair_export_csv(sample)
             _note_export_revision("research-lab-export")
             st.download_button(
                 "Download pairs CSV",
-                data=pair_export_csv(sample),
+                data=pairs_csv,
                 file_name=f"macropulse-pairs-{x_indicator}-{y_indicator}.csv",
                 mime="text/csv",
                 key="research-lab-export",
@@ -3286,13 +3312,40 @@ with tab_research:
                     )
                 else:
                     st.info(window_unavailable_message(sample))
+            regression_csv = regression_export_csv(sample, fit, window_fits)
             _note_export_revision("research-lab-regression-export")
             st.download_button(
                 "Download regression CSV",
-                data=regression_export_csv(sample, fit, window_fits),
+                data=regression_csv,
                 file_name=f"macropulse-regression-{x_indicator}-{y_indicator}.csv",
                 mime="text/csv",
                 key="research-lab-regression-export",
+            )
+            # R05/E3: companion manifest - canonical sorted JSON tying the two
+            # legacy CSVs to ONE reproducible sample (normalized parameters,
+            # ordered row identities + values, both indicator IDs, units,
+            # sources, transformations, aggregation, lag, range, exclusions,
+            # snapshot, algorithm version, code SHA and CSV hashes recorded
+            # separately). Legacy CSV schemas/precision stay unchanged.
+            _note_export_revision("research-lab-manifest-export")
+            st.download_button(
+                "Download research manifest (JSON)",
+                data=research_export_manifest(
+                    sample,
+                    fit,
+                    window_fits,
+                    snapshot=DATASET_REVISION,
+                    code_sha=_code_sha(),
+                    pairs_csv=pairs_csv,
+                    regression_csv=regression_csv,
+                    aggregation_facts=comp.aggregation_facts,
+                    annual_policy_facts=comp.annual_policy_facts,
+                    x_sources=comp.x_sources,
+                    y_sources=comp.y_sources,
+                ),
+                file_name=f"macropulse-manifest-{x_indicator}-{y_indicator}.json",
+                mime="application/json",
+                key="research-lab-manifest-export",
             )
 
 # --- Provenance view: the vintage chain behind one series --------------------

@@ -1,0 +1,1513 @@
+{
+  "generatedAt": "2026-12-17T14:20:23.423Z",
+  "dashUrl": "http://127.0.0.1:8132",
+  "apiUrl": "http://127.0.0.1:8002",
+  "tabs": [
+    "Country view",
+    "Comparison view",
+    "Research lab",
+    "Provenance view",
+    "AI briefing"
+  ],
+  "viewportDesktop": {
+    "width": 1440,
+    "height": 900
+  },
+  "viewportMobile": {
+    "width": 390,
+    "height": 844
+  },
+  "briefingGenerationTriggered": false,
+  "coldLoads": 1,
+  "warmCountrySwitch": true,
+  "chartAssetIsolation": false,
+  "u03CoverageFlow": false,
+  "u04OverviewFlow": false,
+  "u041DisplayModesFlow": false,
+  "u05ComparisonFlow": false,
+  "u06IndexedFlow": false,
+  "u07ResearchLabFlow": true,
+  "u08RegressionFlow": true,
+  "u09RevisionFlow": false,
+  "u10ReplayFlow": false,
+  "u11BriefingFlow": false,
+  "u12IntegrationFlow": true,
+  "u14Gdpc1Flow": false,
+  "u15GdpRatesFlow": false,
+  "u16DashboardUxFlow": false,
+  "u163OverviewLayoutFlow": false,
+  "u164ChartComparisonFlow": false,
+  "u165ResearchCasesFlow": true,
+  "u166CountryProfilesFlow": false,
+  "sentinelPanel": false,
+  "pinsFile": "evidence/U16.2/staging-pins.json",
+  "entryTab": "Overview",
+  "passed": true,
+  "sessions": [
+    {
+      "session": "cold-1",
+      "mode": "cold",
+      "steps": [
+        "initial-load",
+        "tab:Country view",
+        "tab:Comparison view",
+        "tab:Research lab",
+        "tab:Provenance view",
+        "tab:AI briefing",
+        "mobile-viewport",
+        "briefing-button-visible:true"
+      ],
+      "shots": [
+        "evidence/R05/cold-1-load.png",
+        "evidence/R05/cold-1-tab-country.png",
+        "evidence/R05/cold-1-tab-comparison.png",
+        "evidence/R05/cold-1-tab-research.png",
+        "evidence/R05/cold-1-tab-provenance.png",
+        "evidence/R05/cold-1-tab-ai.png",
+        "evidence/R05/cold-1-mobile-390x844.png",
+        "evidence/R05/cold-1-tab-briefing-final.png"
+      ],
+      "observations": [
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Country view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 22
+        },
+        {
+          "tab": "Comparison view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Comparison view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Research lab",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Research lab",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Provenance view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Provenance view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        }
+      ],
+      "elapsedMs": 18539,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    },
+    {
+      "session": "warm-switch",
+      "mode": "warm-switch",
+      "steps": [
+        "initial-load",
+        "tab:Country view",
+        "tab:Comparison view",
+        "tab:Research lab",
+        "tab:Provenance view",
+        "tab:AI briefing",
+        "country-change",
+        "briefing-button-visible:true"
+      ],
+      "shots": [
+        "evidence/R05/warm-switch-load.png",
+        "evidence/R05/warm-switch-tab-country.png",
+        "evidence/R05/warm-switch-tab-comparison.png",
+        "evidence/R05/warm-switch-tab-research.png",
+        "evidence/R05/warm-switch-tab-provenance.png",
+        "evidence/R05/warm-switch-tab-ai.png",
+        "evidence/R05/warm-switch-tab-country-pre-change.png",
+        "evidence/R05/warm-switch-country-change.png",
+        "evidence/R05/warm-switch-tab-briefing-final.png"
+      ],
+      "observations": [
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Country view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 22
+        },
+        {
+          "tab": "Comparison view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Comparison view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Research lab",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Research lab",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Provenance view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Provenance view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Country view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 22
+        },
+        {
+          "tab": "Country view (after switch)",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 22
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        }
+      ],
+      "elapsedMs": 23789,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    },
+    {
+      "session": "u07-research-lab",
+      "mode": "u07-research-lab",
+      "steps": [
+        "initial-load",
+        "phillips-default-34-summary-first-acceptance",
+        "calendar-exact-lag1-33-cache-neutral",
+        "okun-pp-change-34-hand-pin",
+        "policy-incompatible-guard+annual-mean-65-fsum-pins",
+        "financial-inclusion-cross-section-10-at-2024",
+        "reversed-window-honest-state+reset",
+        "mobile-research-lab-no-overflow",
+        "briefing-button-visible:true",
+        "all-tabs-revisited-briefing-inspected-only"
+      ],
+      "shots": [
+        "evidence/R05/u07-research-lab-research-default.png",
+        "evidence/R05/u07-research-lab-step1-phillips-scatter.png",
+        "evidence/R05/u07-research-lab-step1-phillips.png",
+        "evidence/R05/u07-research-lab-step2-lag1-scatter.png",
+        "evidence/R05/u07-research-lab-step3-okun-scatter.png",
+        "evidence/R05/u07-research-lab-step4-policy-agg-scatter.png",
+        "evidence/R05/u07-research-lab-step4-policy-guard.png",
+        "evidence/R05/u07-research-lab-step5-fi-scatter.png",
+        "evidence/R05/u07-research-lab-step5-fi.png",
+        "evidence/R05/u07-research-lab-step6-reversed-window.png",
+        "evidence/R05/u07-research-lab-mobile-390x844.png",
+        "evidence/R05/u07-research-lab-country.png",
+        "evidence/R05/u07-research-lab-comparison.png",
+        "evidence/R05/u07-research-lab-provenance.png",
+        "evidence/R05/u07-research-lab-overview.png",
+        "evidence/R05/u07-research-lab-briefing.png"
+      ],
+      "observations": [
+        {
+          "tab": "Research lab",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Research lab",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "scope": "phillips-default",
+          "scatterTraces": 1,
+          "scatterPoints": 34,
+          "expectedCount": 34,
+          "showlegend": false,
+          "shapes": 0
+        },
+        {
+          "u07AcceptancePhillips": {
+            "visible": 34,
+            "csvRows": 34,
+            "tableAriaRowCount": 35,
+            "header": "country_iso3,x_period,y_period,x_value,y_value,x_unit,y_unit,x_vintage,y_vintage,x_evidence_label,y_evidence_label,x_quality_grade,y_quality_grade,x_transform,y_transform,lag_steps,frequency,mode,aggregation,x_aggregation_n,y_aggregation_n"
+          }
+        },
+        {
+          "pairLag": "phillips-lag1",
+          "value": 1,
+          "stExceptionWidgets": 0
+        },
+        {
+          "scope": "phillips-lag1",
+          "scatterTraces": 1,
+          "scatterPoints": 33,
+          "expectedCount": 33,
+          "showlegend": false,
+          "shapes": 0
+        },
+        {
+          "u07Lag1": {
+            "visible": 33,
+            "csvRows": 33,
+            "firstPair": {
+              "country_iso3": "USA",
+              "x_period": "1991-01-01",
+              "y_period": "1992-01-01",
+              "x_value": 6.8,
+              "y_value": 3.02881967814968,
+              "x_vintage": "2026-09-10",
+              "y_vintage": "2026-10-11",
+              "x_evidence": "real",
+              "y_evidence": "real",
+              "x_quality": "ungraded",
+              "y_quality": "ungraded",
+              "x_n": null,
+              "y_n": null
+            },
+            "extraApiRequests": 0
+          }
+        },
+        {
+          "pairLag": "phillips-lag-restore",
+          "value": 0,
+          "stExceptionWidgets": 0
+        },
+        {
+          "pairPreset": "okun",
+          "key": "okun",
+          "label": "Okun",
+          "stExceptionWidgets": 0
+        },
+        {
+          "scope": "okun",
+          "scatterTraces": 1,
+          "scatterPoints": 34,
+          "expectedCount": 34,
+          "showlegend": false,
+          "shapes": 0
+        },
+        {
+          "u07Okun": {
+            "visible": 34,
+            "csvRows": 34,
+            "hand2025": {
+              "country_iso3": "USA",
+              "x_period": "2025-01-01",
+              "y_period": "2025-01-01",
+              "x_value": 2.16138195623856,
+              "y_value": 0.17600000000000016,
+              "x_vintage": "2026-09-01",
+              "y_vintage": "2026-09-10",
+              "x_evidence": "real",
+              "y_evidence": "real",
+              "x_quality": "ungraded",
+              "y_quality": "ungraded",
+              "x_n": null,
+              "y_n": null
+            }
+          }
+        },
+        {
+          "pairPreset": "policy",
+          "key": "policy_rate",
+          "label": "Policy rate",
+          "stExceptionWidgets": 0
+        },
+        {
+          "scope": "policy-agg",
+          "scatterTraces": 1,
+          "scatterPoints": 65,
+          "expectedCount": 65,
+          "showlegend": false,
+          "shapes": 0
+        },
+        {
+          "u07PolicyAgg": {
+            "visible": 65,
+            "csvRows": 65,
+            "hand2024": {
+              "country_iso3": "USA",
+              "x_period": "2024-01-01",
+              "y_period": "2024-01-01",
+              "x_value": 5.1433333333333335,
+              "y_value": 2.94952520485207,
+              "x_vintage": "2026-09-01",
+              "y_vintage": "2026-09-10",
+              "x_evidence": "real",
+              "y_evidence": "real",
+              "x_quality": "ungraded",
+              "y_quality": "ungraded",
+              "x_n": 12,
+              "y_n": null
+            },
+            "hand1960": {
+              "country_iso3": "USA",
+              "x_period": "1960-01-01",
+              "y_period": "1960-01-01",
+              "x_value": 3.2158333333333338,
+              "y_value": 1.4579759862779,
+              "x_vintage": "2026-09-01",
+              "y_vintage": "2026-10-11",
+              "x_evidence": "real",
+              "y_evidence": "real",
+              "x_quality": "ungraded",
+              "y_quality": "ungraded",
+              "x_n": 12,
+              "y_n": null
+            }
+          }
+        },
+        {
+          "pairAggregate": "policy-guard",
+          "on": false,
+          "stExceptionWidgets": 0
+        },
+        {
+          "u07PolicyGuard": {
+            "alert": "Incompatible frequencies: Short-term policy rate (policy_rate) is monthly; Consumer price inflation (cpi_inflation) is annual. No pairing is possible without compatible frequencies or a documented agg",
+            "exportPresent": false
+          }
+        },
+        {
+          "pairAggregate": "policy-restore",
+          "on": true,
+          "stExceptionWidgets": 0
+        },
+        {
+          "pairPreset": "fi",
+          "key": "financial_inclusion",
+          "label": "Financial inclusion",
+          "stExceptionWidgets": 0
+        },
+        {
+          "scope": "fi",
+          "scatterTraces": 10,
+          "scatterPoints": 10,
+          "expectedCount": 10,
+          "showlegend": true,
+          "shapes": 0
+        },
+        {
+          "u07FinancialInclusion": {
+            "visible": 10,
+            "csvRows": 10,
+            "common": "2024-01-01",
+            "countries": [
+              "BRA",
+              "CHN",
+              "DEU",
+              "GBR",
+              "IND",
+              "JPN",
+              "KOR",
+              "MEX",
+              "USA",
+              "ZAF"
+            ],
+            "usa": {
+              "country_iso3": "USA",
+              "x_period": "2024-01-01",
+              "y_period": "2024-01-01",
+              "x_value": 94.69380188,
+              "y_value": 97.0230983290589,
+              "x_vintage": "2026-09-10",
+              "y_vintage": "2026-09-10",
+              "x_evidence": "real",
+              "y_evidence": "real",
+              "x_quality": "ungraded",
+              "y_quality": "ungraded",
+              "x_n": null,
+              "y_n": null
+            }
+          }
+        },
+        {
+          "pairPreset": "phillips-restore",
+          "key": "phillips",
+          "label": "Phillips curve",
+          "stExceptionWidgets": 0
+        },
+        {
+          "pairWindow": "reversed-window",
+          "start": "2024-01-01",
+          "end": "1991-01-01",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u07ReversedWindow": {
+            "chartPresent": false,
+            "warning": true
+          }
+        },
+        {
+          "pairWindow": "window-reset",
+          "start": "(full range)",
+          "end": "(full range)",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u07MobileViewport": {
+            "width": 390,
+            "height": 844
+          },
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "stExceptionWidgets": 0
+        },
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 19
+        },
+        {
+          "tab": "Country view",
+          "textSummaryPreamble": 9,
+          "markdownBlocks": 285,
+          "valueBullets": 22
+        },
+        {
+          "tab": "Comparison view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 19
+        },
+        {
+          "tab": "Comparison view",
+          "textSummaryPreamble": 9,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Provenance view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 19
+        },
+        {
+          "tab": "Overview",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 19
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 19
+        },
+        {
+          "u07TotalApiRequests": 0
+        }
+      ],
+      "elapsedMs": 65751,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    },
+    {
+      "session": "u08-regression",
+      "mode": "u08-regression",
+      "steps": [
+        "initial-load",
+        "phillips-regression-fit+interval+additive-fitline",
+        "three-windows-actual-coverage-independent-fits+sign-flip-caution",
+        "window-year-edit-recomputes-cache-neutral",
+        "regression-csv-export-4-rows-full-precision",
+        "cross-section-window-unavailable-fit-still-renders",
+        "mobile-regression-no-overflow",
+        "briefing-button-visible:true",
+        "all-tabs-revisited-briefing-inspected-only"
+      ],
+      "shots": [
+        "evidence/R05/u08-regression-research-default.png",
+        "evidence/R05/u08-regression-step1-phillips-fitline.png",
+        "evidence/R05/u08-regression-step1-regression.png",
+        "evidence/R05/u08-regression-step2-windows.png",
+        "evidence/R05/u08-regression-step5-cross-section-window-unavailable.png",
+        "evidence/R05/u08-regression-mobile-390x844.png",
+        "evidence/R05/u08-regression-country.png",
+        "evidence/R05/u08-regression-comparison.png",
+        "evidence/R05/u08-regression-provenance.png",
+        "evidence/R05/u08-regression-overview.png",
+        "evidence/R05/u08-regression-briefing.png"
+      ],
+      "observations": [
+        {
+          "tab": "Research lab",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Research lab",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "u08FullFit": {
+            "n": 34,
+            "slope": -0.31036725485670064,
+            "intercept": 4.394686101169983,
+            "r": -0.3592389274397286,
+            "r2": 0.12905260698804666,
+            "se": 0.14253236013932485,
+            "ciLow": -0.6006961717465549,
+            "ciHigh": -0.020038337966846453,
+            "df": 32,
+            "status": "ok",
+            "jsOls": {
+              "n": 34,
+              "status": "ok",
+              "slope": -0.31036725485669875,
+              "intercept": 4.394686101169972,
+              "r": -0.35923892743972685,
+              "r2": 0.12905260698804688,
+              "se": 0.14253236013932458,
+              "df": 32,
+              "ciLow": -0.6006961717465524,
+              "ciHigh": -0.020038337966845066
+            },
+            "pin": {
+              "n": 34,
+              "df": 32,
+              "status": "ok",
+              "slope": -0.31036725485670086,
+              "intercept": 4.394686101169984,
+              "r": -0.3592389274397287,
+              "r2": 0.129052606988047,
+              "se": 0.14253236013932527,
+              "ciLow": -0.6006961722619515,
+              "ciHigh": -0.020038337451450172
+            }
+          }
+        },
+        {
+          "scope": "u08-phillips-default",
+          "scatterTraces": 1,
+          "scatterPoints": 34,
+          "expectedCount": 34,
+          "showlegend": false,
+          "shapes": 0
+        },
+        {
+          "u08FitLine": {
+            "scope": "u08-phillips-default",
+            "name": "OLS fit",
+            "x": [
+              3.638,
+              9.633
+            ],
+            "y": [
+              3.2655700280013056,
+              1.4049183351353856
+            ],
+            "shapes": 0
+          }
+        },
+        {
+          "u08Window": {
+            "label": "1990-2007",
+            "nominal": "1990-2007",
+            "coverage": "1991-2007",
+            "n": 17,
+            "slope": 0.15556213555913437,
+            "ciLow": -0.19934673257801624,
+            "ciHigh": 0.510471003696285,
+            "r2": 0.05498828050278526,
+            "status": "ok",
+            "jsOls": {
+              "n": 17,
+              "status": "ok",
+              "slope": 0.15556213555913184,
+              "intercept": 1.9091348945947406,
+              "r": 0.2344958006079922,
+              "r2": 0.05498828050278537,
+              "se": 0.16651056501735972,
+              "df": 15,
+              "ciLow": -0.19934673257794566,
+              "ciHigh": 0.5104710036962093
+            },
+            "pin": {
+              "label": "1990-2007",
+              "coverage": "1991-2007",
+              "n": 17,
+              "df": 15,
+              "status": "ok",
+              "slope": 0.15556213555913426,
+              "ciLow": -0.19934673318333926,
+              "ciHigh": 0.5104710043016077,
+              "r2": 0.05498828050278515
+            }
+          }
+        },
+        {
+          "u08Window": {
+            "label": "2008-2019",
+            "nominal": "2008-2019",
+            "coverage": "2008-2019",
+            "n": 12,
+            "slope": -0.0767642170581208,
+            "ciLow": -0.4496479959214079,
+            "ciHigh": 0.2961195618051663,
+            "r2": 0.02060687893126978,
+            "status": "ok",
+            "jsOls": {
+              "n": 12,
+              "status": "ok",
+              "slope": -0.0767642170581205,
+              "intercept": 2.261324699964556,
+              "r": -0.14355096283644253,
+              "r2": 0.02060687893127011,
+              "se": 0.16735212822615633,
+              "df": 10,
+              "ciLow": -0.44964799591783766,
+              "ciHigh": 0.2961195618015967
+            },
+            "pin": {
+              "label": "2008-2019",
+              "coverage": "2008-2019",
+              "n": 12,
+              "df": 10,
+              "status": "ok",
+              "slope": -0.07676421705812066,
+              "ciLow": -0.4496479964753998,
+              "ciHigh": 0.29611956235915854,
+              "r2": 0.02060687893127
+            }
+          }
+        },
+        {
+          "u08Window": {
+            "label": "2020-2024",
+            "nominal": "2020-2024",
+            "coverage": "2020-2024",
+            "n": 5,
+            "slope": -0.9014399572642912,
+            "ciLow": -2.7106520211584844,
+            "ciHigh": 0.9077721066299022,
+            "r2": 0.45595980667174685,
+            "status": "ok",
+            "jsOls": {
+              "n": 5,
+              "status": "ok",
+              "slope": -0.90143995726429,
+              "intercept": 8.655658754578305,
+              "r": -0.6752479593984316,
+              "r2": 0.4559598066717465,
+              "se": 0.5684972786156425,
+              "df": 3,
+              "ciLow": -2.7106520211587997,
+              "ciHigh": 0.9077721066302195
+            },
+            "pin": {
+              "label": "2020-2024",
+              "coverage": "2020-2024",
+              "n": 5,
+              "df": 3,
+              "status": "ok",
+              "slope": -0.9014399572642909,
+              "ciLow": -2.710652022303134,
+              "ciHigh": 0.9077721077745521,
+              "r2": 0.45595980667174685
+            }
+          }
+        },
+        {
+          "u08WindowYear": {
+            "scope": "u08-window-edit",
+            "key": "research-lab-window-2-start",
+            "value": 2021,
+            "stExceptionWidgets": 0
+          }
+        },
+        {
+          "u08WindowEdit": {
+            "label": "2021-2024",
+            "n": 4,
+            "coverage": "2021-2024",
+            "slope": -0.5827872869060736,
+            "jsOls": {
+              "n": 4,
+              "status": "ok",
+              "slope": -0.5827872869060656,
+              "intercept": 7.368793921330929,
+              "r": -0.21773192647718762,
+              "r2": 0.047407191807468774,
+              "se": 1.8472539570161168,
+              "df": 2,
+              "ciLow": -8.530879567900865,
+              "ciHigh": 7.365304994088734
+            },
+            "extraApiRequests": 0
+          }
+        },
+        {
+          "u08WindowYear": {
+            "scope": "u08-window-restore",
+            "key": "research-lab-window-2-start",
+            "value": 2020,
+            "stExceptionWidgets": 0
+          }
+        },
+        {
+          "u08RegressionCsv": {
+            "suggested": "macropulse-regression-unemployment_rate-cpi_inflation.csv",
+            "dataRows": 4,
+            "header": "scope,label,n,status,slope,intercept,pearson_r,r_squared,slope_std_err,slope_ci_low,slope_ci_high,df,ci_level,actual_start_year,actual_end_year",
+            "fullSlope": -0.31036725485670064
+          }
+        },
+        {
+          "pairPreset": "u08-fi",
+          "key": "financial_inclusion",
+          "label": "Financial inclusion",
+          "stExceptionWidgets": 0
+        },
+        {
+          "scope": "u08-fi",
+          "scatterTraces": 10,
+          "scatterPoints": 10,
+          "expectedCount": 10,
+          "showlegend": true,
+          "shapes": 0
+        },
+        {
+          "u08FitLine": {
+            "scope": "u08-fi",
+            "name": "OLS fit",
+            "x": [
+              64.9434967,
+              97.89563777
+            ],
+            "y": [
+              76.74174818423319,
+              94.90256560894234
+            ],
+            "shapes": 0
+          }
+        },
+        {
+          "u08CrossSectionWindowUnavailable": {
+            "fitN": 10,
+            "windowTablePresent": false,
+            "alert": "Window comparison unavailable — this sample is annual (mode cross_section: Cross-sectional (one period)). Historical-window comparison needs compatible ANNUAL w"
+          }
+        },
+        {
+          "pairPreset": "u08-phillips-restore",
+          "key": "phillips",
+          "label": "Phillips curve",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u08MobileViewport": {
+            "width": 390,
+            "height": 844
+          },
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "stExceptionWidgets": 0
+        },
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Country view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 22
+        },
+        {
+          "tab": "Comparison view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Comparison view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Provenance view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Overview",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "u08TotalApiRequests": 0
+        }
+      ],
+      "elapsedMs": 46750,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    },
+    {
+      "session": "u12-integration",
+      "mode": "u12-integration",
+      "steps": [
+        "initial-load",
+        "overview-entry-usa-cards-shared-gdp-value-api-ground-truth",
+        "comparison-usa-gdp-bar-reconciled-to-overview-card-and-api",
+        "country-bra-survey-three-display-modes-api-identity-caption-identical-default-restored",
+        "research-lab-healthy",
+        "provenance-historical-replay-honest-unavailable-not-fabricated",
+        "briefing-button-visible:true",
+        "briefing-inspect-only-generate-visible-not-clicked-zero-paid",
+        "mobile-no-overflow-no-exception",
+        "briefing-button-visible:true",
+        "complete-healthy-journey-all-tabs-revisited-zero-paid"
+      ],
+      "shots": [
+        "evidence/R05/u12-integration-step1-overview-entry.png",
+        "evidence/R05/u12-integration-comparison.png",
+        "evidence/R05/u12-integration-step2-comparison-usa-gdp-bar.png",
+        "evidence/R05/u12-integration-country.png",
+        "evidence/R05/u12-integration-step3-country-display-modes.png",
+        "evidence/R05/u12-integration-research.png",
+        "evidence/R05/u12-integration-provenance.png",
+        "evidence/R05/u12-integration-step5-provenance-replay-unavailable.png",
+        "evidence/R05/u12-integration-briefing.png",
+        "evidence/R05/u12-integration-step6-briefing-empty-state.png",
+        "evidence/R05/u12-integration-mobile-390x844.png",
+        "evidence/R05/u12-integration-overview-final.png",
+        "evidence/R05/u12-integration-country-final.png",
+        "evidence/R05/u12-integration-comparison-final.png",
+        "evidence/R05/u12-integration-research-final.png",
+        "evidence/R05/u12-integration-provenance-final.png",
+        "evidence/R05/u12-integration-briefing-final.png"
+      ],
+      "observations": [
+        {
+          "scope": "u12-entry",
+          "overviewAriaSelected": "true",
+          "stExceptionWidgets": 0
+        },
+        {
+          "scope": "u12-USA",
+          "cards": [
+            {
+              "label": "Real GDP growth",
+              "value": "2.16 % per year",
+              "ok": true
+            },
+            {
+              "label": "Consumer price inflation",
+              "value": "2.95 % per year",
+              "ok": true
+            },
+            {
+              "label": "Unemployment rate",
+              "value": "4.2 %",
+              "ok": true
+            },
+            {
+              "label": "Short-term policy rate",
+              "value": "3.75 % per annum",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "u12SharedValue": {
+            "indicator": "gdp_real_growth",
+            "country": "USA",
+            "period": "2025-01-01",
+            "value": 2.16138195623856,
+            "overviewCard": "2.16 % per year"
+          }
+        },
+        {
+          "tab": "Comparison view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Comparison view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "comparisonViewSwitch": "u12-usa-gdp",
+          "label": "Common-period bar",
+          "expect": "chart",
+          "stExceptionWidgets": 0
+        },
+        {
+          "scope": "u12-usa-gdp-bar",
+          "bars": 1,
+          "period": "2025-01-01",
+          "showPeriods": false
+        },
+        {
+          "u12ComparisonReconcile": {
+            "period": "2025-01-01",
+            "value": 2.16138195623856,
+            "matchesOverviewCard": true,
+            "matchesApi": true
+          }
+        },
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Country view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 286,
+          "valueBullets": 22
+        },
+        {
+          "displayModeSwitch": "u12-country/BRA/connect_all",
+          "label": "Connect All Observations",
+          "stExceptionWidgets": 0
+        },
+        {
+          "scope": "u12-country/BRA/connect_all",
+          "indicatorId": "account_ownership_pct",
+          "countryIso3": "BRA",
+          "mode": "connect_all",
+          "periods": 66,
+          "nulls": 61,
+          "bridges": 4
+        },
+        {
+          "displayModeSwitch": "u12-country/BRA/observed_points",
+          "label": "Observed Points",
+          "stExceptionWidgets": 0
+        },
+        {
+          "displayModeSwitch": "u12-country/BRA/continuous",
+          "label": "Continuous Segments",
+          "stExceptionWidgets": 0
+        },
+        {
+          "scope": "u12-country/BRA/continuous",
+          "indicatorId": "account_ownership_pct",
+          "countryIso3": "BRA",
+          "mode": "continuous_segments",
+          "periods": 66,
+          "nulls": 61,
+          "bridges": 0
+        },
+        {
+          "tab": "Research lab",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Research lab",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 286,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Provenance view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Provenance view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 286,
+          "valueBullets": 0
+        },
+        {
+          "u12ReplayUnavailable": {
+            "groups": 66,
+            "confirmedCount": 0,
+            "archiveState": "unavailable"
+          }
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "u12BriefingInspectOnly": {
+            "buttonVisible": true,
+            "buttonClicked": false,
+            "emptyState": true,
+            "briefingRequests": 0
+          }
+        },
+        {
+          "u12MobileViewport": {
+            "width": 390,
+            "height": 844
+          },
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "stExceptionWidgets": 0
+        },
+        {
+          "tab": "Overview",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Country view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 286,
+          "valueBullets": 22
+        },
+        {
+          "tab": "Comparison view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Comparison view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 286,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Research lab",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Research lab",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 286,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Provenance view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Provenance view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 286,
+          "valueBullets": 0
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "u12TotalBriefingRequests": 0,
+          "u12TotalApiRequests": 0,
+          "briefingGenerationTriggered": false
+        }
+      ],
+      "elapsedMs": 56296,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    },
+    {
+      "session": "u165-research-cases",
+      "mode": "u165-research-cases",
+      "steps": [
+        "initial-load",
+        "four-research-case-cards-present",
+        "open-phillips_curve-result-sample-no-leakage",
+        "change-phillips_curve-lag-1-result-updates",
+        "open-us_china_gdp-result-sample-no-leakage",
+        "change-us_china_gdp-base-result-updates",
+        "open-rates_inflation-result-sample-no-leakage",
+        "change-rates_inflation-lag-2-result-updates",
+        "open-policymakers_knew-result-sample-no-leakage",
+        "change-policymakers_knew-cutoff-result-updates",
+        "return-after-each-case-no-stale-sample",
+        "mobile-390-case-result-no-overflow",
+        "briefing-button-visible:true",
+        "briefing-inspected-only-zero-paid-no-duplicate-observations"
+      ],
+      "shots": [
+        "evidence/R05/u165-research-cases-overview.png",
+        "evidence/R05/u165-research-cases-briefing.png"
+      ],
+      "observations": [
+        {
+          "tab": "Overview",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Overview",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "u165Cards": [
+            "phillips_curve",
+            "us_china_gdp",
+            "rates_inflation",
+            "policymakers_knew"
+          ]
+        },
+        {
+          "u165Case": "phillips_curve",
+          "sampleCaption": "Sample: 1991-2024 · USA · unemployment_rate × cpi_inflation · lag 0 · n=34 · source World Bank FP.CPI.TOTL.ZG; World Bank SL.UEM.TOTL.ZS",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "phillips_curve",
+          "param": "lag",
+          "value": 1
+        },
+        {
+          "u165Case": "us_china_gdp",
+          "sampleCaption": "Sample: 1960-2025 · USA, CHN · gdp_real_level · lag 0 · n=132 · source World Bank NY.GDP.MKTP.KN",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "us_china_gdp",
+          "param": "base",
+          "value": "1961-01-01",
+          "options": 11
+        },
+        {
+          "u165Case": "rates_inflation",
+          "sampleCaption": "Sample: 1960-2024 · USA · policy_rate × cpi_inflation · lag 1 · n=65 · source FRED FEDFUNDS; World Bank FP.CPI.TOTL.ZG",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "rates_inflation",
+          "param": "lag",
+          "value": 2
+        },
+        {
+          "u165Case": "policymakers_knew",
+          "sampleCaption": "Sample: 2023 · USA · gdp_real_level_usa · lag 0 · n=43 · source FRED GDPC1",
+          "stExceptionWidgets": 0
+        },
+        {
+          "u165ParamChange": "policymakers_knew",
+          "param": "cutoff",
+          "value": "2023-06-30"
+        },
+        {
+          "u165Mobile": {
+            "viewport": {
+              "width": 390,
+              "height": 844
+            },
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "stExceptionWidgets": 0
+          }
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "u165Requests": {
+            "observations": 0,
+            "duplicateObservations": 0,
+            "paid": 0
+          }
+        }
+      ],
+      "elapsedMs": 37470,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    },
+    {
+      "session": "u167-releases-timeline",
+      "mode": "u167-releases-timeline",
+      "steps": [
+        "initial-load",
+        "overview-latest-updates-honest-labels-independent-reference",
+        "gdpc1-timeline-four-date-kinds-distinct-independent-event-count",
+        "three-cutoff-before-release-nothing-public-no-look-ahead",
+        "three-cutoff-after-first-release-advance-only-public",
+        "three-cutoff-after-revision-exact-delta-history-chart-csv-identity",
+        "event-type-filter-zero-named-reset-restores-cache-neutral",
+        "retrieval-proxy-stored-update-only-archive-never-replay",
+        "mobile-u167-no-overflow",
+        "briefing-button-visible:true",
+        "all-tabs-revisited-briefing-inspected-only"
+      ],
+      "shots": [
+        "evidence/R05/u167-releases-timeline-provenance-default.png",
+        "evidence/R05/u167-releases-timeline-country.png",
+        "evidence/R05/u167-releases-timeline-comparison.png",
+        "evidence/R05/u167-releases-timeline-research.png",
+        "evidence/R05/u167-releases-timeline-overview.png",
+        "evidence/R05/u167-releases-timeline-briefing.png"
+      ],
+      "observations": [
+        {
+          "u167OverviewFeed": {
+            "ariaRowCount": 9,
+            "paintedRows": 8,
+            "confirmedRows": 0,
+            "maxRecency": "2026-12-16",
+            "referenceRows": 3197
+          }
+        },
+        {
+          "tab": "Provenance view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Provenance view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "u167Timeline": {
+            "events": 653,
+            "confirmed": 638,
+            "revisions": 15,
+            "ariaRowCount": 654,
+            "paintedRows": 12
+          }
+        },
+        {
+          "u167BeforeRelease": {
+            "cutoff": "2024-04-24",
+            "historyStatus": "after_cutoff",
+            "chartTraces": 0,
+            "exclusionRows": 1
+          }
+        },
+        {
+          "u167ThreeCutoff": {
+            "period": "2024-01-01",
+            "firstValue": "22768.866",
+            "revisionValue": "22749.846",
+            "verifiedDelta": "-19.020",
+            "historyChartCsvIdentity": true,
+            "csvSuggested": "macropulse-timeline-replay-gdp_real_level_usa-USA-2024-01-01.csv"
+          }
+        },
+        {
+          "u167FilterReset": {
+            "filteredEvents": 0,
+            "restoredAriaRowCount": 654,
+            "extraApiRequests": 0
+          }
+        },
+        {
+          "u167Proxy": {
+            "events": 66,
+            "confirmed": 0,
+            "nMulti": 0,
+            "cutoffRadio": false,
+            "note": "No multi-vintage period"
+          }
+        },
+        {
+          "u167MobileViewport": {
+            "width": 390,
+            "height": 844
+          },
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "stExceptionWidgets": 0
+        },
+        {
+          "tab": "Country view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Country view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 22
+        },
+        {
+          "tab": "Comparison view",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Comparison view",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Research lab",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "Research lab",
+          "textSummaryPreamble": 10,
+          "markdownBlocks": 285,
+          "valueBullets": 0
+        },
+        {
+          "tab": "Overview",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "tab": "AI briefing",
+          "stExceptionWidgets": 0,
+          "plotlyCharts": 13,
+          "dataFrames": 20
+        },
+        {
+          "u167TotalApiRequests": 0
+        }
+      ],
+      "elapsedMs": 73186,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "classification": {
+        "plotlyMentioned": false,
+        "dataframeCssMentioned": false
+      }
+    }
+  ]
+}

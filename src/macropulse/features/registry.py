@@ -19,12 +19,41 @@ The registry rejects:
 shell knows how to render. A future market feature declares only the
 capabilities it actually uses; requesting an unknown one is a registration
 error, which keeps the boundary honest about what the shell can do.
+
+R05 (A3 companion): the descriptor's ``loader`` / ``fallback`` are typed
+with the ``FeatureLoader`` / ``FeatureFallback`` protocols, so the declared
+contract finally matches the documented promise (a loader returns a
+``FeatureResult``, not ``object``). The protocols stay caller-compatible:
+``(rows, *args, **kwargs)`` accepts both the overview loader (rows +
+indicator/catalog maps) and the market test loader (sessions only) without
+forcing either into a new signature. No runtime registration behavior
+changes.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+if TYPE_CHECKING:  # pragma: no cover - typing only; keeps the module light
+    from macropulse.features.result import FeatureResult
+
+
+@runtime_checkable
+class FeatureLoader(Protocol):
+    """Shapes served rows into the shared envelope (any caller extras)."""
+
+    def __call__(
+        self, rows: list[dict], *args: Any, **kwargs: Any
+    ) -> FeatureResult: ...
+
+
+@runtime_checkable
+class FeatureFallback(Protocol):
+    """Component-free text summary surviving a rich-component failure."""
+
+    def __call__(self, rows: list[dict], *args: Any, **kwargs: Any) -> str: ...
+
 
 # Closed capability vocabulary. These are VIEW capabilities (what the shell
 # renders), not data transforms - a feature may not request an unsupported
@@ -56,8 +85,8 @@ class FeatureDescriptor:
     nav_label: str
     order: int
     capabilities: frozenset[str]
-    loader: Callable[..., object]
-    fallback: Callable[..., str]
+    loader: FeatureLoader
+    fallback: FeatureFallback
     default: bool = False
     widget_namespace: str = ""
 
@@ -102,4 +131,10 @@ class FeatureRegistry:
         return len(self._features)
 
 
-__all__ = ["KNOWN_CAPABILITIES", "FeatureDescriptor", "FeatureRegistry"]
+__all__ = [
+    "KNOWN_CAPABILITIES",
+    "FeatureDescriptor",
+    "FeatureFallback",
+    "FeatureLoader",
+    "FeatureRegistry",
+]

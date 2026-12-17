@@ -3,9 +3,18 @@
 Pure module: NO streamlit / plotly / DB import at import (pinned by a
 fresh-subprocess test), mirroring ``features.overview_feature``. Each case
 is a real, reproducible economic question answered by REUSING the existing
-pure analysis engines (``views.pairing`` / ``regression`` / ``indexing`` /
-``annual_comparison`` / ``replay`` / ``vintage_archive`` / ``revisions``) -
-this boundary adds no new data logic and never reimplements a statistic.
+pure analysis engines - this boundary adds no new data logic and never
+reimplements a statistic.
+
+R05 (A3): the paired-sample + OLS computation lives BELOW views in
+``analysis.research`` (``compute_pair_research`` - ONE sample and ONE fit
+per request, carried on the envelope as ``computation`` so the dashboard
+chart consumes the same result instead of refitting). Presets and
+frequency helpers come from the same analysis module; the remaining
+``views`` imports are presentation (labels / naming / overview formatting)
+or the still-view-resident engines (``indexing`` / ``annual_comparison``
+messages / ``replay`` / ``vintage_archive`` / ``revisions``), whose engine
+moves are deferred and recorded in the R05 handoff.
 
 The dashboard fetches served rows ONCE per active case and passes the flat
 combined list to the builder, which filters by ``indicator_id`` internally
@@ -32,15 +41,22 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
+from typing import TYPE_CHECKING
 
+from macropulse.analysis.research import (
+    AGGREGATION_ANNUAL_MEAN,
+    ANNUAL_POLICY_COMPLETE,
+    compute_pair_research,
+    frequencies_compatible,
+    indicator_frequency,
+    request_from_preset,
+)
 from macropulse.catalog import CATALOG
 from macropulse.features.result import FeatureResult
 from macropulse.views import (
     annual_comparison,
     indexing,
     labels,
-    pairing,
-    regression,
     replay,
     revisions,
     vintage_archive,
@@ -48,6 +64,9 @@ from macropulse.views import (
 from macropulse.views.gdp_levels import GDP_INDICATOR_ID
 from macropulse.views.naming import display_name
 from macropulse.views.overview import source_label, source_url
+
+if TYPE_CHECKING:  # pragma: no cover - typing only; keeps the module light
+    from macropulse.analysis.research import PairResearch
 
 # Closed capability vocabulary for research cases (what the shell renders).
 # A case may not request an unsupported transform through this boundary.
@@ -256,11 +275,14 @@ def _assemble(
     warnings: list[str],
     exclusions: list[str],
     suppress_values: bool = False,
+    computation: PairResearch | None = None,
 ) -> FeatureResult:
     """Build the headline + the shared FeatureResult envelope (one place).
 
     ``suppress_values`` returns an EMPTY ``values`` list (the explicit
     incompatible-frequency rejection state) - never a fabricated figure.
+    ``computation`` carries the ONE shared sample+fit (R05/A3) so the chart
+    and the summary consume the same result; it never affects equality.
     """
     headline = {
         "case_id": case_id,
@@ -295,6 +317,7 @@ def _assemble(
         warnings=warnings,
         exclusions=exclusions,
         parameters=parameters,
+        computation=computation,
     )
 
 
@@ -337,14 +360,20 @@ def build_phillips_result(
 ) -> FeatureResult:
     """USA unemployment (X) vs CPI inflation (Y), lag 0, OLS fit with 95% CI.
 
-    Reuses ``pairing.build_pair_sample`` (preset "phillips") +
-    ``regression.fit_sample``. The slope sign is whatever the data show -
-    never assumed negative; association is descriptive, not causal.
+    Reuses ``analysis.research.compute_pair_research`` (preset "phillips"):
+    ONE shared sample + fit, carried on the envelope so the dashboard chart
+    consumes the same computation. The slope sign is whatever the data show
+    - never assumed negative; association is descriptive, not causal.
     """
     merged = {**_PHILLIPS_DEFAULTS, **(params or {})}
-    preset = pairing.preset_for_key("phillips")
-    x_ind, y_ind = preset["x_indicator"], preset["y_indicator"]
     countries = list(dict.fromkeys(merged["country_order"]))
+    request = request_from_preset(
+        "phillips",
+        lag_steps=int(merged["lag_steps"]),
+        date_range=merged.get("date_range"),
+        country_order=countries,
+    )
+    x_ind, y_ind = request.x_indicator, request.y_indicator
     x_obs = _rows_for(observations, x_ind, countries)
     y_obs = _rows_for(observations, y_ind, countries)
     rows = x_obs + y_obs
@@ -363,20 +392,8 @@ def build_phillips_result(
             )
             exclusions.append(ind)
 
-    sample = pairing.build_pair_sample(
-        x_obs,
-        y_obs,
-        x_indicator=x_ind,
-        y_indicator=y_ind,
-        mode=preset["mode"],
-        lag_steps=int(merged["lag_steps"]),
-        x_transform=preset["x_transform"],
-        y_transform=preset["y_transform"],
-        date_range=merged.get("date_range"),
-        aggregation=preset["aggregation"],
-        country_order=countries,
-    )
-    fit = regression.fit_sample(sample)
+    comp = compute_pair_research(request, x_obs, y_obs)
+    sample, fit = comp.sample, comp.fit
     x_name = _name(x_ind, indicator_by_id)
     y_name = _name(y_ind, indicator_by_id)
     country_text = ", ".join(countries)
@@ -428,6 +445,7 @@ def build_phillips_result(
         dates=list(sample.matched_y_periods),
         warnings=warnings,
         exclusions=exclusions,
+        computation=comp,
     )
 
 
@@ -545,23 +563,32 @@ def build_rates_result(
 ) -> FeatureResult:
     """Monthly US policy rate (X) vs annual CPI inflation (Y), lag 1 default.
 
-    Reuses ``pairing.build_pair_sample`` (preset "policy_rate",
-    aggregation "annual_mean") on the COMPLETE calendar-year basis from
-    ``annual_comparison.complete_year_means`` / ``common_complete_years``
-    (all 12 months observed; never partial-averaged). Incompatible frequencies
-    are REJECTED, never silently resampled. Endogeneity is explained.
+    Reuses ``analysis.research.compute_pair_research`` (preset "policy_rate",
+    aggregation "annual_mean") with the EXPLICIT ``complete_12`` annual
+    policy - the shared kernel's complete calendar-year basis (all 12 months
+    observed; never partial-averaged), distinct from the Research lab
+    preset's documented partial-observed bridge. ONE shared sample + fit is
+    carried on the envelope. Incompatible frequencies are REJECTED, never
+    silently resampled. Endogeneity is explained.
     """
     merged = {**_RATES_DEFAULTS, **(params or {})}
-    preset = pairing.preset_for_key("policy_rate")
-    x_ind, y_ind = preset["x_indicator"], preset["y_indicator"]
     countries = list(dict.fromkeys(merged["country_order"]))
+    lag = int(merged["lag_steps"])
+    aggregation = merged.get("aggregation")
+    request = request_from_preset(
+        "policy_rate",
+        lag_steps=lag,
+        date_range=merged.get("date_range"),
+        country_order=countries,
+        aggregation=aggregation,
+        annual_policy=ANNUAL_POLICY_COMPLETE,
+    )
+    x_ind, y_ind = request.x_indicator, request.y_indicator
     x_rows = _rows_for(observations, x_ind, countries)
     y_rows = _rows_for(observations, y_ind, countries)
     rows = x_rows + y_rows
     inds = [x_ind, y_ind]
     variables = _variables_text(inds)
-    lag = int(merged["lag_steps"])
-    aggregation = merged.get("aggregation")
     warnings: list[str] = []
     exclusions: list[str] = []
     for ind, rws in ((x_ind, x_rows), (y_ind, y_rows)):
@@ -575,7 +602,6 @@ def build_rates_result(
             )
             exclusions.append(ind)
 
-    means = annual_comparison.complete_year_means(x_rows, countries)
     complete_years = annual_comparison.common_complete_years(x_rows, countries)
     coverage = annual_comparison.annual_incompatible_coverage(x_rows, countries)
     if coverage:
@@ -587,17 +613,18 @@ def build_rates_result(
             "Research lab policy-rate preset (documented observed-member annual mean)."
         )
 
-    x_freq = pairing.indicator_frequency(x_ind)
-    y_freq = pairing.indicator_frequency(y_ind)
-    compatible = pairing.frequencies_compatible(x_freq, y_freq)
+    x_freq = indicator_frequency(x_ind)
+    y_freq = indicator_frequency(y_ind)
+    compatible = frequencies_compatible(x_freq, y_freq)
     can_pair = compatible or (
-        aggregation == pairing.AGGREGATION_ANNUAL_MEAN and "annual" in (x_freq, y_freq)
+        aggregation == AGGREGATION_ANNUAL_MEAN and "annual" in (x_freq, y_freq)
     )
     country_text = ", ".join(countries)
     x_name = _name(x_ind, indicator_by_id)
     y_name = _name(y_ind, indicator_by_id)
     sample = None
     fit = None
+    comp = None
 
     if not can_pair:
         warnings.append(
@@ -610,29 +637,13 @@ def build_rates_result(
         )
         span = None
     else:
-        # Complete-year basis: keep only monthly rows whose calendar year is
-        # complete for their country (all 12 months observed). The pairing
-        # engine then aggregates those observed members; a partial year is
-        # excluded, never partial-averaged.
-        x_complete = [
-            o
-            for o in x_rows
-            if int(o["period"][:4]) in means.get(o["country_iso3"], {})
-        ]
-        sample = pairing.build_pair_sample(
-            x_complete,
-            y_rows,
-            x_indicator=x_ind,
-            y_indicator=y_ind,
-            mode=preset["mode"],
-            lag_steps=lag,
-            x_transform=preset["x_transform"],
-            y_transform=preset["y_transform"],
-            date_range=merged.get("date_range"),
-            aggregation=aggregation,
-            country_order=countries,
-        )
-        fit = regression.fit_sample(sample)
+        # Complete-year basis (explicit "complete_12" policy): the shared
+        # engine keeps only monthly rows whose calendar year is complete for
+        # their country (all 12 months observed), then aggregates those
+        # observed members; a partial year is excluded, never partial-
+        # averaged. ONE sample + ONE fit, shared with the dashboard chart.
+        comp = compute_pair_research(request, x_rows, y_rows)
+        sample, fit = comp.sample, comp.fit
         span = _year_span(list(sample.matched_y_periods))
         if fit.status == "ok" and fit.slope is not None:
             finding = (
@@ -684,6 +695,7 @@ def build_rates_result(
         warnings=warnings,
         exclusions=exclusions,
         suppress_values=not can_pair,
+        computation=comp,
     )
 
 
