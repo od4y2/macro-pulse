@@ -12,14 +12,20 @@ are independent of the label orientation of ``plan_union().inserts``; plan
 assertions pin only orientation-neutral invariants (each key planned at
 most once, conflicts quarantined and excluded).
 
-Fixture policy: three DISPOSABLE databases (source A, source B, target) on
-the loopback docker server, named ``u162_fix_<pid>_*``. Credentials are
-parsed from the committed non-secret DEFAULT_DATABASE_URL (never env, never
-printed); the dev ``macropulse`` database and any Neon endpoint are NEVER
-touched. Schema follows the existing conftest pattern (metadata.create_all);
-``release_time`` is relaxed to nullable in the fixtures ONLY so the required
-missing-release case can prove no date is invented. The whole module skips
-cleanly while worker A's module is absent or PostgreSQL is unreachable.
+Fixture policy (R01, T1): three DISPOSABLE run-scoped databases (source A,
+source B, target) on the independently provisioned refactor cluster, named
+``<db_prefix>u162_<pid>_*`` and created/dropped ONLY through the fail-closed
+guard (``tests/refactor_db_guard.py``): explicit configuration, verified
+server identity, per-run ownership registry, no ``DROP IF EXISTS`` startup,
+no ``WITH (FORCE)`` teardown. The dev ``macropulse`` database, staging, any
+Neon endpoint and every pre-existing cluster are NEVER touched. Schema
+follows the existing conftest pattern (metadata.create_all); ``release_time``
+is relaxed to nullable in the fixtures ONLY so the required missing-release
+case can prove no date is invented. The whole module skips cleanly while
+worker A's module is absent, ALL THREE guard variables are absent, or the
+configured cluster is unreachable; PARTIAL presence, an invalid
+configuration or an identity mismatch RAISES (fail closed, never a silent
+skip).
 """
 
 from __future__ import annotations
@@ -30,12 +36,17 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine, insert, select, text
-from sqlalchemy.engine import make_url
+from refactor_db_guard import (
+    ENV_ADMIN_URL,
+    ENV_PROVISIONING,
+    ENV_TARGET_URL,
+    DatabaseSafetyError,
+    GuardedCluster,
+)
+from sqlalchemy import insert, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from macropulse.catalog import CATALOG
-from macropulse.db.base import DEFAULT_DATABASE_URL
 from macropulse.db.models import (
     Base,
     Country,
@@ -59,47 +70,39 @@ RET = datetime(2026, 9, 10, 12, 0, tzinfo=UTC)  # fixed; no clocks, no sleeps
 V1 = date(2026, 9, 10)
 V2 = date(2026, 10, 11)
 
-_PREFIX = f"u162_fix_{os.getpid()}"
-_NAMES = {
-    "src_a": f"{_PREFIX}_src_a",
-    "src_b": f"{_PREFIX}_src_b",
-    "target": f"{_PREFIX}_target",
-}
-
-
-def _fixture_url(dbname: str):
-    """Loopback-only URL; guard the name BEFORE any connection or write."""
-    assert dbname.startswith("u162_fix_"), "fixture DB must be disposable"
-    assert dbname != "macropulse", "never touch the dev database"
-    url = make_url(DEFAULT_DATABASE_URL).set(
-        host="127.0.0.1", port=5432, database=dbname
-    )
-    assert url.host in ("127.0.0.1", "::1"), "loopback only, never Neon"
-    assert url.database != "macropulse"
-    return url
-
 
 @pytest.fixture(scope="session")
 def _engines():
-    admin_url = make_url(DEFAULT_DATABASE_URL).set(
-        host="127.0.0.1", port=5432, database="postgres"
-    )
-    try:
-        admin = create_engine(admin_url, future=True)
-        with admin.connect() as conn:
-            conn.execute(text("SELECT 1"))
-    except (OSError, SQLAlchemyError):
-        pytest.skip("loopback PostgreSQL not reachable")
+    """Three guarded run-scoped disposable databases (R01 fail-closed guard).
 
-    engines = {}
+    ALL guard vars absent / unreachable cluster -> skip; PARTIAL presence,
+    invalid configuration or identity mismatch -> RAISE before any write.
+    Teardown revalidates identity + ownership, refuses forced disconnects
+    and drops ONLY successfully created names (a mid-loop create failure
+    must propagate its original error, not a teardown refusal).
+    """
+    if not any(
+        os.environ.get(k) for k in (ENV_TARGET_URL, ENV_ADMIN_URL, ENV_PROVISIONING)
+    ):
+        pytest.skip("guarded disposable cluster not configured (R01)")
+    # Partial presence or invalid config: from_env RAISES (fail closed).
+    cluster = GuardedCluster.from_env()
     try:
-        with admin.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-            for name in _NAMES.values():
-                assert name != "macropulse" and name.startswith("u162_fix_")
-                conn.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
-                conn.execute(text(f'CREATE DATABASE "{name}"'))
-        for label, name in _NAMES.items():
-            eng = create_engine(_fixture_url(name), future=True)
+        cluster.verify()
+    except (OSError, SQLAlchemyError):
+        pytest.skip("disposable refactor cluster not reachable")
+
+    names = {
+        label: f"{cluster.record.db_prefix}u162_{os.getpid()}_{label}"
+        for label in ("src_a", "src_b", "target")
+    }
+    engines = {}
+    created: list[str] = []
+    try:
+        for label, name in names.items():
+            cluster.create_database(name)
+            created.append(name)
+            eng = cluster.target_engine(name)
             engines[label] = eng
             Base.metadata.create_all(eng)  # existing conftest schema pattern
             with eng.begin() as conn:
@@ -115,10 +118,15 @@ def _engines():
     finally:
         for eng in engines.values():
             eng.dispose()
-        with admin.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-            for name in _NAMES.values():
-                conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
-        admin.dispose()
+        errors = []
+        for name in created:
+            try:
+                cluster.drop_database(name, drain_timeout=2.0)
+            except (DatabaseSafetyError, OSError, SQLAlchemyError) as exc:
+                # refuse unsafe cleanup; report, never force
+                errors.append(exc)
+        if errors:
+            raise errors[0]
 
 
 @pytest.fixture()
