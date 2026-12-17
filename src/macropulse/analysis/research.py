@@ -1619,7 +1619,7 @@ def research_manifest(
     parameters["annual_policy"] = (
         annual_policy_facts.policy if annual_policy_facts is not None else None
     )
-    return {
+    manifest = {
         "manifest_version": 1,
         "algorithm_version": ALGORITHM_VERSION,
         "sample_id": sample_identity(sample),
@@ -1627,12 +1627,12 @@ def research_manifest(
             "x": {
                 "indicator_id": sample.x_indicator,
                 "unit": sample.x_unit,
-                "sources": list(x_sources),
+                "sources": sorted(set(x_sources)),
             },
             "y": {
                 "indicator_id": sample.y_indicator,
                 "unit": sample.y_unit,
-                "sources": list(y_sources),
+                "sources": sorted(set(y_sources)),
             },
         },
         "parameters": parameters,
@@ -1652,6 +1652,32 @@ def research_manifest(
             "regression": regression_csv_sha256,
         },
     }
+
+    # Hash the recorded research specification, not execution time, output
+    # formatting or fitted coefficients. Sample ID already binds ordered rows.
+    # Unknown provenance remains null/empty: a digest does not certify it.
+    specification = {
+        key: manifest[key]
+        for key in (
+            "algorithm_version",
+            "sample_id",
+            "parameters",
+            "indicators",
+            "annual_policy",
+            "snapshot",
+            "code_sha",
+        )
+    }
+    for key in ("aggregation", "exclusions"):
+        specification[key] = sorted(manifest[key], key=canonical_json)
+    specification["windows"] = [
+        {k: v for k, v in window.items() if k != "fit"}
+        for window in manifest["windows"]
+    ]
+    manifest["research_run_id"] = hashlib.sha256(
+        canonical_json(specification).encode("utf-8")
+    ).hexdigest()
+    return manifest
 
 
 def manifest_json(manifest: dict) -> str:

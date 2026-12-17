@@ -32,6 +32,7 @@ import hashlib
 import json
 import os
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -141,12 +142,25 @@ def _env_int(name: str, default: int) -> int:
     try:
         value = int(raw)
     except ValueError:
-        # An invalid cap/bound is a configuration fault: fail closed to the
-        # conservative default rather than silently disabling the limit.
-        return default
-    # A negative cap/bound/price is invalid (it would yield negative
-    # reservations / inverted caps); fail closed to the default.
-    return value if value >= 0 else default
+        return 0  # invalid configuration must never increase a budget
+    return max(0, value)
+
+
+@dataclass(frozen=True)
+class BillingContract:
+    """Trusted deployment binding for a single reviewed chat endpoint.
+
+    The counter must bound the entire request (including message framing).
+    Only token-only tariffs with a hard cap including reasoning qualify.
+    Never construct this from request data or assume a generic tokenizer.
+    """
+
+    base_url: str
+    model: str
+    input_price_per_mtok_minor: int
+    output_price_per_mtok_minor: int
+    output_field: str
+    count_input: Callable[[dict], int]
 
 
 @dataclass(frozen=True)
@@ -171,6 +185,7 @@ class PaidPolicy:
     input_price_per_mtok_minor: int = 3000
     output_price_per_mtok_minor: int = 15000
     approved_policies: tuple[str, ...] = ()
+    billing: BillingContract | None = None
 
     @classmethod
     def from_env(cls) -> PaidPolicy:
@@ -213,6 +228,16 @@ class PaidPolicy:
         Integer ceiling per term — ceil(a/b) = (a + b - 1)//b — so no float
         drift can under-reserve the budget (C#7).
         """
+        if any(
+            type(n) is not int or n <= 0
+            for n in (
+                self.input_bound_tokens,
+                self.output_bound_tokens,
+                self.input_price_per_mtok_minor,
+                self.output_price_per_mtok_minor,
+            )
+        ):
+            raise PaidPolicyError("invalid pricing or token limit")
         input_cost = (
             self.input_bound_tokens * self.input_price_per_mtok_minor + 999_999
         ) // 1_000_000

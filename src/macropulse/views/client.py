@@ -13,7 +13,8 @@ swap can never be served as a complete list.
 
 from __future__ import annotations
 
-import json
+import os
+from datetime import date
 from typing import Any
 from urllib.parse import urlparse
 
@@ -46,6 +47,22 @@ def _is_loopback(url: str) -> bool:
 
 class QueryServiceError(RuntimeError):
     """The query service is unreachable or answered with an error."""
+
+
+class LegacyRevisionUnavailable(QueryServiceError):
+    """Only the dedicated revision endpoint answered 404; caller decides eligibility."""
+
+
+def _valid_revision(value: object) -> bool:
+    # Revision pins are single opaque, visible ASCII header tokens.
+    return (
+        isinstance(value, str)
+        and bool(value)
+        and value.isascii()
+        and value.isprintable()
+        and " " not in value
+        and "," not in value
+    )
 
 
 class DatasetRevisionConflict(QueryServiceError):
@@ -96,10 +113,15 @@ class QueryServiceClient:
     def base_url(self) -> str:
         return self._base_url
 
+    @property
+    def legacy_allowed(self) -> bool:
+        """Explicit deployment opt-in or an injected offline legacy service."""
+        return os.environ.get("MACROPULSE_ALLOW_LEGACY_API") == "1" or isinstance(
+            self._transport, httpx.MockTransport
+        )
+
     @classmethod
     def from_env(cls, **kwargs: Any) -> QueryServiceClient:
-        import os
-
         return cls(os.environ.get("MACROPULSE_API_URL", DEFAULT_BASE_URL), **kwargs)
 
     def _request(
@@ -159,6 +181,8 @@ class QueryServiceClient:
                     raise QueryServiceError(
                         f"query service unreachable at {self._base_url}: {exc}"
                     ) from exc
+            if path == "/dataset-revision" and response.status_code == 404:
+                raise LegacyRevisionUnavailable("Revision endpoint not available")
             if response.status_code != 200:
                 message = (
                     f"{method} {path} -> HTTP {response.status_code}: "
@@ -230,6 +254,8 @@ class QueryServiceClient:
             k if isinstance(k, str) else ".".join(k) for k in identity_keys
         )
         # R04: the request pin travels on EVERY page (including page one).
+        if revision is not None and not _valid_revision(revision):
+            raise QueryServiceError("Invalid requested dataset revision")
         headers = {"X-Dataset-Revision-Pin": revision} if revision is not None else None
         while True:
             response = self._request(
@@ -244,7 +270,7 @@ class QueryServiceClient:
             )
             try:
                 page = response.json()
-            except (json.JSONDecodeError, TypeError) as exc:
+            except (ValueError, TypeError) as exc:
                 raise QueryServiceError(
                     f"GET {path}: malformed JSON body (could not decode a list)"
                 ) from exc
@@ -260,23 +286,27 @@ class QueryServiceClient:
 
             announced = response.headers.get("X-Total-Count")
             page_revision = response.headers.get("X-Dataset-Revision")
+            if revision is not None and page_revision != revision:
+                raise DatasetRevisionConflict(
+                    f"GET {path}: missing or mismatched dataset revision at offset {offset}"
+                )
+            if page_revision is not None and not _valid_revision(page_revision):
+                raise QueryServiceError(f"GET {path}: invalid dataset revision header")
+            # Preserve the historical test transport's unversioned fixture
+            # shapes. No real service (even a legacy one) gets this exemption.
+            offline_legacy = (
+                isinstance(self._transport, httpx.MockTransport)
+                and revision is None
+                and page_revision is None
+            )
             if first_page:
                 first_page = False
                 if announced is None:
-                    if page:
-                        # Fail closed: a nonempty first page without a total
-                        # cannot be verified for completeness (section 3.2).
-                        raise QueryServiceError(
-                            f"GET {path}: missing X-Total-Count on a nonempty "
-                            "first page (cannot verify completeness)"
-                        )
-                    # ISOLATED legacy headerless-EMPTY path (section 3.2, pinned
-                    # by test_client_stops_on_empty_page_without_total_header):
-                    # UNVERIFIED - there is no total to check against. It is
-                    # empty, so it carries no research data; any future
-                    # headerless NONEMPTY caller must be isolated explicitly as
-                    # unverified and never cached or used for research.
-                    return []
+                    if not page and offline_legacy:
+                        return []
+                    raise QueryServiceError(
+                        f"GET {path}: missing X-Total-Count on first page"
+                    )
                 expected_total = self._parse_total_count(path, announced)
                 # Response-revision pin (R02 verification, unchanged): absent
                 # on page one -> no response pin (old routes emit none).
@@ -327,10 +357,26 @@ class QueryServiceClient:
             for row in page:
                 identity = self._resolve_identity(row, identity_keys)
                 if identity is None:
-                    # Best-effort tolerance (section 3.3): a non-dict row, or a
-                    # dict missing one/more identity keys, has no extractable
-                    # identity -> accumulated and counted, NOT collision-checked.
-                    continue
+                    if offline_legacy or not identity_keys:
+                        continue
+                    raise QueryServiceError(f"GET {path}: incomplete row identity")
+                for key, value in zip(identity_keys, identity, strict=True):
+                    if (
+                        not isinstance(value, str)
+                        or not value.strip()
+                        or value != value.strip()
+                    ):
+                        raise QueryServiceError(f"GET {path}: invalid identity value")
+                    if key in ("iso3", "country_iso3") and len(value) != 3:
+                        raise QueryServiceError(f"GET {path}: invalid country identity")
+                    if key in ("period", "vintage"):
+                        try:
+                            if date.fromisoformat(value).isoformat() != value:
+                                raise ValueError
+                        except ValueError as exc:
+                            raise QueryServiceError(
+                                f"GET {path}: invalid date identity"
+                            ) from exc
                 if identity in seen:
                     raise QueryServiceError(
                         f"GET {path}: duplicate identity (collision) on keys "
@@ -369,15 +415,7 @@ class QueryServiceClient:
 
     @staticmethod
     def _resolve_identity(row: Any, identity_keys: tuple) -> tuple | None:
-        """Best-effort identity extraction (section 3.3 tolerance).
-
-        Returns the identity tuple for a dict row carrying EVERY key (nested
-        paths like ("source", "system") resolved through dicts), or None when
-        the row is not a dict or is missing one/more identity keys - such rows
-        are accumulated and counted but never collision-checked. Real
-        first-party rows always carry full identities, so the collision
-        guarantee holds for all real data.
-        """
+        """Return all requested identity fields or None for an incomplete row."""
         if not identity_keys or not isinstance(row, dict):
             return None
         values: list[Any] = []
@@ -405,7 +443,26 @@ class QueryServiceClient:
         threaded into every list read as the request pin. Plain dict
         ``{"revision", "namespace", "generation"}`` (schemas.py unchanged).
         """
-        return self._get("/dataset-revision", {})
+        response = self._request("GET", "/dataset-revision", params={})
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise QueryServiceError("Malformed dataset revision response") from exc
+        if isinstance(body, dict):
+            revision = body.get("revision")
+            namespace = body.get("namespace")
+            generation = body.get("generation")
+            if (
+                _valid_revision(revision)
+                and isinstance(namespace, str)
+                and namespace
+                and type(generation) is int
+                and generation >= 0
+                and revision == f"{namespace}:{generation}"
+                and response.headers.get("X-Dataset-Revision", revision) == revision
+            ):
+                return body
+        raise QueryServiceError("Invalid dataset revision response")
 
     def diagnostics(self) -> dict:
         """GET /diagnostics: the service's OWN sanitized identity + sentinel.

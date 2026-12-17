@@ -53,7 +53,6 @@ from macropulse.analysis.research import (
     request_from_preset,
     sample_identity,
 )
-
 from macropulse.briefing.prose import display_value
 from macropulse.case_study.macro_episodes import MACRO_EPISODES
 from macropulse.catalog import CATALOG
@@ -135,6 +134,7 @@ from macropulse.views.charts import (
 from macropulse.views.chrome_css import dashboard_css
 from macropulse.views.client import (
     DatasetRevisionConflict,
+    LegacyRevisionUnavailable,
     QueryServiceClient,
     QueryServiceError,
 )
@@ -512,18 +512,20 @@ with st.sidebar:
     # value, never from a hidden clock.
     as_of = st.date_input("As-of date (freshness)", value=datetime.now(UTC).date())
 
-# R04 (A4/E4): acquire the service's current dataset revision ONCE per run,
-# AFTER the health gate and BEFORE the first fetch, then pin it on every list
-# read so a mid-run publication can never mix old/new rows. A service that
-# does not expose /dataset-revision (older deployments, or the protected
-# AppTest mocks that 404 unknown paths) degrades to an UNPINNED legacy run
-# (revision=None) - the R02 response-header verification still applies. A
-# revision-supporting service whose revision changes mid-run answers 409 ->
-# the whole batch is discarded with an explicit fresh-run recovery.
+# Never downgrade an API that has already supplied a verified revision.
+_revision_key = f"revision-capable:{API_URL}"
+DATASET_REVISION = None
 try:
-    DATASET_REVISION = client.dataset_revision().get("revision")
-except QueryServiceError:
-    DATASET_REVISION = None
+    DATASET_REVISION = client.dataset_revision()["revision"]
+    st.session_state[_revision_key] = True
+except LegacyRevisionUnavailable as exc:
+    if not client.legacy_allowed or st.session_state.get(_revision_key):
+        _render_query_failure(exc, "retry-revision")
+    st.warning(
+        "Legacy service: dataset revision unavailable. Results and exports are unpinned."
+    )
+except QueryServiceError as exc:
+    _render_query_failure(exc, "retry-revision")
 
 try:
     with st.spinner("Loading panel data…"):

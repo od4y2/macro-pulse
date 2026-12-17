@@ -1654,7 +1654,9 @@ def test_c_drop_happy_order_and_sql(record_path, monkeypatch):
     ]
     assert len(drops) == 1
     assert f'"{SCRATCH}"' in mock.log[drops[0]]
-    assert deletes and deletes[0] < drops[0], "ownership row deleted BEFORE the DROP"
+    assert deletes and deletes[0] > drops[0], (
+        "release ownership only AFTER successful DROP"
+    )
     assert SCRATCH not in mock.state["databases"]
     assert not any(r["dbname"] == SCRATCH for r in mock.state["ownership_rows"])
     _assert_no_force_if_exists(mock.log)
@@ -2549,3 +2551,39 @@ def test_f_union_midloop_create_failure_propagates_original_and_drops_only_creat
         for nm in create_calls[:1]:
             if nm in live_cluster.owned_databases():
                 real_drop(live_cluster, nm, drain_timeout=2.0)
+
+
+def test_failed_drop_keeps_ownership(record_path, monkeypatch):
+    g = _guard()
+    cluster, mock = _verified(g, monkeypatch, record_path, state=_registered_state())
+    execute = _FakeConnection.execute
+
+    def fail_drop(self, stmt, params=None):
+        if str(stmt).startswith("DROP DATABASE"):
+            raise SQLAlchemyError("simulated DDL failure")
+        return execute(self, stmt, params)
+
+    monkeypatch.setattr(_FakeConnection, "execute", fail_drop)
+    with pytest.raises(SQLAlchemyError):
+        cluster.drop_database(SCRATCH)
+    with pytest.raises(g.OwnershipError):
+        cluster.reconcile_absent(SCRATCH)
+    assert SCRATCH in mock.state["databases"]
+    assert any(r["dbname"] == SCRATCH for r in mock.state["ownership_rows"])
+
+
+def test_reconcile_post_drop_interruption(record_path, monkeypatch):
+    g = _guard()
+    cluster, mock = _verified(g, monkeypatch, record_path, state=_registered_state())
+    with monkeypatch.context() as patch:
+
+        def interrupt(*args):
+            raise SQLAlchemyError("interrupted marker write")
+
+        patch.setattr(g.GuardedCluster, "_release", interrupt)
+        with pytest.raises(SQLAlchemyError):
+            cluster.drop_database(SCRATCH)
+    assert SCRATCH not in mock.state["databases"]
+    cluster.reconcile_absent(SCRATCH)
+    assert not any(r["dbname"] == SCRATCH for r in mock.state["ownership_rows"])
+    assert sum("DROP DATABASE" in stmt for stmt in mock.log) == 1

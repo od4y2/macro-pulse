@@ -39,6 +39,7 @@ Contract ambiguities resolved (black-box choices, recorded for main):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -245,7 +246,9 @@ def _reserve(
             canonical_digest(country, evidence, model) if digest is None else digest
         ),
         country_iso3=country,
-        evidence_version=evidence,
+        evidence_version=evidence
+        if len(evidence) <= 32
+        else hashlib.sha256(evidence.encode()).hexdigest()[:32],
         model_policy=model,
         correlation_id=uuid.uuid4().hex,
     )
@@ -393,6 +396,9 @@ def briefing_rows(session, seeded):
     Also ZAF with no observations (the honest empty scope). Mirrors the
     protected test_api_briefing.seeded_real fixture.
     """
+    from macropulse.db.models import DatasetGeneration
+
+    session.add(DatasetGeneration(id=1, generation=7))
     session.add(Country(iso3="ZAF", name="South Africa", rationale="test"))
     rows = [
         _obs(
@@ -994,7 +1000,13 @@ def test_api_pending_returns_409_allowlisted(
 ) -> None:
     _paid_env(monkeypatch)
     ledger = _ledger(session)
-    _reserve(ledger, _policy(), key="r03-api-pending")  # same digest, reserved
+    from macropulse.api.snapshot import read_revision
+
+    revision = read_revision(session)[2]
+    session.commit()
+    _reserve(
+        ledger, _policy(), key="r03-api-pending", evidence=revision
+    )  # same digest, reserved
     client = _client(session)
     response = client.post(
         "/briefing",
@@ -1017,7 +1029,17 @@ def test_api_replay_returns_stored_result_no_second_egress(
     assert posted["status"] == "completed"
     runs_before = _count(session, "briefing_runs")
     ledger = _ledger(session)
-    res = _reserve(ledger, _policy(), key="r03-api-replay")
+    from macropulse.api.snapshot import read_revision
+
+    revision = read_revision(session)[2]
+    session.commit()
+    res = _reserve(
+        ledger,
+        _policy(),
+        key="r03-api-replay",
+        evidence=revision,
+        digest=canonical_digest("USA", revision, MODEL),
+    )
     ledger.finalize(
         res,
         status="completed",
@@ -1358,3 +1380,113 @@ def test_client_idempotency_key_header_and_no_retry() -> None:
     with pytest.raises(QueryServiceError):
         failing_client.generate_briefing("USA", idempotency_key="r03-click-key")
     assert len(attempts) == 1
+
+
+def _metered_policy(counter, **kwargs):
+    from macropulse.briefing.guard import BillingContract
+
+    return _policy(
+        billing=BillingContract(
+            "https://llm.example.test/v1",
+            MODEL,
+            2000,
+            4000,
+            "max_completion_tokens",
+            counter,
+        ),
+        **kwargs,
+    )
+
+
+def test_paid_counts_final_payload_and_caps_completion(monkeypatch):
+    sent = []
+    counted = []
+
+    def count(body):
+        counted.append(body)
+        return 1000
+
+    policy = _metered_policy(count)
+    source = HttpLlmSource(
+        _settings(monkeypatch),
+        paid_policy=policy,
+        transport=httpx.MockTransport(_echo_handler(sent, mode="ok")),
+    )
+    source.generate("test")
+    payload = json.loads(sent[0].content)
+    assert counted == [payload]
+    assert len(payload["messages"]) == 2
+    assert payload["max_completion_tokens"] == policy.output_bound_tokens
+    assert policy.worst_case_cost_minor() == 4
+
+
+@pytest.mark.parametrize(
+    "reason",
+    ["no_contract", "oversize", "price", "override", "counter", "endpoint", "zero"],
+)
+def test_unbounded_request_stops_before_transport(monkeypatch, reason):
+    sent = []
+    settings = _settings(monkeypatch)
+
+    def count(body):
+        if reason == "counter":
+            raise ValueError("unavailable")
+        return 1001 if reason == "oversize" else 10
+
+    policy = _metered_policy(
+        count,
+        input_price_per_mtok_minor=1 if reason == "price" else 2000,
+        output_bound_tokens=0 if reason == "zero" else 500,
+    )
+    if reason == "override":
+        settings.extra_body["max_tokens"] = 99999
+    if reason == "endpoint":
+        settings.base_url = "https://other.example.test/v1"
+    source = HttpLlmSource(
+        settings,
+        paid_policy=_policy() if reason == "no_contract" else policy,
+        transport=httpx.MockTransport(_echo_handler(sent, mode="ok")),
+    )
+    with pytest.raises(LLMConfigError):
+        source.generate("test")
+    assert not sent
+
+
+def test_changed_evidence_conflicts_without_second_send(
+    session, briefing_rows, monkeypatch
+):
+    import macropulse.api.briefing as route
+    from macropulse.db.models import DatasetGeneration
+
+    _paid_env(monkeypatch)
+    client = TestClient(create_app(session_factory=_new_factory(session)))
+    sent = []
+    client.app.state.paid_policy_factory = lambda: _metered_policy(lambda body: 40)
+
+    def source(settings, *, paid_policy):
+        return HttpLlmSource(
+            settings,
+            paid_policy=paid_policy,
+            transport=httpx.MockTransport(_echo_handler(sent, mode="ok")),
+        )
+
+    monkeypatch.setattr(route, "HttpLlmSource", source)
+
+    def post():
+        return client.post(
+            "/briefing",
+            json={"country_iso3": "USA"},
+            headers={"X-Idempotency-Key": "snapshot-test"},
+        )
+
+    first = post()
+    assert first.status_code == 200 and len(sent) == 1
+    assert post().json()["id"] == first.json()["id"]
+    generation = session.get(DatasetGeneration, 1)
+    generation.generation += 1
+    session.commit()
+    assert post().status_code == 409
+    session.delete(generation)
+    session.commit()
+    assert post().json()["used_llm"] is False
+    assert len(sent) == 1

@@ -22,7 +22,11 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from macropulse.views.client import QueryServiceClient, QueryServiceError
+from macropulse.views.client import (
+    LegacyRevisionUnavailable,
+    QueryServiceClient,
+    QueryServiceError,
+)
 
 # --- synthetic identity-bearing row factories (contract §2) --------------------
 #
@@ -574,3 +578,77 @@ def test_r02_protected_dicts_without_identity_overflow_more_rows() -> None:
 
     with pytest.raises(QueryServiceError, match="more rows"):
         _client(handler).countries()
+
+
+@pytest.mark.parametrize("revision", [None, "", "B", "A,B"])
+def test_r051_strict_pin_on_empty_first_page(revision):
+    handler, calls = _serve([], total=0, page_size=2, revision=revision)
+    with pytest.raises(QueryServiceError):
+        _client(handler).countries(revision="A")
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "route,row",
+    [
+        ("countries", 17),
+        ("indicators", {"indicator_id": []}),
+        ("metrics", _metric_row(0, period="invalid")),
+        ("observations", _observation_row(0, source={"system": "fred", "code": "a"})),
+        ("countries", {}),
+    ],
+)
+def test_r051_incomplete_identity(route, row):
+    handler, _ = _serve([row], total=1, page_size=2, revision="A")
+    with pytest.raises(QueryServiceError, match="identity"):
+        getattr(_client(handler), route)(revision="A")
+
+
+def test_r051_empty_dataset_requires_count():
+    handler, _ = _serve([], total=0, page_size=2, revision="A", omit_total={0})
+    with pytest.raises(QueryServiceError):
+        _client(handler).countries(revision="A")
+    handler, _ = _serve([], total=0, page_size=2, revision="A")
+    assert _client(handler).countries(revision="A") == []
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "timeout",
+        503,
+        {},
+        [],
+        {"revision": ""},
+        {"namespace": "n", "generation": 1, "revision": "n:2"},
+    ],
+)
+def test_r051_revision_recovery(failure):
+    healthy = False
+
+    def handler(request):
+        if healthy:
+            return httpx.Response(
+                200, json={"namespace": "n", "generation": 1, "revision": "n:1"}
+            )
+        if failure == "timeout":
+            raise httpx.ReadTimeout("offline")
+        if failure == 503:
+            return httpx.Response(503)
+        return httpx.Response(200, json=failure)
+
+    client = _client(handler)
+    with pytest.raises(QueryServiceError) as err:
+        client.dataset_revision()
+    assert not isinstance(err.value, LegacyRevisionUnavailable)
+    healthy = True
+    assert client.dataset_revision()["revision"] == "n:1"
+
+
+def test_r051_legacy_route_is_distinct(monkeypatch):
+    monkeypatch.delenv("MACROPULSE_ALLOW_LEGACY_API", raising=False)
+    assert not QueryServiceClient().legacy_allowed
+    client = _client(lambda request: httpx.Response(404))
+    assert client.legacy_allowed
+    with pytest.raises(LegacyRevisionUnavailable):
+        client.dataset_revision()

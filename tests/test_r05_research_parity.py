@@ -3359,6 +3359,7 @@ def test_manifest_key_set_and_unknowns_null():
     m = research.research_manifest(sample, fit)
     assert set(m) == {
         "manifest_version",
+        "research_run_id",
         "algorithm_version",
         "sample_id",
         "indicators",
@@ -3417,6 +3418,8 @@ def test_manifest_parameters_and_annual_policy():
     m2 = research.research_manifest(sample, fit, annual_policy_facts=facts)
     assert m2["parameters"]["annual_policy"] == "complete_12"
     assert m2["annual_policy"] == dataclasses.asdict(facts)
+    assert m2["sample_id"] == m["sample_id"]
+    assert m2["research_run_id"] != m["research_run_id"]
 
 
 def test_manifest_identity_recipe_parameters_minus_policy():
@@ -3659,3 +3662,51 @@ def test_boundary_views_no_function_level_analysis_imports():
                     assert not any(
                         a.name.startswith("macropulse.analysis") for a in n.names
                     ), (mod.__name__, fn.name)
+
+
+@pytest.mark.parametrize(
+    ("retrieval", "reason"),
+    [
+        ("2026-12-16T09:00:00Z", "retrieval_proxy"),
+        ("2026-12-16T17:00:00+08:00", "retrieval_proxy"),
+        (None, "unknown_retrieval_time"),
+        ("invalid", "unknown_retrieval_time"),
+    ],
+)
+def test_annual_availability_matches_replay_without_distorting_mean(retrieval, reason):
+    from macropulse.views.replay import confirmed_release_index
+
+    rows = _months(2024, lambda month: float(month))
+    rows[2]["retrieval_time"] = retrieval
+    assert confirmed_release_index([rows[2]]) == {}
+    for policy in ("partial_observed", "complete_12"):
+        fact = _aggregation().annual_means(rows, ["USA"], policy=policy)["USA"][2024]
+        assert fact.mean == 6.5 and fact.observed_months == 12
+        assert fact.latest_verified_availability is None
+        assert fact.availability_unknown_reason == reason
+
+
+def test_run_identity_binds_provenance_without_changing_sample_or_csv():
+    research = _research()
+    sample = _tiny_sample()
+    fit = regression.fit_sample(sample)
+    sources = ('{"code":"B"}', '{"code":"A"}')
+
+    def build(**changes):
+        kw = {"x_sources": sources, "snapshot": "test:1", "code_sha": "a" * 40}
+        return research.research_manifest(sample, fit, **(kw | changes))
+
+    base = build()
+    assert len(base["research_run_id"]) == 64
+    assert build(x_sources=sources[::-1]) == base
+    assert (
+        build(pairs_csv_sha256="f" * 64)["research_run_id"] == base["research_run_id"]
+    )
+    for changed in (
+        build(snapshot="test:2"),
+        build(x_sources=sources[:1]),
+        build(code_sha=None),
+    ):
+        assert changed["sample_id"] == base["sample_id"]
+        assert changed["research_run_id"] != base["research_run_id"]
+    assert build(code_sha=None)["code_sha"] is None

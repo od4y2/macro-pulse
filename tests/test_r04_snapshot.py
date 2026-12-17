@@ -934,7 +934,10 @@ def cache_spy(monkeypatch):
         rows = rows_by_path.get(request.url.path, [])
         response = httpx.Response(200, json=rows)
         response.headers["X-Total-Count"] = str(len(rows))
-        response.headers["X-Dataset-Revision"] = "ns-synthetic:0"
+        response.headers["X-Dataset-Revision"] = state.get(
+            "response_revision",
+            request.headers.get("X-Dataset-Revision-Pin", "ns-synthetic:0"),
+        )
         return response
 
     class MockClient(QueryServiceClient):
@@ -2128,3 +2131,57 @@ def test_r04_real_pg_no_pin_drift_still_rejects(
     revs = [resp.headers["X-Dataset-Revision"] for _, resp in obs_calls]
     assert revs[0] != revs[1]  # the drift the R02 check rejected
     assert all("X-Dataset-Revision-Pin" not in req.headers for req, _ in obs_calls)
+
+
+def test_r051_revision_mismatch_does_not_poison_cache(cache_spy):
+    url = "http://test"
+    cache_spy["response_revision"] = "ns-synthetic:2"
+    with pytest.raises(DatasetRevisionConflict):
+        fetch_mod.fetch_countries(url, revision="ns-synthetic:1")
+    del cache_spy["response_revision"]
+    assert fetch_mod.fetch_countries(url, revision="ns-synthetic:1") == [_country(0)]
+    assert cache_spy["calls"] == 2
+
+
+def test_r051_dashboard_never_downgrades_on_outage_or_lost_capability(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    import macropulse.cloud_runtime as runtime
+    from macropulse.views import client as client_mod
+
+    calls = []
+    status = 503
+
+    def handler(request):
+        if request.url.path == "/health":
+            return httpx.Response(200, json={"status": "ok", "data_mode": "database"})
+        if request.url.path == "/dataset-revision":
+            return httpx.Response(
+                status, json={"revision": "s:1", "namespace": "s", "generation": 1}
+            )
+        calls.append(request.headers.get("X-Dataset-Revision-Pin"))
+        return httpx.Response(
+            200, json=[], headers={"X-Dataset-Revision": "s:1", "X-Total-Count": "0"}
+        )
+
+    class Offline(QueryServiceClient):
+        def __init__(self, base_url):
+            super().__init__(base_url, transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(runtime, "boot", lambda: True)
+    monkeypatch.setenv("MACROPULSE_API_URL", "http://test-r051")
+    monkeypatch.setattr(client_mod, "QueryServiceClient", Offline)
+    monkeypatch.setattr(fetch_mod, "QueryServiceClient", Offline)
+    st.cache_data.clear()
+    try:
+        app = AppTest.from_file("../app/dashboard.py", default_timeout=10).run()
+        assert not app.exception and app.error and calls == []
+        status = 200
+        app.button(key="retry-revision").click().run()
+        assert not app.exception and calls == ["s:1", "s:1"]
+        status = 404
+        app.run()
+        assert not app.exception and app.button(key="retry-revision")
+        assert calls == ["s:1", "s:1"]
+    finally:
+        st.cache_data.clear()

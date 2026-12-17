@@ -27,8 +27,8 @@ verbatim (byte parity outranks the new guard on that path).
 
 Availability governance (``latest_verified_availability``): the MAX
 release_time over the OBSERVED constituents, and ONLY when EVERY
-observed constituent has a known release_time; otherwise None with a
-named reason ("no_observed_members" | "unknown_release_time").
+observed constituent has a confirmed non-proxy release with retrieval
+evidence; otherwise None with a named reason.
 ``retrieval_time`` is NEVER substituted; the FIRST month's release never
 represents the year (max, all-known rule). ISO strings or datetime
 objects are accepted; a row without a release_time key is unknown. A
@@ -43,7 +43,9 @@ DB/views/features imports. Dependency direction: views -> analysis.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
+
+from macropulse.analysis.publication import confirmed_publication
 
 # --- closed named policies (exact tokens pinned by the R05 contract) ------------
 
@@ -87,45 +89,22 @@ class AnnualMean:
 # --- availability (max over observed constituents, all-known rule) --------------
 
 
-def _release_instant(row: dict) -> datetime | None:
-    """The row's release_time as an aware UTC datetime, or None (UNKNOWN).
-
-    Accepts an ISO string or a datetime object; a missing key, None, an
-    empty/unparseable string is UNKNOWN. ``retrieval_time`` is NEVER
-    consulted. A naive datetime/ISO string is read as UTC (the shared
-    ``analysis.vintage`` convention).
-    """
-    raw = row.get("release_time")
-    if isinstance(raw, datetime):
-        parsed = raw
-    elif isinstance(raw, str) and raw:
-        try:
-            parsed = datetime.fromisoformat(raw)
-        except ValueError:
-            return None
-    else:
-        return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC)
-
-
 def _verified_availability(
     observed: list[dict],
 ) -> tuple[str | None, str | None]:
     """(latest_verified_availability, availability_unknown_reason).
 
     MAX release_time over the OBSERVED constituents iff EVERY observed
-    constituent has a known release_time; else None + the named reason.
+    constituent has a confirmed release_time; else None + the named reason.
     The first month's release never represents the year.
     """
     if not observed:
         return None, "no_observed_members"
     instants: list[datetime] = []
     for o in observed:
-        instant = _release_instant(o)
+        instant, reason = confirmed_publication(o)
         if instant is None:
-            return None, "unknown_release_time"
+            return None, reason
         instants.append(instant)
     return max(instants).isoformat(), None
 

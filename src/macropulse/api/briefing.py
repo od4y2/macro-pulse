@@ -16,6 +16,7 @@ environment at call time and falls back, honestly, when absent.
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -34,6 +35,7 @@ from macropulse.api.schemas import (
     BriefingOut,
     FactRefOut,
 )
+from macropulse.api.snapshot import begin_snapshot, read_revision
 from macropulse.briefing import (
     DETERMINISTIC_MODEL,
     DETERMINISTIC_PROMPT_VERSION,
@@ -59,6 +61,7 @@ from macropulse.briefing.guard import (
 from macropulse.db.models import (
     BriefingRun,
     Country,
+    DatasetGeneration,
     Indicator,
     NormalizedObservation,
     SourceCatalogEntry,
@@ -327,6 +330,12 @@ def generate_briefing_endpoint(
     document without re-egress. The external error surface is allowlisted
     (stable code + correlation ID).
     """
+    factory = getattr(request.app.state, "llm_source_factory", None)
+    policy_factory = getattr(request.app.state, "paid_policy_factory", None)
+    policy = policy_factory() if policy_factory else PaidPolicy.from_env()
+    paid = factory is None and policy.is_paid_enabled()
+    if paid:
+        begin_snapshot(db)
     country = db.get(Country, payload.country_iso3)
     if country is None:
         raise HTTPException(
@@ -334,10 +343,15 @@ def generate_briefing_endpoint(
             detail=f"unknown country: {payload.country_iso3}",
         )
 
+    # Only a seeded generation counter is evidence of an installed revision.
+    revision = None
+    if paid and db.get(DatasetGeneration, 1, populate_existing=True) is not None:
+        _, generation, revision = read_revision(db)
+        if not revision or generation < 0:
+            revision = None
     rows, names = latest_observation_rows(db, payload.country_iso3)
     db.commit()  # end the read transaction BEFORE the (slow) LLM call
 
-    factory = getattr(request.app.state, "llm_source_factory", None)
     if factory is not None:
         # OFFLINE injected source (test/mock): no paid reservation, no
         # principal requirement, no dedup — exactly the pre-R03 behavior
@@ -347,12 +361,7 @@ def generate_briefing_endpoint(
         out, _ = _generate_with_source(db, payload.country_iso3, rows, names, factory())
         return out
 
-    # REAL paid path (no injected factory). Resolve the server-held policy at
-    # call time (deny by default); an injected policy factory lets tests bind
-    # a trusted principal.
-    policy_factory = getattr(request.app.state, "paid_policy_factory", None)
-    policy = policy_factory() if policy_factory is not None else PaidPolicy.from_env()
-    if not policy.is_paid_enabled():
+    if not paid or not revision:
         out, _ = _generate_with_source(
             db, payload.country_iso3, rows, names, _DisabledLlmSource()
         )
@@ -368,7 +377,7 @@ def generate_briefing_endpoint(
         )
         return out
     model_policy = settings.model
-    source = HttpLlmSource(settings)
+    source = HttpLlmSource(settings, paid_policy=policy)
 
     # Idempotency key: a request-correlation token, NOT an identity. Server-
     # mint when absent so a keyless paid POST is still a bounded fresh
@@ -381,12 +390,13 @@ def generate_briefing_endpoint(
             status_code=422, detail="X-Idempotency-Key exceeds 128 characters"
         )
 
-    # Lazy import: keep the views/streamlit layer out of the API import graph;
-    # DATA_VERSION is the served S03 contract version (the digest's evidence
-    # dimension; row-level revision pinning is R04's X-Dataset-Revision).
-    from macropulse.views.fetch import DATA_VERSION
-
-    digest = canonical_digest(payload.country_iso3, DATA_VERSION, model_policy)
+    # Digest binds the full revision. The ledger column holds 32 characters.
+    digest = canonical_digest(payload.country_iso3, revision, model_policy)
+    evidence_id = (
+        revision
+        if len(revision) <= 32
+        else hashlib.sha256(revision.encode()).hexdigest()[:32]
+    )
     correlation_id = new_correlation_id()
     ledger = getattr(request.app.state, "paid_ledger", None)
     if ledger is None:
@@ -399,7 +409,7 @@ def generate_briefing_endpoint(
             idempotency_key=key,
             digest=digest,
             country_iso3=payload.country_iso3,
-            evidence_version=DATA_VERSION,
+            evidence_version=evidence_id,
             model_policy=model_policy,
             correlation_id=correlation_id,
         )

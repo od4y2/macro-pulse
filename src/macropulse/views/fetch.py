@@ -54,10 +54,9 @@ revision is supplied the client pins ``X-Dataset-Revision-Pin`` on EVERY
 page request (including page one), and a mid-read publication answers
 HTTP 409 (``DatasetRevisionConflict``) or trips the unchanged R02
 response-pin verification, so the whole batch is discarded and never
-cached. The legacy headerless EMPTY first page remains an explicitly
-isolated UNVERIFIED path that returns ``[]`` (empty, so it carries no
-research data); a headerless NON-EMPTY first-party read fails closed rather
-than caching an unverifiable partial list.
+cached. Every pinned response must echo the requested revision, including
+the first page. Real list responses must include totals and complete row
+identities, including in explicitly enabled unpinned legacy mode.
 
 Loading feedback is owned by the CALLER (an explicit ``st.spinner``), so these
 keep ``show_spinner=False`` and never double-render a spinner on a cache miss.

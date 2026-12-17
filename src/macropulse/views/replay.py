@@ -58,6 +58,7 @@ import io
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
+from macropulse.analysis.publication import confirmed_publication
 from macropulse.views.assembly import MISSING, _fmt_value
 from macropulse.views.naming import display_name
 from macropulse.views.overview import HEADLINE_INDICATORS, source_label, source_url
@@ -166,20 +167,6 @@ def _utc(dt: datetime) -> datetime:
     return dt.astimezone(UTC)
 
 
-def _parse_utc(stamp: str) -> datetime | None:
-    """ISO-8601 -> aware UTC datetime; None when missing/non-parseable.
-
-    Nothing is guessed beyond the documented naive-as-UTC convention: a
-    bad stamp stays absent so its row is excluded downstream, never
-    dated by fabrication.
-    """
-    try:
-        parsed = datetime.fromisoformat(stamp)
-    except (TypeError, ValueError):
-        return None
-    return _utc(parsed)
-
-
 # --- the confirmed-public-release index (never implied from ingestion) -----------
 
 
@@ -202,9 +189,8 @@ def confirmed_release_index(
     """
     index: dict[tuple[str, str, str, str, str], datetime] = {}
     for o in observations:
-        release = _parse_utc(o["release_time"])
-        retrieval = _parse_utc(o["retrieval_time"])
-        if release is None or retrieval is None or release == retrieval:
+        release, _ = confirmed_publication(o)
+        if release is None:
             continue
         key = _release_key(o)
         if key not in index or release > index[key]:

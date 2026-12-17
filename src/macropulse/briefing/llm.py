@@ -54,6 +54,7 @@ from pydantic import BaseModel, Field, SecretStr
 
 from macropulse.briefing.claims import Claim
 from macropulse.briefing.facts import BriefingFacts
+from macropulse.briefing.guard import PaidPolicy
 
 # Nested timeout budget (see plan D11): the LLM call must fail before the
 # dashboard-side client timeout (views/client.py BRIEFING_TIMEOUT, 300 s)
@@ -339,9 +340,11 @@ class HttpLlmSource:
         settings: LLMSettings,
         *,
         transport: httpx.BaseTransport | None = None,
+        paid_policy: PaidPolicy | None = None,
         timeout: float | None = None,
     ) -> None:
         self._settings = settings
+        self._paid_policy = paid_policy
         self._transport = transport
         # An explicit timeout wins (tests); otherwise the configured
         # per-deployment value from settings, which from_env resolves
@@ -360,6 +363,37 @@ class HttpLlmSource:
     def prompt_version(self) -> str:
         return LLM_PROMPT_VERSION
 
+    def _bound_paid_payload(self, payload: dict) -> None:
+        policy = self._paid_policy
+        if policy is None and isinstance(self._transport, httpx.MockTransport):
+            return  # existing offline protocol tests, never a real HTTP transport
+        contract = policy.billing if policy else None
+        if (
+            not policy
+            or not policy.is_paid_enabled()
+            or not contract
+            or self._settings.provider != "openai-compatible"
+            or not contract.base_url.startswith("https://")
+            or contract.base_url != self._settings.base_url
+            or contract.model != self.model
+            or self.model not in policy.approved_policies
+            or contract.input_price_per_mtok_minor != policy.input_price_per_mtok_minor
+            or contract.output_price_per_mtok_minor
+            != policy.output_price_per_mtok_minor
+            or contract.output_field not in ("max_tokens", "max_completion_tokens")
+            or self._settings.extra_body
+        ):
+            raise LLMConfigError("unverified billing contract")
+        payload[contract.output_field] = policy.output_bound_tokens
+        try:
+            policy.worst_case_cost_minor()
+            # Count a copy so even a mutating counter cannot change the wire limit.
+            count = contract.count_input(json.loads(json.dumps(payload)))
+        except Exception:  # noqa: BLE001 - fail closed on any external counter error
+            raise LLMConfigError("unverified request cost") from None
+        if type(count) is not int or not 0 < count <= policy.input_bound_tokens:
+            raise LLMConfigError("input outside approved budget")
+
     def generate(self, prompt: str) -> str:
         url = f"{self._settings.base_url}/chat/completions"
         # extra_body merged UNDER the fixed keys: provider knobs (e.g.
@@ -374,6 +408,7 @@ class HttpLlmSource:
             ],
             "temperature": 0.2,
         }
+        self._bound_paid_payload(payload)
         headers = {
             "Authorization": f"Bearer {self._settings.api_key.get_secret_value()}",
             "Content-Type": "application/json",

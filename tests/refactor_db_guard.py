@@ -344,11 +344,14 @@ class GuardedCluster:
             raise TargetRejectedError("database name is not run-scoped disposable")
 
     def _admin_identity(self) -> dict[str, bool]:
-        rec = self._record
         with _internal_engine(self._admin_url) as engine, engine.connect() as conn:
-            addr, port, database, current, session_user, sysid = conn.execute(
-                text(_ADMIN_IDENTITY_SQL)
-            ).one()
+            return self._connection_identity(conn)
+
+    def _connection_identity(self, conn) -> dict[str, bool]:
+        rec = self._record
+        addr, port, database, current, session_user, sysid = conn.execute(
+            text(_ADMIN_IDENTITY_SQL)
+        ).one()
         return {
             "admin_server_addr": _addr_host(addr) == _addr_host(rec.server_host),
             "admin_server_port": port == rec.server_port,
@@ -440,6 +443,7 @@ class GuardedCluster:
                 raise OwnershipError("database already exists; refusing to recreate")
             with engine.connect() as conn:
                 conn = conn.execution_options(isolation_level="AUTOCOMMIT")
+                _require_identity(self._connection_identity(conn))
                 conn.execute(
                     text(
                         f"CREATE DATABASE {_quote_ident(name)} "
@@ -482,11 +486,28 @@ class GuardedCluster:
                         others = conn.execute(others_sql, {"name": name}).scalar()
             if others:
                 raise OwnershipError("other backends are connected; refusing teardown")
-            if require_ownership:
-                self._release(name)
             with engine.connect() as conn:
                 conn = conn.execution_options(isolation_level="AUTOCOMMIT")
+                _require_identity(self._connection_identity(conn))
                 conn.execute(text(f"DROP DATABASE {_quote_ident(name)}"))
+            if require_ownership:
+                self.reconcile_absent(name)
+
+    def reconcile_absent(self, name: str) -> None:
+        """Finalize interrupted cleanup only for an owned, confirmed absent DB."""
+        self._check_name(name)
+        self._check_ownership(name)
+        with _internal_engine(self._admin_url) as engine, engine.connect() as conn:
+            _require_identity(self._connection_identity(conn))
+            if (
+                conn.execute(
+                    text("SELECT 1 FROM pg_database WHERE datname = :name"),
+                    {"name": name},
+                ).scalar()
+                is not None
+            ):
+                raise OwnershipError("database still exists; retaining ownership")
+            self._release(name)
 
     def drop_database(self, name: str, *, drain_timeout: float = 0.0) -> None:
         """Guarded teardown: identity + this-run ownership + no other backends.
