@@ -21,6 +21,25 @@ plus query dimensions, never client objects):
   host there is one cache; a multi-worker host would cache per worker.
   Immediate row-level invalidation would require an API change outside U02.
 
+Completeness guarantee (R02/A1): the client's ``_get_all`` now returns a
+COMPLETE VERIFIED list or raises ``QueryServiceError`` - it pins the
+``X-Total-Count`` announced on page one, requires it on every page, advances
+by the actual page length to the exact total, and rejects an early empty
+page, count drift, an oversized page, an overrun, a malformed body and
+duplicate row identities. Because a failure is never cached (above), ONLY
+complete verified lists reach this cache and hence any export; a truncated
+or duplicate-identity read can never be served as data.
+
+Two documented limitations remain until R04: (1) the count alone does NOT
+detect a same-total content replacement within one schema version - the
+client reads and pins ``X-Dataset-Revision`` when the service supplies it
+(rejecting a change or disappearance mid-read), but the R02 routes do not
+emit it yet, so mid-read publication consistency is R04's job; (2) the
+legacy headerless EMPTY first page is an explicitly isolated UNVERIFIED
+path that returns ``[]`` (empty, so it carries no research data); a
+headerless NON-EMPTY first-party read fails closed rather than caching an
+unverifiable partial list.
+
 Loading feedback is owned by the CALLER (an explicit ``st.spinner``), so these
 keep ``show_spinner=False`` and never double-render a spinner on a cache miss.
 """

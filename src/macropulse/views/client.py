@@ -7,6 +7,7 @@ errors - never fabricated rows on failure.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 from urllib.parse import urlparse
 
@@ -143,15 +144,49 @@ class QueryServiceClient:
     def _get(self, path: str, params: dict[str, str]) -> Any:
         return self._request("GET", path, params=params).json()
 
-    def _get_all(self, path: str, params: dict[str, str]) -> list[dict]:
-        """GET every page of a list endpoint.
+    def _get_all(
+        self,
+        path: str,
+        params: dict[str, str],
+        *,
+        identity_keys: tuple = (),
+    ) -> list[dict]:
+        """GET every page of a list endpoint: a COMPLETE VERIFIED list or raise.
 
-        Pages follow ``X-Total-Count`` until the announced total is
-        collected; a stream longer than announced is an error, not a
-        silent partial result.
+        R02 (audit A1): the legacy loop broke on an empty page BEFORE consulting
+        the announced total, so a stream that announced 101 rows but served 100
+        then an empty page silently returned a 100-row partial. Now the total is
+        pinned from page one's ``X-Total-Count`` and every page is verified
+        against it; any violation raises ``QueryServiceError`` and the whole
+        accumulator is discarded (never a partial list, never a failure sentinel
+        - ``st.cache_data`` stores no exceptions, so a raising read re-executes).
+
+        Protocol (contract section 3):
+        - ``X-Total-Count`` is parsed once from page one (one nonnegative int)
+          and required to EQUAL that pin on every later page (drift -> raise).
+        - ``offset`` advances by the ACTUAL page length until it equals the
+          pinned total exactly; an early empty page, an oversized page, an
+          overrun ("more rows"), or a non-list body all raise.
+        - Identity collisions (per ``identity_keys``) across ALL pages raise.
+        - ``X-Dataset-Revision`` is READ only (reserved for R04): pinned from
+          page one if present, and a later change/disappearance (or an
+          appearance after an unpinned page one) raises. The count alone does
+          NOT detect a same-size content swap - the R04 revision pin will.
+
+        Pagination logical errors are NOT transport errors: ``_request``'s
+        bounded GET retry (U02) is unchanged and never retries them.
         """
         rows: list[dict] = []
+        seen: set[tuple] = set()
         offset = 0
+        # Pinned from page one's X-Total-Count before it is ever read; 0 is a
+        # placeholder the first-page branch always overwrites (or returns []).
+        expected_total = 0
+        revision: str | None = None
+        first_page = True
+        key_names = ", ".join(
+            k if isinstance(k, str) else ".".join(k) for k in identity_keys
+        )
         while True:
             response = self._request(
                 "GET",
@@ -162,36 +197,168 @@ class QueryServiceClient:
                     "offset": str(offset),
                 },
             )
-            page = response.json()
+            try:
+                page = response.json()
+            except (json.JSONDecodeError, TypeError) as exc:
+                raise QueryServiceError(
+                    f"GET {path}: malformed JSON body (could not decode a list)"
+                ) from exc
+            if not isinstance(page, list):
+                raise QueryServiceError(
+                    f"GET {path}: malformed body (expected a JSON list)"
+                )
+            if len(page) > self._page_size:
+                raise QueryServiceError(
+                    f"GET {path}: oversized page ({len(page)} rows > limit "
+                    f"{self._page_size})"
+                )
+
+            announced = response.headers.get("X-Total-Count")
+            page_revision = response.headers.get("X-Dataset-Revision")
+            if first_page:
+                first_page = False
+                if announced is None:
+                    if page:
+                        # Fail closed: a nonempty first page without a total
+                        # cannot be verified for completeness (section 3.2).
+                        raise QueryServiceError(
+                            f"GET {path}: missing X-Total-Count on a nonempty "
+                            "first page (cannot verify completeness)"
+                        )
+                    # ISOLATED legacy headerless-EMPTY path (section 3.2, pinned
+                    # by test_client_stops_on_empty_page_without_total_header):
+                    # UNVERIFIED - there is no total to check against. It is
+                    # empty, so it carries no research data; any future
+                    # headerless NONEMPTY caller must be isolated explicitly as
+                    # unverified and never cached or used for research.
+                    return []
+                expected_total = self._parse_total_count(path, announced)
+                # Read-only revision pin (R04 reserves emission); absent on
+                # page one -> no pin (R02 routes emit none).
+                revision = page_revision
+            else:
+                if announced is None:
+                    raise QueryServiceError(
+                        f"GET {path}: X-Total-Count disappeared at offset "
+                        f"{offset} (page one announced {expected_total}); "
+                        "count drift"
+                    )
+                later_total = self._parse_total_count(path, announced)
+                if later_total != expected_total:
+                    raise QueryServiceError(
+                        f"GET {path}: X-Total-Count drift (page one announced "
+                        f"{expected_total}, offset {offset} announced "
+                        f"{later_total})"
+                    )
+                if revision is None:
+                    if page_revision is not None:
+                        raise QueryServiceError(
+                            f"GET {path}: X-Dataset-Revision appeared at offset "
+                            f"{offset} after an unpinned first page "
+                            "(revision inconsistency)"
+                        )
+                elif page_revision is None:
+                    raise QueryServiceError(
+                        f"GET {path}: X-Dataset-Revision disappeared at offset "
+                        f"{offset} (pinned revision lost)"
+                    )
+                elif page_revision != revision:
+                    raise QueryServiceError(
+                        f"GET {path}: X-Dataset-Revision changed at offset "
+                        f"{offset} (dataset revision drift)"
+                    )
+
+            if not page:
+                if offset < expected_total:
+                    # The A1 bug: an empty page before the announced total is
+                    # an incomplete retrieval, never a short list.
+                    raise QueryServiceError(
+                        f"GET {path}: empty page at offset {offset} before the "
+                        f"announced total {expected_total} (incomplete retrieval)"
+                    )
+                # Zero total with an empty first page: a legitimate empty.
+                break
+
+            for row in page:
+                identity = self._resolve_identity(row, identity_keys)
+                if identity is None:
+                    # Best-effort tolerance (section 3.3): a non-dict row, or a
+                    # dict missing one/more identity keys, has no extractable
+                    # identity -> accumulated and counted, NOT collision-checked.
+                    continue
+                if identity in seen:
+                    raise QueryServiceError(
+                        f"GET {path}: duplicate identity (collision) on keys "
+                        f"[{key_names}]; discarded {len(rows)} accumulated rows"
+                    )
+                seen.add(identity)
             rows.extend(page)
             offset += len(page)
-            if not page:
-                break
-            announced = response.headers.get("X-Total-Count")
-            if announced is None:
-                # No count header (defensive): a full page may have a
-                # successor; a short one cannot.
-                if len(page) < self._page_size:
-                    break
-                continue
-            if offset > int(announced):
+            if offset > expected_total:
                 raise QueryServiceError(
                     f"GET {path}: service returned more rows ({offset}) than "
-                    f"announced ({announced})"
+                    f"announced ({expected_total})"
                 )
-            if offset >= int(announced):
+            if offset == expected_total:
                 break
         return rows
+
+    @staticmethod
+    def _parse_total_count(path: str, announced: str) -> int:
+        """Parse X-Total-Count as exactly one nonnegative integer (section 3.1).
+
+        A malformed (non-integer) or negative value raises; ``int()`` of a huge
+        digit string is allowed only if it parses (an unparseable value is
+        malformed). The raw header value is never echoed into the message.
+        """
+        try:
+            total = int(announced)
+        except (ValueError, TypeError) as exc:
+            raise QueryServiceError(
+                f"GET {path}: malformed X-Total-Count (expected one nonnegative "
+                "integer)"
+            ) from exc
+        if total < 0:
+            raise QueryServiceError(f"GET {path}: negative X-Total-Count ({total})")
+        return total
+
+    @staticmethod
+    def _resolve_identity(row: Any, identity_keys: tuple) -> tuple | None:
+        """Best-effort identity extraction (section 3.3 tolerance).
+
+        Returns the identity tuple for a dict row carrying EVERY key (nested
+        paths like ("source", "system") resolved through dicts), or None when
+        the row is not a dict or is missing one/more identity keys - such rows
+        are accumulated and counted but never collision-checked. Real
+        first-party rows always carry full identities, so the collision
+        guarantee holds for all real data.
+        """
+        if not identity_keys or not isinstance(row, dict):
+            return None
+        values: list[Any] = []
+        for key in identity_keys:
+            if isinstance(key, str):
+                if key not in row:
+                    return None
+                values.append(row[key])
+            else:
+                node: Any = row
+                for part in key:
+                    if not isinstance(node, dict) or part not in node:
+                        return None
+                    node = node[part]
+                values.append(node)
+        return tuple(values)
 
     def health(self) -> dict:
         return self._get("/health", {})
 
     def countries(self) -> list[dict]:
-        return self._get_all("/countries", {})
+        return self._get_all("/countries", {}, identity_keys=("iso3",))
 
     def indicators(self, module: str | None = None) -> list[dict]:
         params = {"module": module} if module else {}
-        return self._get_all("/indicators", params)
+        return self._get_all("/indicators", params, identity_keys=("indicator_id",))
 
     def observations(
         self,
@@ -224,7 +391,19 @@ class QueryServiceClient:
             params["missing"] = str(missing).lower()
         if latest_vintage:
             params["latest_vintage"] = "true"
-        return self._get_all("/observations", params)
+        return self._get_all(
+            "/observations",
+            params,
+            identity_keys=(
+                "indicator_id",
+                "country_iso3",
+                "period",
+                "vintage",
+                ("source", "system"),
+                ("source", "code"),
+                ("source", "role"),
+            ),
+        )
 
     def metrics(
         self,
@@ -242,7 +421,9 @@ class QueryServiceClient:
             params["period_start"] = period_start
         if period_end is not None:
             params["period_end"] = period_end
-        return self._get_all("/metrics", params)
+        return self._get_all(
+            "/metrics", params, identity_keys=("metric_key", "country_iso3", "period")
+        )
 
     def generate_briefing(self, country_iso3: str) -> dict:
         """POST /briefing: one on-demand generation for one country.

@@ -40,6 +40,50 @@ docs/AIBriefing.md).
 - Ordering is deterministic (e.g. observations by indicator, country,
   period, vintage, id), so paging is stable
 
+### Client completeness contract (R02/A1)
+
+`QueryServiceClient._get_all` (`src/macropulse/views/client.py`) returns a
+**complete verified list or a typed `QueryServiceError`** — never a silent
+partial result. The legacy loop broke on an empty page *before* consulting
+the announced total, so a first page of 100 rows announcing 101 followed by
+an empty page silently returned 100 (audit A1). The contract now:
+
+- parses **one nonnegative integer** from `X-Total-Count` on **page one**
+  and pins it as `expected_total`; every subsequent page must carry the
+  **same** count (a missing or changed count is count drift → error);
+- advances `offset` by the **actual page length** until it equals
+  `expected_total` exactly; the returned length always equals the total;
+- **zero total + empty first page succeeds** (`[]` — a legitimate empty
+  result, distinct from a failed retrieval);
+- rejects an **early empty / nonprogress** page (`len == 0` while
+  `offset < total`), an **oversized** page (`len > page_size`), an
+  **overrun** (`offset > total`, error message contains `more rows`), and a
+  **malformed body** (non-list JSON / decode error);
+- rejects **duplicate row identities** within or across pages (even when
+  the non-identity values changed), discarding the whole accumulator. The
+  identity tuples are: `/countries` → `(iso3)`; `/indicators` →
+  `(indicator_id)`; `/observations` → `(indicator_id, country_iso3,
+  period, vintage, source.system, source.code, source.role)`; `/metrics` →
+  `(metric_key, country_iso3, period)`. Identity tracking is best-effort:
+  a row that is not a dict, or a dict missing an identity key, is counted
+  but not collision-checked (this keeps synthetic mechanics fixtures
+  working; real first-party rows always carry full identities);
+- **fails closed** on a missing `X-Total-Count` for a non-empty first-party
+  first page. The one accepted legacy exception is an **empty** first page
+  with no header, an explicitly isolated **unverified** path returning `[]`
+  (empty, so it carries no research data); a headerless non-empty read is
+  never cached or used for research.
+
+Because `st.cache_data` stores no exceptions, only complete verified lists
+reach the dashboard cache and any export (`src/macropulse/views/fetch.py`).
+
+**Reserved for R04 — `X-Dataset-Revision`.** The client already reads and
+pins `X-Dataset-Revision` from page one when the service supplies it, and
+rejects a change or disappearance mid-read. The R02 routes do **not** emit
+it yet, so the count alone does **not** detect a same-total content
+replacement within one schema version; mid-read publication consistency
+(the per-request independent count/offset snapshot race) is R04's job.
+
 ## Endpoints
 
 ### `GET /health`
@@ -80,7 +124,10 @@ Derived metrics with `formula_ref` and the **latest recorded version**.
 Filters: `metric_key`, `country_iso3`, `period_start`, `period_end`.
 A derived row with no recorded `metric_versions` row is skipped rather
 than served with an invented version (sanctioned write paths always
-record one).
+record one). **R02/A1:** that exclusion is applied to the query itself, so
+`X-Total-Count` equals the number of rows actually served (versioned rows
+only) and pagination offsets stay stable — a strict paginating client can
+always reach the exact announced total.
 
 ### `GET /methodology/formulas`
 The implemented formula registry (`FORMULAS`), sorted; optional `name`

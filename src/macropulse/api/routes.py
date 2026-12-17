@@ -260,8 +260,18 @@ def list_metrics(
     served with an invented version string. Sanctioned write paths
     (``macropulse.metrics.engine.persist_derived``) always record one, so
     this only guards against out-of-contract rows.
+
+    R02/A1: the announced ``X-Total-Count`` must equal the number of rows
+    actually served, so the version-less exclusion is applied to the query
+    itself (both the count and the page), not only to the assembled output.
+    Otherwise an out-of-contract version-less row would inflate the count
+    above the served length and a strict paginating client could never
+    reach the exact total. The per-row ``version is None`` skip below stays
+    as a defensive no-op.
     """
-    query = db.query(DerivedMetric)
+    # Restrict to metrics that have at least one recorded version so that
+    # count == served and pagination offsets stay stable (R02/A1).
+    query = db.query(DerivedMetric).filter(DerivedMetric.versions.any())
     if metric_key is not None:
         query = query.filter(DerivedMetric.metric_key == metric_key)
     if country_iso3 is not None:
