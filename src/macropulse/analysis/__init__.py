@@ -18,53 +18,48 @@ The names below are additive package-level conveniences; submodule imports
 (``from macropulse.analysis import research``) remain the canonical path.
 """
 
-from macropulse.analysis.aggregation import (
-    EXPECTED_MONTHS,
-    POLICY_COMPLETE_12,
-    POLICY_PARTIAL_OBSERVED,
-    AnnualMean,
-    aggregate_annual_rows,
-    annual_means,
-    resolve_monthly,
-)
-from macropulse.analysis.research import (
-    ALGORITHM_VERSION,
-    ANNUAL_POLICY_COMPLETE,
-    AggregationFact,
-    AnnualPolicyFacts,
-    IncompleteYear,
-    PairResearch,
-    ResearchRequest,
-    canonical_json,
-    compute_pair_research,
-    manifest_json,
-    request_from_preset,
-    research_manifest,
-    sample_identity,
-)
-from macropulse.analysis.vintage import VintageConflictError, resolve_latest
+from importlib import import_module
 
-__all__ = [
-    "ALGORITHM_VERSION",
-    "ANNUAL_POLICY_COMPLETE",
-    "EXPECTED_MONTHS",
-    "POLICY_COMPLETE_12",
-    "POLICY_PARTIAL_OBSERVED",
-    "AggregationFact",
-    "AnnualMean",
-    "AnnualPolicyFacts",
-    "IncompleteYear",
-    "PairResearch",
-    "ResearchRequest",
-    "VintageConflictError",
-    "aggregate_annual_rows",
-    "annual_means",
-    "canonical_json",
-    "compute_pair_research",
-    "manifest_json",
-    "request_from_preset",
-    "research_manifest",
-    "resolve_latest",
-    "resolve_monthly",
-    "sample_identity",
-]
+# Importing a child first initializes this package. Resolve conveniences only
+# after initialization, so loading one kernel never pulls in its consumers.
+_EXPORTS = {
+    "ALGORITHM_VERSION": "research",
+    "ANNUAL_POLICY_COMPLETE": "research",
+    "EXPECTED_MONTHS": "aggregation",
+    "POLICY_COMPLETE_12": "aggregation",
+    "POLICY_PARTIAL_OBSERVED": "aggregation",
+    "AggregationFact": "research",
+    "AnnualMean": "aggregation",
+    "AnnualPolicyFacts": "research",
+    "IncompleteYear": "research",
+    "PairResearch": "research",
+    "ResearchRequest": "research",
+    "VintageConflictError": "vintage",
+    "aggregate_annual_rows": "aggregation",
+    "annual_means": "aggregation",
+    "canonical_json": "research",
+    "compute_pair_research": "research",
+    "manifest_json": "research",
+    "request_from_preset": "research",
+    "research_manifest": "research",
+    "resolve_latest": "vintage",
+    "resolve_monthly": "aggregation",
+    "sample_identity": "research",
+}
+__all__ = list(_EXPORTS)
+_SUBMODULES = frozenset((*_EXPORTS.values(), "publication"))
+
+
+def __getattr__(name: str) -> object:
+    if name in _SUBMODULES:
+        return import_module(f".{name}", __name__)
+    if name not in _EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = import_module(f".{_EXPORTS[name]}", __name__)
+    value = getattr(module, name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | _SUBMODULES | _EXPORTS.keys())
