@@ -399,3 +399,14 @@ methodology string.
   re-export identity/signature pins, envelope defensive copy, purity).
   Browser sessions `u07-research-lab`, `u08-regression`, `u165-research-cases`
   re-verify the unchanged harness pins plus the additive manifest export.
+
+## R09 · Reproduce the synthetic cross-asset example
+
+Run `python -m pytest -q tests/test_r09_point_in_time.py` from a checkout with the development dependencies and src import path. All values below are synthetic. No database, provider, API endpoint or UI entry is required.
+
+1. Call `register()` in `tests/r09_market_fixture.py`. It adds the r09-market loader and text fallback to a fresh FeatureRegistry and r09-split to a fresh TimelineEventKindRegistry. Resolve eq-a and eq-b separately. Fresh default registries still contain only their production descriptors.
+2. Use the four labeled dictionary rows in `test_same_country_same_symbol_distinct_identities_and_real_registries`. Pass them to the loader with cutoff 2026-03-09. Read px-a 100 and px-b 73 USD/share, fixing 1.25 USD/EUR and growth 0 percent. The reciprocal is 0.8 EUR/USD. Zero growth stays in the result. No currency conversion or regression is implied.
+3. Use observed 2026-03-09 and cutoff 2026-03-10 to inspect a historical correction. Omitting observed instead requests March 10 itself. Missing legs remain explicit exclusions. Compare the text fallback with the structured result under the same arguments.
+4. For a split, call adjusted with the raw price and a separate action. On March 9 the pre-split 100 is unchanged. After the announced 2-for-1 event becomes effective on March 10, its comparable value is 50. The new raw 50 and the unrelated listing remain unchanged.
+
+The fixture deliberately covers a few served sessions, one action and one fixing convention. It does not define a general security master, a market data feed, a tradable event-study signal or a holiday service. See [the architecture boundary](Architecture.md#r09--synthetic-asset-identity-and-information-sets).

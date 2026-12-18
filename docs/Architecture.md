@@ -67,3 +67,18 @@ python -m pytest
 uvicorn macropulse.api.main:app --reload
 streamlit run app/dashboard.py
 ```
+
+## R09 · Synthetic asset identity and information sets
+
+The current normalized identity in `src/macropulse/db/models.py` is appropriate for macro observations. Two equities can share indicator, economy, session date, vintage and provider. Their prices must still occupy different series. The R09 test uses two issuers, instruments and listings with one fictional ticker on different venues. Symbol lookup without venue would lose a price. A relisting or a change of quote basis needs explicit identity mapping before a storage design is proposed.
+
+    Synthetic issuer → instrument → listing + venue → quoted series
+    Ordered currency pair + fixing venue             → quoted series
+    Series + observation date → eligible revision → FeatureResult
+    Instrument + independent action event → adjusted view of raw observations
+
+Series metadata includes provider, unit, currency and basis. FX has an ordered numerator and denominator. A revision has its own event identity and ordinal. An ambiguous top ordinal fails closed for that leg. Raw prices are never rewritten by the action ledger. At a later information cutoff a user can inspect a specific historical observation date. Carrying that price to a date with no observation would change sample membership and is forbidden.
+
+The fixture uses a fictional eastern venue close as the common information cutoff. All times are timezone-aware and compared in UTC. A trusted release, first knowledge and effectiveness must all be at or before the cutoff. Retrieval records an archive operation and cannot establish publication. A separately observed closing print published five minutes after close cannot enter that close. Missing publication or knowledge is unavailable. Session calendar gaps and ambiguous rows are reported, with no imputation.
+
+Production paths are unchanged. The existing Provenance tab still uses the releases timeline and UTC-day replay. Only tests import the synthetic model, which depends on the shared feature envelope, registries and session alignment. A6 persistent market identity and E1 production intraday research remain open. Production adoption needs licensed source provenance, authoritative exchange calendars, point-in-time symbology and action history, explicit cache/export identities and separate storage review.
