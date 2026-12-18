@@ -106,9 +106,26 @@ def render_briefing(
         idempotency_key = uuid.uuid4().hex
         try:
             with st.spinner("Generating briefing (LLM call may take a minute)..."):
-                generated = _views_client.QueryServiceClient(API_URL).generate_briefing(
+                service = _views_client.QueryServiceClient(API_URL)
+                generated = service.generate_briefing(
                     briefing_iso3, idempotency_key=idempotency_key
                 )
+            # The POST has no server pin. Bracket it with the dashboard's
+            # initial read and this uncached check before publishing the result.
+            if DATASET_REVISION is not None:
+                try:
+                    verified = (
+                        service.dataset_revision()["revision"] == DATASET_REVISION
+                    )
+                except QueryServiceError:
+                    verified = False
+                if not verified:
+                    st.session_state.pop("briefing_result", None)
+                    st.warning(
+                        "Briefing generated but withheld because the dataset changed "
+                        "or its revision could not be verified. No automatic retry."
+                    )
+                    return
             # One explicit action -> one POST /briefing (never retried/cached).
             generated["context_fingerprint"] = briefing_fingerprint(
                 briefing_iso3, as_of_iso, DATA_VERSION

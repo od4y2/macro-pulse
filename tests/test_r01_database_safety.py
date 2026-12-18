@@ -2587,3 +2587,23 @@ def test_reconcile_post_drop_interruption(record_path, monkeypatch):
     cluster.reconcile_absent(SCRATCH)
     assert not any(r["dbname"] == SCRATCH for r in mock.state["ownership_rows"])
     assert sum("DROP DATABASE" in stmt for stmt in mock.log) == 1
+
+
+def test_drop_refreshes_activity_snapshot_during_drain(record_path, monkeypatch):
+    """A closed backend stays visible until the read transaction ends."""
+    g = _guard()
+    state = _registered_state()
+    state["backends"] = [{"pid": 4242, "datname": SCRATCH}]
+    cluster, mock = _verified(g, monkeypatch, record_path, state=state)
+    snapshots = []
+
+    def refresh(self):
+        snapshots.append(self)
+        mock.state["backends"].clear()
+
+    monkeypatch.setattr(_FakeConnection, "rollback", refresh)
+    cluster.drop_database(SCRATCH, drain_timeout=2.0)
+    assert len(snapshots) == 1
+    assert SCRATCH not in mock.state["databases"]
+    assert not any(r["dbname"] == SCRATCH for r in mock.state["ownership_rows"])
+    _assert_no_force_if_exists(mock.log)

@@ -482,6 +482,9 @@ class GuardedCluster:
                     # issued close to be reaped server-side; never force it.
                     deadline = monotonic() + drain_timeout
                     while others and monotonic() < deadline:
+                        # PostgreSQL caches pg_stat_activity for the transaction.
+                        # End this read-only snapshot before rechecking callers.
+                        conn.rollback()
                         sleep(0.1)
                         others = conn.execute(others_sql, {"name": name}).scalar()
             if others:

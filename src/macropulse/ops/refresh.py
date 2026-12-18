@@ -37,7 +37,7 @@ import argparse
 import time
 from collections.abc import Callable, Iterable
 from contextlib import closing
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any, NamedTuple
 
 import httpx
@@ -200,6 +200,26 @@ def _latest_by_period(
     }
 
 
+def _validate_refresh_result(target: SeriesTarget, series: FetchedSeries) -> None:
+    """Reject misrouted or unverifiable scheduled data before any raw write."""
+    if (series.system, series.series_id, series.country_iso3) != (
+        target.system,
+        target.code,
+        target.country_iso3,
+    ):
+        raise ConnectorError("provider returned a different series or country")
+    if series.evidence_label != "real":
+        raise ConnectorError("scheduled refresh requires real evidence")
+    if not isinstance(
+        series.retrieval_time, datetime
+    ) or series.retrieval_time.utcoffset() != timedelta(0):
+        raise ConnectorError("scheduled refresh requires a UTC retrieval timestamp")
+    if any(
+        type(p.period) is not date or type(p.vintage) is not date for p in series.points
+    ):
+        raise ConnectorError("provider returned an invalid period or vintage")
+
+
 def refresh_series(
     session,
     target: SeriesTarget,
@@ -268,6 +288,7 @@ def refresh_series(
             lambda: _do_fetch(connector, target), policy, sleep, _on_retry
         )
         series = result.series
+        _validate_refresh_result(target, series)
         outcome["attempts"] = result.attempts
         outcome["points_fetched"] = len(series.points)
 

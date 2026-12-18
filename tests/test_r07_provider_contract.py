@@ -30,7 +30,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from unittest.mock import Mock
 
 import pytest
 from test_ops import (
@@ -454,3 +456,26 @@ def test_pinned_observation_provenance_traces_end_to_end(session) -> None:
     assert norm.release_time == datetime(2026, 9, 10, 0, 0, tzinfo=UTC)
     assert norm.retrieval_time.utcoffset() == timedelta(0)
     assert norm.release_time.utcoffset() == timedelta(0)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"points": (FetchedPoint(None, 1.0, None, date(2020, 1, 1)),)},
+        {"system": "fred"},
+        {"country_iso3": "BRA"},
+        {"series_id": "OTHER"},
+        {"evidence_label": "mocked"},
+        {"retrieval_time": datetime(2026, 9, 10)},
+    ],
+)
+def test_refresh_rejects_untrusted_result_before_archive(monkeypatch, change):
+    series = replace(make_series({2020: 1.0}, date(2026, 9, 10)), **change)
+    session = Mock()
+    archive = Mock(side_effect=AssertionError("invalid series reached raw archive"))
+    monkeypatch.setattr("macropulse.ops.refresh.persist_raw_series", archive)
+    outcome = refresh_series(session, GDP_USA, factory_returning(FakeConnector(series)))
+    assert outcome["status"] == "failed"
+    assert outcome["reason"] == "fetch_failed"
+    archive.assert_not_called()
+    session.commit.assert_not_called()

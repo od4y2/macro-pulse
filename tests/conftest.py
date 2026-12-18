@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import itertools
 import os
+from contextlib import ExitStack, contextmanager
 
 import pytest
 from refactor_db_guard import (
@@ -82,25 +83,29 @@ def _verified_cluster() -> GuardedCluster:
     return cluster
 
 
+@contextmanager
+def _guarded_engine(cluster, name):
+    """Register cleanup only after creation, before engine setup can fail."""
+    with ExitStack() as cleanup:
+        cluster.create_database(name)
+        cleanup.callback(cluster.drop_database, name, drain_timeout=2.0)
+        engine = cluster.target_engine(name)
+        cleanup.callback(engine.dispose)
+        Base.metadata.create_all(engine)
+        yield engine
+
+
 def _fresh_db_session():
     """R01 path: fresh guarded database, real commits, dropped on exit."""
     cluster = _verified_cluster()
     name = f"{cluster.record.db_prefix}suite_{os.getpid()}_{next(_DB_COUNTER)}"
-    cluster.create_database(name)
-    engine = cluster.target_engine(name)
-    try:
-        Base.metadata.create_all(engine)
+    with _guarded_engine(cluster, name) as engine:
         factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
         s = factory()
         try:
             yield s
         finally:
             s.close()
-    finally:
-        engine.dispose()
-        # drain_timeout tolerates the transient server-side backend reaping
-        # after dispose(); the guard still refuses if backends persist (no force).
-        cluster.drop_database(name, drain_timeout=2.0)
 
 
 @pytest.fixture(scope="session")
@@ -120,14 +125,8 @@ def _worker_db():
     # under the SAME pid). Sharing the suite_ namespace made the full-suite
     # R01 run-scoped-names probe hit OwnershipError "database already exists".
     name = f"{cluster.record.db_prefix}worker_{os.getpid()}"
-    cluster.create_database(name)
-    engine = cluster.target_engine(name)
-    try:
-        Base.metadata.create_all(engine)
+    with _guarded_engine(cluster, name) as engine:
         yield cluster, engine, name
-    finally:
-        engine.dispose()
-        cluster.drop_database(name, drain_timeout=2.0)
 
 
 def _direct_call_session():
@@ -189,6 +188,10 @@ def real_session():
 
 @pytest.fixture()
 def seeded(session):
+    return _seed_reference(session)
+
+
+def _seed_reference(session):
     """Seed the minimal FK parents: USA, gdp_real_growth, one WB source.
 
     Shared by S06/S07 persistence tests (test_normalize.py,

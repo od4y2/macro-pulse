@@ -369,3 +369,42 @@ def test_r06_briefing_revision_bump_isolates_old_text_no_paid_retry(dash_env) ->
     assert "Thematic evidence" not in _subheaders(at)
     assert not any(list(df.value.columns) == _THEME_COLS for df in at.dataframe)
     assert counts["briefing"] == 1
+
+
+@pytest.mark.parametrize("fault", ["bump", "unavailable"])
+def test_generation_revision_race(dash_env, fault):
+    rows = _briefing_rows()
+    countries = [{"iso3": c, "name": COUNTRY_NAMES[c]} for c in PANEL_COUNTRIES]
+    counts = {}
+    base = _briefing_handler(rows, countries, PANEL_INDICATORS, counts, _usa_briefing())
+
+    def handler(request):
+        path = request.url.path
+        if path == "/dataset-revision":
+            if counts.get("briefing") and fault == "unavailable":
+                return httpx.Response(503)
+            gen = 2 if counts.get("briefing") else 1
+            return httpx.Response(
+                200,
+                json={
+                    "revision": f"ns-synthetic:{gen}",
+                    "namespace": "ns-synthetic",
+                    "generation": gen,
+                },
+            )
+        response = base(request)
+        if path in ("/countries", "/indicators", "/observations"):
+            response.headers["X-Dataset-Revision"] = _REV1
+        return response
+
+    dash_env(handler)
+    at = AppTest.from_file(DASHBOARD, default_timeout=60).run()
+    next(b for b in at.button if b.label == "Generate briefing").click().run()
+    assert not at.exception
+    assert counts["briefing"] == 1
+    assert "briefing_result" not in at.session_state
+    assert "Thematic evidence" not in _subheaders(at)
+    assert "withheld" in _warning_text(at)
+    at.run()
+    assert counts["briefing"] == 1
+    assert "Briefing preview" not in _subheaders(at)

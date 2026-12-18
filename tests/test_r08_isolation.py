@@ -23,7 +23,9 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
+from unittest.mock import Mock
 
 import conftest as shared_conftest
 import pytest
@@ -32,14 +34,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from macropulse.db.models import Base, Country
-
-_DB_PREFIX = "mp_refactor_20261217_"
-
-# Definition-order state: pytest runs module tests in definition order and the
-# test names below make that order explicit (test_a before test_b, etc.).
-_WORKER_DBS: list[str] = []
-_REAL_DBS: list[str] = []
-_SEQUENCE_IDS: list[int] = []
 
 # SYNTHETIC inner conftest: load the REAL tests/conftest.py under a distinct
 # module name and re-export its fixtures by assignment. The tests dir goes on
@@ -106,21 +100,24 @@ def _assert_all_tables_empty(s) -> None:
         assert count == 0, f"row leakage: {table.name} holds {count} rows"
 
 
-def test_a_writes_committed_rows(session, seeded) -> None:
-    """Eligible writer: seeded() commits USA + indicator + WB source."""
-    _WORKER_DBS.append(_db_name(session))
-    _SEQUENCE_IDS.append(seeded.id)
-    assert session.get(Country, "USA") is not None, "seeded rows must be visible"
+@pytest.fixture(scope="module")
+def prior_worker_write(_worker_db):
+    """Create a completed writer even when a reader runs alone or first."""
+    cluster, engine, name = _worker_db
+    assert name == f"{cluster.record.db_prefix}worker_{os.getpid()}"
+    with shared_conftest.isolated_session(engine) as writer:
+        source = shared_conftest._seed_reference(writer)
+        assert writer.get(Country, "USA") is not None
+        return _db_name(writer), source.id
 
 
-def test_b_sees_empty_worker_db(session) -> None:
-    """No leakage from test_a; the SAME worker DB is reused; name is shaped."""
-    db = _db_name(session)
-    _WORKER_DBS.append(db)
-    assert len(_WORKER_DBS) == 2, "definition order: test_a must run first"
-    assert _WORKER_DBS[1] == _WORKER_DBS[0], "eligible tests must share one worker DB"
-    assert db.startswith(_DB_PREFIX), f"worker DB must start with {_DB_PREFIX!r}: {db}"
-    assert "worker_" in db, f"worker DB name must contain 'worker_': {db}"
+def test_a_writes_committed_rows(session, seeded, _worker_db) -> None:
+    assert _db_name(session) == _worker_db[2]
+    assert session.get(Country, "USA") is not None
+
+
+def test_b_sees_empty_worker_db(session, prior_worker_write) -> None:
+    assert _db_name(session) == prior_worker_write[0]
     _assert_all_tables_empty(session)
 
 
@@ -149,13 +146,13 @@ def test_c_savepoint_commit_rollback_recovery(session) -> None:
     assert session.get(Country, "CAN") is not None, "session must stay usable"
 
 
-def test_d_real_session_commit_visible_cross_connection(real_session) -> None:
+def test_d_real_session_commit_visible_cross_connection(
+    real_session, _worker_db
+) -> None:
     """real_session does REAL commits on a dedicated DB, visible on a second
     connection; that DB is NOT the eligible worker DB."""
     db = _db_name(real_session)
-    _REAL_DBS.append(db)
-    assert _WORKER_DBS, "worker DB capture missing; definition order broken"
-    assert db != _WORKER_DBS[0], "real_session must not reuse the eligible worker DB"
+    assert db != _worker_db[2]
     real_session.add(Country(iso3="USA", name="United States", rationale="r08"))
     real_session.commit()  # REAL commit (dedicated disposable DB)
     other = sessionmaker(bind=real_session.get_bind())()
@@ -169,11 +166,12 @@ def test_d_real_session_commit_visible_cross_connection(real_session) -> None:
 
 
 def test_e_real_session_fresh_db_per_test(real_session) -> None:
-    """Two real_session tests get DIFFERENT fresh DBs; test_d's committed row
-    cannot appear here."""
-    _REAL_DBS.append(_db_name(real_session))
-    assert len(_REAL_DBS) == 2, "definition order: test_d must run first"
-    assert _REAL_DBS[0] != _REAL_DBS[1], "real_session must be a fresh DB per test"
+    """Write to another dedicated DB and prove that its rows are isolated."""
+    with closing(shared_conftest._fresh_db_session()) as sessions:
+        other = next(sessions)
+        assert _db_name(other) != _db_name(real_session)
+        other.add(Country(iso3="USA", name="United States", rationale="r08"))
+        other.commit()
     _assert_all_tables_empty(real_session)
 
 
@@ -198,15 +196,13 @@ def test_f_dedicated_module_classification() -> None:
         )
 
 
-def test_g_sequence_ids_advance_across_rollbacks(session, seeded) -> None:
-    """PostgreSQL sequences are NON-transactional by design: test_a's ids were
-    consumed even though its rows were rolled back, so this insert gets a
-    DIFFERENT id. Only distinctness is asserted, never absolute values."""
-    _SEQUENCE_IDS.append(seeded.id)
-    assert len(_SEQUENCE_IDS) == 2, "definition order: test_a must run first"
-    assert _SEQUENCE_IDS[0] != _SEQUENCE_IDS[1], (
-        "sequence must advance across rolled-back eligible tests"
-    )
+def test_g_sequence_ids_advance_across_rollbacks(
+    session, seeded, prior_worker_write
+) -> None:
+    """PostgreSQL sequences advance even when the writer rolls back."""
+    db, previous_id = prior_worker_write
+    assert _db_name(session) == db
+    assert previous_id != seeded.id
 
 
 def test_h_worker_connections_bounded(session) -> None:
@@ -260,3 +256,27 @@ def test_i_inner_failure_leaks_nothing(tmp_path, session) -> None:
     )
     assert "1 failed, 1 passed" in proc.stdout, f"inner outcomes wrong:\n{tail}"
     assert "deliberate" in proc.stdout, f"failure must be the deliberate error:\n{tail}"
+
+
+@pytest.mark.parametrize("worker", [False, True])
+@pytest.mark.parametrize("fault", ["engine", "dispose"])
+def test_guarded_cleanup_on_engine_failure(monkeypatch, worker, fault):
+    cluster = Mock()
+    cluster.record.db_prefix = "safe_test_"
+    monkeypatch.setattr(shared_conftest, "_guard_env_absent", lambda: False)
+    monkeypatch.setattr(shared_conftest, "_verified_cluster", lambda: cluster)
+    if fault == "engine":
+        cluster.target_engine.side_effect = RuntimeError(fault)
+    else:
+        monkeypatch.setattr(shared_conftest.Base.metadata, "create_all", Mock())
+        cluster.target_engine.return_value.dispose.side_effect = RuntimeError(fault)
+        monkeypatch.setattr(shared_conftest, "sessionmaker", Mock())
+    gen = (
+        shared_conftest._worker_db.__wrapped__()
+        if worker
+        else shared_conftest._fresh_db_session()
+    )
+    with pytest.raises(RuntimeError, match=fault):
+        list(gen)
+    name = cluster.create_database.call_args.args[0]
+    cluster.drop_database.assert_called_once_with(name, drain_timeout=2.0)
