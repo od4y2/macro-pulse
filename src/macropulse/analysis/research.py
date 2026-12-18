@@ -71,7 +71,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import date
 
-from macropulse.analysis import aggregation as aggregation_kernel
+import macropulse.analysis.aggregation as aggregation_kernel
 from macropulse.analysis.aggregation import (
     POLICY_COMPLETE_12,
     POLICY_PARTIAL_OBSERVED,

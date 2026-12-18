@@ -7282,19 +7282,27 @@ async function runSentinelSession(browser, name) {
     await exp.locator("summary").click();
     await page.waitForFunction(sentinelDetailsOpen, null, { timeout: STEP_TIMEOUT });
   }
+  // R04 requires an explicit request to the query service.
+  const load = exp.getByRole("button", { name: "Load service diagnostic", exact: true });
+  await load.waitFor({ state: "visible", timeout: STEP_TIMEOUT });
   const jsonEl = exp.locator('[data-testid="stJson"]').first();
-  await jsonEl.waitFor({ state: "attached", timeout: STEP_TIMEOUT });
-  await page.waitForTimeout(1200);
-  const raw = await jsonEl.innerText();
+  if (await jsonEl.count()) throw new Error("sentinel JSON rendered before explicit request");
+  if (/postgres(ql)?:\/\/|password/i.test(await exp.innerText()))
+    throw new Error("sentinel panel exposed connection details before request");
+  await load.click();
+  steps.push("sentinel-requested");
+  const unavailable = exp.getByText(/(?:Database sentinel|Service diagnostic|sentinel) unavailable/i);
+  await jsonEl.or(unavailable).first().waitFor({ state: "visible", timeout: STEP_TIMEOUT });
   const panelText = await exp.innerText();
-  if (/Database sentinel unavailable/i.test(panelText)) throw new Error("sentinel panel degraded to the unavailable note");
-  // st.json renders the flat sentinel dict; parse it directly when the viewer
-  // text is clean JSON, else extract each field from the rendered key/value
-  // markup. Either way the SAME pinned expectations are asserted.
+  if (/sentinel unavailable|service diagnostic unavailable/i.test(panelText))
+    throw new Error("sentinel panel degraded to the unavailable note");
+  const raw = await jsonEl.innerText();
+  // Streamlit's JSON viewer may render key/value markup instead of valid JSON.
   let parsed = null;
   try { parsed = JSON.parse(raw); } catch { /* viewer markup: per-field fallback */ }
+  const sentinel = parsed?.sentinel ?? parsed;
   const field = (key) => {
-    if (parsed && key in parsed) return parsed[key];
+    if (sentinel && key in sentinel) return sentinel[key];
     const m = raw.match(new RegExp(`"${key}"\\s*:\\s*(?:"([^"]*)"|([-0-9.eE+]+))`));
     if (!m) return undefined;
     return m[1] !== undefined ? m[1] : Number(m[2]);

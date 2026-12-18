@@ -115,3 +115,25 @@ def test_charts_plotly_positive_control() -> None:
     assert "plotly" in _imported_roots(
         importlib.import_module("macropulse.views.charts")
     )
+
+
+def test_research_does_not_import_its_reexporting_package() -> None:
+    """Keep the package facade downstream of research, preserving public identities."""
+    import macropulse.analysis as facade
+    from macropulse.analysis import research
+
+    assert facade.compute_pair_research is research.compute_pair_research
+    assert facade.ResearchRequest is research.ResearchRequest
+    package = facade.__name__
+    for node in ast.walk(ast.parse(inspect.getsource(research))):
+        if isinstance(node, ast.Import):
+            assert package not in {name.name for name in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            target = importlib.util.resolve_name(
+                "." * node.level + (node.module or ""), package
+            )
+            assert target != package
+            assert not (
+                target == "macropulse"
+                and any(name.name == "analysis" for name in node.names)
+            )
