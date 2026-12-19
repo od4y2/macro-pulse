@@ -15,7 +15,9 @@ from macropulse.connectors.worldbank import (
 
 
 def _wb_payload(rows: list[dict] | None) -> str:
-    return json.dumps([{"page": 1, "pages": 1, "per_page": 5, "total": len(rows or [])}, rows])
+    return json.dumps(
+        [{"page": 1, "pages": 1, "per_page": 5, "total": len(rows or [])}, rows]
+    )
 
 
 def _connector(handler) -> WorldBankConnector:
@@ -24,11 +26,14 @@ def _connector(handler) -> WorldBankConnector:
 
 # --- Normal cases -----------------------------------------------------------
 
+
 def test_parse_normal_rows() -> None:
-    payload = _wb_payload([
-        {"date": "2023", "value": 2.5},
-        {"date": "2024", "value": 2.9},
-    ])
+    payload = _wb_payload(
+        [
+            {"date": "2023", "value": 2.5},
+            {"date": "2024", "value": 2.9},
+        ]
+    )
     points = parse_worldbank_observations(payload, "NY.GDP.MKTP.KD.ZG")
     assert [p.value for p in points] == [2.5, 2.9]
     assert points[0].period.isoformat() == "2023-01-01"
@@ -56,11 +61,14 @@ def test_live_mode_labels_real_and_passes_params() -> None:
 
 # --- Boundary cases ----------------------------------------------------------
 
+
 def test_null_value_is_explicit_missing() -> None:
-    payload = _wb_payload([
-        {"date": "2023", "value": None},
-        {"date": "2024", "value": 1.0},
-    ])
+    payload = _wb_payload(
+        [
+            {"date": "2023", "value": None},
+            {"date": "2024", "value": 1.0},
+        ]
+    )
     points = parse_worldbank_observations(payload, "FX.OWN.TOTL.ZS")
     assert points[0].value is None
     assert points[0].missing_reason == "wb_missing_value"
@@ -73,15 +81,19 @@ def test_null_rows_list_is_empty_result() -> None:
 
 
 def test_year_window_filters() -> None:
-    payload = _wb_payload([
-        {"date": "2022", "value": 1.0}, {"date": "2023", "value": 2.0},
-        {"date": "2024", "value": 3.0},
-    ])
+    payload = _wb_payload(
+        [
+            {"date": "2022", "value": 1.0},
+            {"date": "2023", "value": 2.0},
+            {"date": "2024", "value": 3.0},
+        ]
+    )
     points = parse_worldbank_observations(payload, "X")
     assert [p.period.year for p in points] == [2022, 2023, 2024]
 
 
 # --- Missing cases -----------------------------------------------------------
+
 
 def test_wb_error_message_raises() -> None:
     payload = json.dumps(
@@ -97,6 +109,7 @@ def test_no_rows_key_raises() -> None:
 
 
 # --- Invalid cases -----------------------------------------------------------
+
 
 def test_malformed_json_raises() -> None:
     with pytest.raises(ConnectorError, match="not valid JSON"):

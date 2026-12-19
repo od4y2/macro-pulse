@@ -31,9 +31,6 @@ from types import SimpleNamespace
 
 import pytest
 
-import macropulse.views.charts as charts_mod
-import macropulse.views.labels as labels_mod
-import macropulse.views.summary as summary_mod
 from macropulse.views.charts import line_chart, scatter_chart
 from macropulse.views.labels import (
     CROSS_SECTION_NOTE,
@@ -328,11 +325,6 @@ def test_scatter_dict_and_object_points_build_identical_figures() -> None:
     fig_obj = scatter_chart([p], "T", "X", "Y")
     fig_dict = scatter_chart([vars(p).copy()], "T", "X", "Y")
     assert fig_obj.to_plotly_json() == fig_dict.to_plotly_json()
-
-
-def test_charts_module_does_not_import_streamlit() -> None:
-    src = inspect.getsource(charts_mod)
-    assert "import streamlit" not in src
 
 
 # --- phase 2: labels exact-string pins ------------------------------------------
@@ -782,10 +774,3 @@ def test_pair_text_summary_full_precision_and_deterministic() -> None:
     assert repr(xv) in text
     assert repr(yv) in text
     assert text == pair_text_summary(sample)
-
-
-def test_summary_and_labels_modules_component_free() -> None:
-    for mod in (summary_mod, labels_mod):
-        src = inspect.getsource(mod)
-        assert "import streamlit" not in src
-        assert "import plotly" not in src

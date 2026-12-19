@@ -1,0 +1,449 @@
+"""Read-only F07 projections of the classic research and release engines.
+
+One immutable batch supplies every observation, table, fit and download.
+The batch identifier is local provenance, never an upstream revision or release.
+"""
+
+from __future__ import annotations
+
+from base64 import b64encode
+from dataclasses import asdict, replace
+from datetime import date
+
+from macropulse.analysis import research as lab
+from macropulse.analysis.inference import infer
+from macropulse.analysis.lag_comparison import (
+    compare_lags,
+    export_inference,
+    inference_record,
+)
+from macropulse.analysis.vintage import latest_by_indicator
+from macropulse.catalog import CATALOG
+from macropulse.features import TIMELINE_EVENT_TYPES, build_timeline, stability
+from macropulse.features.research_cases import build_default_case_registry
+from macropulse.report.case_export import build_report
+from macropulse.views import pairing, regression, replay, revisions, vintage_archive
+from macropulse.views.assembly import provenance_rows
+from macropulse.views.naming import unit_display
+from macropulse.views.overview import PERCENT_UNITS
+
+CAT = {x.indicator_id: x for x in CATALOG}
+CASES = build_default_case_registry()
+
+
+def _day(params, name):
+    if params.get(name):
+        value = date.fromisoformat(params[name])
+        if value.isoformat() != params[name]:
+            raise ValueError("Expected an ISO calendar day")
+        return value
+    return None
+
+
+def _int(value, low=0, high=120):
+    if not value.isdecimal() or not low <= int(value) <= high:
+        raise ValueError("Integer outside the allowed range")
+    return int(value)
+
+
+def _provenance(data, p):
+    country, key = p["country"], p.get("metric")
+    if key not in data.meta or key not in CAT:
+        raise ValueError("Unknown indicator")
+    obs = [
+        r
+        for r in data.rows
+        if r["indicator_id"] == key and r["country_iso3"] == country
+    ]
+    full = provenance_rows(obs)
+    if not full:
+        return {"notice": "No stored observations for this economy and indicator."}
+    if any("conflict_reason" in r for r in full):
+        return {
+            "notice": "Stored rows conflict. Revision and replay exports are unavailable.",
+            "full": full,
+        }
+
+    cutoff = _day(p, "cutoff")
+    first, last = _day(p, "from"), _day(p, "to")
+    event = p.get("event")
+    if (first and last and first > last) or (
+        event and event not in TIMELINE_EVENT_TYPES
+    ):
+        raise ValueError("Invalid timeline filter")
+    result = replay.replay_at_cutoff(obs, cutoff)
+    archive = vintage_archive.archive_at_cutoff(obs, cutoff)
+    chains = revisions.build_revision_chains(obs)
+    timeline = build_timeline(
+        obs,
+        data.meta,
+        CAT,
+        economy=country,
+        indicator_id=key,
+        date_from=first,
+        date_to=last,
+        event_types=[event] if event else None,
+    )
+    marks = vintage_archive.vintage_marks(obs)
+    multi = [m for m in marks if m["n_vintages"] > 1]
+    choices = [m["period"] for m in multi]
+    comparison = []
+    period = None
+    if p.get("period") and p["period"] not in choices:
+        raise ValueError("Unknown revision period")
+    if multi:
+        changed = [m for m in multi if m["n_value_changes"]]
+        period = p.get("period") or (changed or multi)[0]["period"]
+        unit = next(r["unit"] for r in obs if r["period"] == period)
+        comparison = vintage_archive.three_timepoints(
+            obs, country, key, unit, period
+        ).rows
+    return {
+        "full": full,
+        "state": result.archive_state,
+        "groups": result.n_groups,
+        "confirmed": result.confirmed_release_count,
+        "nReplay": result.n_ok,
+        "nStored": archive.n_ok,
+        "history": replay.replay_history_rows(result),
+        "exclusions": replay.replay_exclusions_rows(result),
+        "stored": vintage_archive.archive_history_rows(archive),
+        "revisions": revisions.revision_history_rows(chains),
+        "changes": revisions.revision_bar_rows(chains),
+        "deltaUnit": "pp"
+        if chains and chains[0].unit in PERCENT_UNITS
+        else unit_display(obs[0]["unit"]),
+        "released": [
+            {
+                "period": s.period,
+                "value": s.selected_value if s.status == "ok" else None,
+            }
+            for s in result.selections
+        ],
+        "unit": unit_display(obs[0]["unit"]),
+        "evidence": vintage_archive.release_evidence_rows(obs),
+        "marks": marks,
+        "periods": choices,
+        "period": period,
+        "comparison": comparison,
+        "timeline": timeline.values,
+        "events": TIMELINE_EVENT_TYPES,
+        "summary": timeline.text_summary,
+        "warnings": timeline.warnings,
+        "downloads": {
+            "replay.csv": replay.replay_export_csv(result),
+            "revisions.csv": revisions.revision_export_csv(chains),
+        },
+    }
+
+
+def _case(data, p):
+    if not CASES.has(p["case"]):
+        raise ValueError("Unknown case")
+    descriptor = CASES.get(p["case"])
+    params = {}
+    if descriptor.id == "policymakers_knew":
+        if cutoff := _day(p, "cutoff"):
+            params["cutoff"] = cutoff.isoformat()
+        if period := _day(p, "period"):
+            params["period"] = period.isoformat()
+        obs = [r for r in data.rows if r["indicator_id"] == "gdp_real_level_usa"]
+    else:
+        if descriptor.id == "us_china_gdp":
+            if base := _day(p, "base"):
+                params["base_period"] = base.isoformat()
+            keys = {"gdp_real_level"}
+        else:
+            if p.get("lag"):
+                params["lag_steps"] = _int(p["lag"])
+            keys = {
+                "cpi_inflation",
+                "policy_rate"
+                if descriptor.id == "rates_inflation"
+                else "unemployment_rate",
+            }
+        obs = latest_by_indicator([r for r in data.rows if r["indicator_id"] in keys])
+    result = descriptor.builder(obs, data.meta, params=params)
+    report = build_report(
+        descriptor,
+        result,
+        revision=data.revision,
+        code_sha=getattr(data, "code_sha", None),
+        observations=obs,
+    )
+    return {
+        "id": report.report_id,
+        "html": report.html,
+        "json": report.sample_json,
+    }
+
+
+def _windows(sample, raw):
+    if (
+        sample.mode != "time_series"
+        or sample.frequency != "annual"
+        or not sample.points
+    ):
+        return (), (), ""
+    latest = int(sample.matched_y_periods[-1][:4])
+    pairs = [[w.start_year, w.end_year or latest] for w in lab.default_windows()]
+    if raw:
+        pairs = [
+            [_int(s, 1800, 2200) for s in chunk.split("-")] for chunk in raw.split(",")
+        ]
+        if len(pairs) != 3 or any(len(w) != 2 for w in pairs):
+            raise ValueError("Expected three year windows")
+    if any(a > b for a, b in pairs):
+        return (), pairs, "Set each start year on or before its end year."
+    windows = [lab.Window(f"{a}-{b}", a, b) for a, b in pairs]
+    return lab.compare_windows(sample, windows), pairs, ""
+
+
+def _uncertainty(data, p, run, xs, ys, downloads):
+    primary, runs = run, [run]
+    common = p.get("common") == "1" and bool(p.get("other"))
+    if p.get("other"):
+        second = replace(run.request, lag_steps=_int(p["other"]))
+        if second.lag_steps == run.request.lag_steps:
+            return {"notice": "Choose two different lags."}
+        pair = compare_lags(
+            run, lab.compute_pair_research(second, xs, ys), common=common
+        )
+        primary, runs = pair.primary, [pair.primary, pair.alternative]
+    width = _int(p["bandwidth"], high=1200) if p.get("bandwidth") else None
+    if width is not None and any(width >= len(r.sample.points) for r in runs):
+        return {
+            "notice": "HAC bandwidth must be below the number of pairs in each sample."
+        }
+    table, residuals, warnings = [], [], []
+    for mode in ("classical", "hac"):
+        docs = []
+        for r in runs:
+            estimate = infer(
+                r.sample,
+                fit=r.fit,
+                covariance=mode,
+                bandwidth=width if mode == "hac" else None,
+            )
+            doc = inference_record(
+                r, estimate, data.revision, getattr(data, "code_sha", None)
+            )
+            docs.append(doc)
+            warnings.extend(estimate.warnings)
+            table.append(
+                {
+                    "lag": r.sample.lag_steps,
+                    "method": mode,
+                    "n": estimate.n,
+                    "slope": estimate.slope,
+                    "slope_se": estimate.slope_se,
+                    "ci_low": estimate.ci_low,
+                    "ci_high": estimate.ci_high,
+                    "df": estimate.df,
+                    "bandwidth": estimate.bandwidth if mode == "hac" else None,
+                    "status": estimate.status,
+                    "sample_id": doc["sample_id"],
+                }
+            )
+            if mode == "hac" and r is primary and estimate.residuals:
+                residuals = [
+                    {"period": point.y_period, "residual": e}
+                    for point, e in zip(
+                        r.sample.points, estimate.residuals, strict=True
+                    )
+                ]
+        downloads[f"{mode}.json"] = export_inference(
+            docs,
+            mode=mode,
+            common=common,
+            automatic=width is None or mode == "classical",
+        )
+    return {
+        "table": table,
+        "residuals": residuals,
+        "warnings": list(dict.fromkeys(warnings)),
+        "common": common,
+    }
+
+
+def _study(data, p):
+    default = lab.request_from_preset("phillips")
+    x, y = p.get("x", default.x_indicator), p.get("y", default.y_indicator)
+    mode = p.get("mode", default.mode)
+    tx, ty = p.get("tx", "level"), p.get("ty", "level")
+    if (
+        mode not in lab.SAMPLE_MODES
+        or tx not in lab.PAIR_TRANSFORMS
+        or ty not in lab.PAIR_TRANSFORMS
+        or any(i not in data.meta or i not in CAT for i in (x, y))
+    ):
+        raise ValueError("Unknown research setting")
+    if any(
+        transform == "pp_change" and CAT[key].unit not in PERCENT_UNITS
+        for transform, key in ((tx, x), (ty, y))
+    ):
+        return {
+            "notice": "Percentage-point changes require a percentage series. Choose level or year-over-year change."
+        }
+    countries = (p["country"],)
+    if mode == "cross_section":
+        countries = (
+            tuple(dict.fromkeys(p["peers"].split(",")))
+            if p.get("peers")
+            else tuple(data.countries)
+        )
+        if any(c not in data.countries for c in countries):
+            raise ValueError("Unknown economy")
+        if "gdp_real_level" in (x, y) and len(countries) > 1:
+            return {
+                "notice": "Constant local currency levels cannot be pooled across economies. Select a comparable growth series."
+            }
+    xf, yf = lab.indicator_frequency(x), lab.indicator_frequency(y)
+    bridge = None
+    if not lab.frequencies_compatible(xf, yf):
+        if "annual" not in (xf, yf) or p.get("annual") != "1":
+            return {
+                "notice": f"Cannot pair {xf} and {yf} directly. Use an annual mean when one leg is annual, or select the same frequency."
+            }
+        bridge = lab.AGGREGATION_ANNUAL_MEAN
+    xs = latest_by_indicator([r for r in data.rows if r["indicator_id"] == x])
+    ys = latest_by_indicator([r for r in data.rows if r["indicator_id"] == y])
+    start, end = _day(p, "start"), _day(p, "end")
+    period_range = None
+    if start or end:
+        grid = sorted({r["period"] for r in ys if r["country_iso3"] in countries})
+        if not grid:
+            return {"notice": "No Y observations for these economies."}
+        period_range = (
+            start.isoformat() if start else grid[0],
+            end.isoformat() if end else grid[-1],
+        )
+        if period_range[0] > period_range[1]:
+            return {
+                "notice": "Check the inclusive Y dates against the available outcome periods."
+            }
+    request = lab.ResearchRequest(
+        x_indicator=x,
+        y_indicator=y,
+        mode=mode,
+        lag_steps=0 if mode == "cross_section" else _int(p.get("lag", "0")),
+        x_transform=tx,
+        y_transform=ty,
+        date_range=period_range,
+        aggregation=bridge,
+        country_order=countries,
+        annual_policy=None,
+    )
+    run = lab.compute_pair_research(request, xs, ys)
+    sample, fit = run.sample, run.fit
+    wf, spans, warning = _windows(sample, p.get("windows"))
+    pairs = pairing.pair_export_csv(sample)
+    regression_csv = regression.regression_export_csv(sample, fit, wf)
+    manifest = regression.research_export_manifest(
+        sample,
+        fit,
+        wf,
+        snapshot=data.revision,
+        code_sha=getattr(data, "code_sha", None),
+        pairs_csv=pairs,
+        regression_csv=regression_csv,
+        aggregation_facts=run.aggregation_facts,
+        annual_policy_facts=run.annual_policy_facts,
+        x_sources=run.x_sources,
+        y_sources=run.y_sources,
+    )
+    downloads = {
+        "research.zip": b64encode(
+            regression.research_archive(pairs, regression_csv, manifest)
+        ).decode("ascii"),
+        "pairs.csv": pairs,
+        "regression.csv": regression_csv,
+        "manifest.json": manifest,
+    }
+    answer = {
+        "sampleId": lab.sample_identity(sample),
+        "fit": asdict(fit),
+        "spans": spans,
+        "warning": warning,
+        "windows": [
+            {
+                "window": w.window.label,
+                "first": w.actual_start_year,
+                "last": w.actual_end_year,
+                "n": w.fit.n,
+                "slope": w.fit.slope,
+                "ci_low": w.fit.slope_ci_low,
+                "ci_high": w.fit.slope_ci_high,
+                "r_squared": w.fit.r_squared,
+                "status": w.fit.status,
+            }
+            for w in wf
+        ],
+        "line": lab.fitted_line(fit, [pt.x_value for pt in sample.points]),
+        "axes": [
+            "YoY %"
+            if transform == "yoy"
+            else "change in pp"
+            if transform == "pp_change"
+            else unit_display(unit)
+            for transform, unit in ((tx, sample.x_unit), (ty, sample.y_unit))
+        ],
+        "frequency": sample.frequency,
+        "request": asdict(request),
+        "points": [asdict(pt) for pt in sample.points],
+        "excluded": pairing.exclusion_rows(sample),
+        "downloads": downloads,
+    }
+    if mode == "time_series":
+        answer["inference"] = _uncertainty(data, p, run, xs, ys, downloads)
+    if stability.eligible(sample):
+        desc = stability.research_tools().get(stability.FEATURE_ID)
+        result = desc.loader(answer["points"], run=run)
+        answer["stability"] = {
+            "split": result.parameters["split"],
+            "windows": result.values,
+            "summary": result.text_summary,
+            "warnings": result.warnings,
+            "exploratory": result.parameters["exploratory"],
+        }
+        doc = inference_record(
+            run,
+            infer(sample, covariance="hac", fit=fit),
+            data.revision,
+            getattr(data, "code_sha", None),
+        )
+        if fit.n < 10:
+            doc.pop("fit")
+            doc.pop("inference")
+        downloads["stability.json"] = lab.canonical_json(
+            {
+                "version": "stability-v1",
+                "sample": doc,
+                "specification": result.parameters,
+                "windows": result.values,
+                "warnings": result.warnings,
+            }
+        )
+    return answer
+
+
+def handle(data, params: dict[str, str]) -> dict:
+    if not params.get("country") or params["country"] not in data.countries:
+        raise ValueError("Unknown country")
+    result = {"retrieved": data.retrieved, "revision": data.revision}
+    if params["view"] == "provenance":
+        return {**result, **_provenance(data, params)}
+    if params["view"] != "research":
+        raise ValueError("Unknown view")
+    if params.get("case"):
+        return {**result, **_case(data, params)}
+    return {
+        **result,
+        **_study(data, params),
+        "presets": lab.PAIR_PRESETS,
+        "transforms": lab.PAIR_TRANSFORM_LABELS,
+        "cases": [
+            {"id": c.id, "title": c.title, "question": c.question}
+            for c in CASES.ordered()
+        ],
+    }

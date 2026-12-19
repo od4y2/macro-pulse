@@ -5,6 +5,12 @@ streamlit/plotly import, no I/O, no clock, no network - pinned by tests.
 The dashboard renders these structures thin; every decision here is
 tested as data on isolated synthetic fixtures.
 
+R05: the resolution + complete-year mean kernel lives in
+``analysis.aggregation`` (the shared named-policy kernel, audit E2);
+``_resolved_monthly`` and ``complete_year_means`` are thin delegations
+with byte-identical output. The pinned entry dicts, the coverage facts
+and every message helper stay HERE (display shaping).
+
 This is NEW presentation logic, deliberately separate from the frozen
 ``pairing.aggregate_annual_mean`` (an observed-member mean that averages
 whatever months happen to be observed). The U16 common-annual basis is
@@ -41,6 +47,7 @@ from __future__ import annotations
 
 import calendar
 
+import macropulse.analysis.aggregation as annual_kernel
 from macropulse.views.labels import quality_badge
 from macropulse.views.naming import unit_display
 
@@ -66,28 +73,18 @@ def _resolved_monthly(
 ) -> dict[str, dict[tuple[int, int], dict]]:
     """Per country: the max-vintage served row for each (year, month).
 
-    Only ``frequency == "monthly"`` rows participate (this is the monthly
-    basis; annual/quarterly rows are ignored, never converted). Rows for
-    countries outside the selection are ignored. The winner is the max
-    ``(period, vintage)`` tuple - NULL rows included, so a newer vintage
-    reporting a month missing supersedes an older observed value.
+    Thin delegation to the shared ``analysis.aggregation.resolve_monthly``
+    kernel (R05/E2): only ``frequency == "monthly"`` rows participate (this
+    is the monthly basis; annual/quarterly rows are ignored, never
+    converted). Rows for countries outside the selection are ignored. The
+    winner is the max ``(period, vintage)`` tuple - NULL rows included, so
+    a newer vintage reporting a month missing supersedes an older observed
+    value. The kernel adds ONE defensive guard: identical (country,
+    period, vintage) with DIFFERENT values raises ValueError naming
+    "conflicting duplicate month" (impossible under uq_observation_identity;
+    exact duplicates collapse).
     """
-    resolved: dict[str, dict[tuple[int, int], dict]] = {c: {} for c in countries}
-    for o in rows:
-        if o["frequency"] != "monthly":
-            continue
-        country = o["country_iso3"]
-        if country not in resolved:
-            continue
-        period = o["period"]
-        key = (int(period[:4]), int(period[5:7]))
-        current = resolved[country].get(key)
-        if current is None or (period, o["vintage"]) > (
-            current["period"],
-            current["vintage"],
-        ):
-            resolved[country][key] = o
-    return resolved
+    return annual_kernel.resolve_monthly(rows, countries)
 
 
 def _observed_months(months: dict[tuple[int, int], dict], year: int) -> dict[int, dict]:
@@ -100,59 +97,43 @@ def _observed_months(months: dict[tuple[int, int], dict], year: int) -> dict[int
     return observed
 
 
-def _mean_entry(year: int, observed: dict[int, dict]) -> dict:
-    """One complete-year mean entry from exactly 12 observed constituents.
-
-    ``mean`` is the full-precision arithmetic mean (no rounding - display
-    rounding is a render-time decision). ``periods`` are the 12 SERVED
-    period strings in calendar order, untouched. ``vintage`` is the max
-    constituent vintage; ``evidence_label`` is the common constituent
-    label ("mixed" when they differ - a mean is never laundered into a
-    single provenance); ``quality_grade`` is the common constituent grade
-    ("ungraded" when they differ - a derived aggregate is not individually
-    graded). ``unit`` is the served unit (one indicator serves one unit).
-    """
-    constituents = [observed[m] for m in range(1, MONTHS_PER_YEAR + 1)]
-    labels = {o["evidence_label"] for o in constituents}
-    grades = {o["quality_grade"] for o in constituents}
-    return {
-        "mean": sum(o["value"] for o in constituents) / MONTHS_PER_YEAR,
-        "months": MONTHS_PER_YEAR,
-        "year": year,
-        "periods": tuple(o["period"] for o in constituents),
-        "unit": constituents[0]["unit"],
-        "vintage": max(o["vintage"] for o in constituents),
-        "evidence_label": next(iter(labels)) if len(labels) == 1 else "mixed",
-        "quality_grade": next(iter(grades)) if len(grades) == 1 else "ungraded",
-    }
-
-
 def complete_year_means(
     rows: list[dict], country_order: list[str]
 ) -> dict[str, dict[int, dict]]:
     """Per country: {year: mean entry} for EVERY 12-complete-month year.
 
-    A year qualifies only when all 12 calendar months have an OBSERVED
-    value after max-vintage resolution (NULL or absent months exclude the
-    year - never a partial average, never zero-filled). Entry keys:
-    ``mean`` (full-precision float), ``months`` (12), ``year`` (int),
-    ``periods`` (the 12 served period strings, calendar order), ``unit``,
-    ``vintage`` (max constituent), ``evidence_label`` (common or "mixed"),
-    ``quality_grade`` (common or "ungraded"). Every selected country is a
-    key; a country with no complete year maps to {}. Only monthly rows
-    participate; countries outside ``country_order`` are ignored. Empty
-    selection -> {}.
+    Thin delegation to the shared ``analysis.aggregation.annual_means``
+    kernel under the NAMED ``complete_12`` policy (R05/E2), projected onto
+    the pinned entry dict. A year qualifies only when all 12 calendar
+    months have an OBSERVED value after max-vintage resolution (NULL or
+    absent months exclude the year - never a partial average, never
+    zero-filled). Entry keys: ``mean`` (full-precision float), ``months``
+    (12), ``year`` (int), ``periods`` (the 12 served period strings,
+    calendar order), ``unit``, ``vintage`` (max constituent),
+    ``evidence_label`` (common or "mixed"), ``quality_grade`` (common or
+    "ungraded"). Every selected country is a key; a country with no
+    complete year maps to {}. Only monthly rows participate; countries
+    outside ``country_order`` are ignored. Empty selection -> {}.
     """
     countries = _selected(country_order)
-    resolved = _resolved_monthly(rows, countries)
+    facts = annual_kernel.annual_means(
+        rows, countries, policy=annual_kernel.POLICY_COMPLETE_12
+    )
     means: dict[str, dict[int, dict]] = {}
     for country in countries:
-        months = resolved[country]
         entries: dict[int, dict] = {}
-        for year in sorted({y for y, _ in months}):
-            observed = _observed_months(months, year)
-            if len(observed) == MONTHS_PER_YEAR:
-                entries[year] = _mean_entry(year, observed)
+        for year in sorted(facts[country]):
+            fact = facts[country][year]
+            entries[year] = {
+                "mean": fact.mean,
+                "months": fact.observed_months,
+                "year": fact.year,
+                "periods": fact.periods,
+                "unit": fact.unit,
+                "vintage": fact.vintage,
+                "evidence_label": fact.evidence_label,
+                "quality_grade": fact.quality_grade,
+            }
         means[country] = entries
     return means
 

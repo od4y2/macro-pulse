@@ -164,8 +164,8 @@ def test_bad_country_code_rejected():
 def test_naive_window_rejected():
     with pytest.raises(ValueError, match="timezone-aware"):
         synthetic_episode(
-            start=datetime(2023, 6, 1, 10, 0),  # noqa: DTZ001 - deliberately naive
-            end=datetime(2023, 6, 1, 12, 0),  # noqa: DTZ001 - deliberately naive
+            start=datetime(2023, 6, 1, 10, 0),
+            end=datetime(2023, 6, 1, 12, 0),
         )
 
 

@@ -81,8 +81,7 @@ def test_infer_frequency_tolerates_one_gap():
     # is still 3, so the series is quarterly. The gap itself is preserved
     # as missingness by the connector, not repaired here.
     pts = [
-        FetchedPoint(date(2024, m, 1), 1.0, None, date(2024, 6, 1))
-        for m in (1, 4, 10)
+        FetchedPoint(date(2024, m, 1), 1.0, None, date(2024, 6, 1)) for m in (1, 4, 10)
     ] + [FetchedPoint(date(2025, 1, 1), 2.0, None, date(2025, 3, 1))]
     assert infer_frequency(pts) == "quarterly"
 
@@ -140,9 +139,7 @@ def test_normalize_happy_path():
 
 
 def test_normalize_passes_missing_through_with_reason():
-    series = make_series(
-        annual_points({2022: 2.1, 2023: None, 2024: 2.9})
-    )
+    series = make_series(annual_points({2022: 2.1, 2023: None, 2024: 2.9}))
     records = normalize_series(series, "gdp_real_growth")
     assert records[1].value is None
     assert records[1].missing_reason == "not_available"
@@ -172,17 +169,13 @@ def test_normalize_value_with_reason_rejected():
 
 
 def test_normalize_rejects_country_outside_panel():
-    series = make_series(
-        annual_points({2022: 1.0, 2023: 1.1}), country_iso3="FRA"
-    )
+    series = make_series(annual_points({2022: 1.0, 2023: 1.1}), country_iso3="FRA")
     with pytest.raises(NormalizationError, match="outside the allowed panel"):
         normalize_series(series, "gdp_real_growth")
 
 
 def test_normalize_accepts_other_panel_country():
-    series = make_series(
-        annual_points({2022: 1.0, 2023: 1.1}), country_iso3="ZAF"
-    )
+    series = make_series(annual_points({2022: 1.0, 2023: 1.1}), country_iso3="ZAF")
     records = normalize_series(series, "gdp_real_growth")
     assert all(r.country_iso3 == "ZAF" for r in records)
 
@@ -318,7 +311,9 @@ def test_persist_normalized_roundtrip(session, seeded):
         .all()
     )
     assert [r.period for r in stored] == [
-        date(2022, 1, 1), date(2023, 1, 1), date(2024, 1, 1)
+        date(2022, 1, 1),
+        date(2023, 1, 1),
+        date(2024, 1, 1),
     ]
     assert float(stored[0].value) == pytest.approx(2.1)
     assert stored[1].value is None
@@ -339,3 +334,105 @@ def test_persist_normalized_rejects_duplicate_identity(session, seeded):
         persist_normalized(session, records, seeded.id)
         session.commit()
     session.rollback()
+
+
+@pytest.mark.parametrize("frequency", [None, "annual", "quarterly"])
+def test_r12_reject_quarters_for_annual_source(frequency):
+    series = make_series(
+        [
+            FetchedPoint(date(2024, m, 1), 1.0, None, RETRIEVAL.date())
+            for m in (1, 4, 7, 10)
+        ]
+    )
+    with pytest.raises(NormalizationError, match="frequency.*gdp_real_growth"):
+        normalize_series(series, "gdp_real_growth", frequency=frequency)
+
+
+def test_r12_median_cannot_hide_off_grid_or_empty():
+    points = annual_points({y: 1 for y in range(2019, 2026)})
+    points.append(FetchedPoint(date(2024, 4, 1), 1.0, None, RETRIEVAL.date()))
+    assert infer_frequency(points) == "annual"
+    with pytest.raises(NormalizationError, match="frequency"):
+        normalize_series(make_series(points), "gdp_real_growth")
+    with pytest.raises(NormalizationError, match="empty"):
+        normalize_series(make_series([]), "gdp_real_growth", frequency="annual")
+
+
+@pytest.mark.parametrize(
+    ("code", "indicator"),
+    [
+        ("FEDFUNDS", "policy_rate"),
+        ("UNRATE", "unemployment_rate"),
+        ("CPIAUCSL", "cpi_inflation"),
+    ],
+)
+def test_r12_monthly_and_country_scope(code, indicator):
+    pts = [
+        FetchedPoint(date(2024, m, 1), 1.0, None, RETRIEVAL.date())
+        for m in (1, 2, 3, 5)
+    ]
+    series = make_series(pts, system="fred", series_id=code)
+    assert [r.frequency for r in normalize_series(series, indicator)] == ["monthly"] * 4
+    if code != "FEDFUNDS":
+        with pytest.raises(NormalizationError, match="frequency"):
+            normalize_series(
+                make_series(pts, system="fred", series_id=code, country_iso3="DEU"),
+                indicator,
+            )
+
+
+def test_r12_refresh_archives_without_partial_writes(session):
+    from macropulse.db.models import NormalizedObservation, RawObservation
+    from macropulse.ops.refresh import (
+        SeriesTarget,
+        ensure_reference_data,
+        refresh_series,
+    )
+
+    ensure_reference_data(session)
+    series = make_series(
+        [
+            FetchedPoint(date(2024, m, 1), 1.0, None, RETRIEVAL.date())
+            for m in (1, 4, 7, 10)
+        ]
+    )
+
+    class Offline:
+        def fetch_indicator(self, *args, **kw):
+            return series
+
+    target = SeriesTarget(
+        indicator_id="gdp_real_growth",
+        country_iso3="USA",
+        system=series.system,
+        code=series.series_id,
+    )
+    result = refresh_series(session, target, lambda *args: Offline())
+    assert result["reason"] == "normalization_error"
+    assert "frequency" in result["detail"]
+    assert session.query(RawObservation).count() == 4
+    assert session.query(NormalizedObservation).count() == 0
+
+
+def test_r12_unknown_provider_and_explicit_empty():
+    with pytest.raises(NormalizationError, match="unknown source"):
+        normalize_series(
+            make_series(annual_points({2020: 1, 2021: 2}), system="unknown"),
+            "gdp_real_growth",
+        )
+    with pytest.raises(NormalizationError, match="empty"):
+        normalize_series(make_series([]), "gdp_real_growth", frequency="annual")
+
+
+def test_r12_sparse_grid_and_quarterly_fallback():
+    sparse = make_series(annual_points({2011: 1, 2014: 2, 2021: 3}))
+    assert (
+        len(normalize_series(sparse, "account_ownership_pct", frequency="annual")) == 3
+    )
+    points = [
+        FetchedPoint(date(2024, m, 1), 1.0, None, RETRIEVAL.date()) for m in (1, 4, 7)
+    ]
+    series = make_series(
+        points, system="fred", series_id="CLVMNACSCAB1GQDE", country_iso3="DEU"
+    )
+    assert normalize_series(series, "gdp_real_growth")[0].frequency == "quarterly"

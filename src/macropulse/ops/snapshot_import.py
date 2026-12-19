@@ -9,12 +9,12 @@ dates), a snapshot has a single vintage and NO confirmed official release:
 entry is fabricated.
 
 Reuses the frozen pipeline end-to-end:
-  fetch (``ops.refresh._do_fetch`` + bounded retry) -> ``persist_raw_series``
+  fetch (``ops.providers.fetch_target`` + bounded retry) -> ``persist_raw_series``
   (raw archive persisted first) -> ``normalize_series`` (EXPLICIT catalog
-  frequency, never inferred) -> revision-diff (``ops.refresh._latest_by_period``:
+  frequency, never inferred) -> revision-diff (``ops.refresh.latest_by_period``:
   a row is born only when a period is first observed or its value/missing_reason
   changed) -> ``persist_normalized`` -> immutable ``VintageImportBatch`` manifest.
-  The generic ``alfred_history.rollback_import_batch`` removes exactly the
+  The generic ``import_batches.rollback_import_batch`` removes exactly the
   manifest-recorded rows on an ISOLATED copy (recovery rehearsal).
 
 Idempotency: a same-day re-run finds every period unchanged, inserts ZERO
@@ -38,17 +38,13 @@ from macropulse.db.models import (
     SourceCatalogEntry,
     VintageImportBatch,
 )
-from macropulse.ops.alfred_history import (
+from macropulse.ops.import_batches import (
     ImportResult,
-    _failure_category,
-    _manifest_row,
+    failure_category,
+    manifest_row,
 )
-from macropulse.ops.refresh import (
-    ConnectorFactory,
-    SeriesTarget,
-    _do_fetch,
-    _latest_by_period,
-)
+from macropulse.ops.providers import ConnectorFactory, SeriesTarget, fetch_target
+from macropulse.ops.refresh import latest_by_period
 from macropulse.ops.retry import DEFAULT_RETRY_POLICY, RetryPolicy, fetch_with_retries
 from macropulse.pipeline.normalize import (
     normalize_series,
@@ -131,7 +127,7 @@ def import_snapshot(
     try:
         connector = connector_factory(target.system)
         series = fetch_with_retries(
-            lambda: _do_fetch(connector, target), policy, sleep
+            lambda: fetch_target(connector, target), policy, sleep
         ).series
 
         # The snapshot vintage is the series' retrieval date (connector-set).
@@ -152,7 +148,7 @@ def import_snapshot(
         records = normalize_series(series, target.indicator_id, frequency=frequency)
 
         # 7. Revision-diff: only new or changed periods become rows (idempotency).
-        latest = _latest_by_period(
+        latest = latest_by_period(
             session, target.indicator_id, target.country_iso3, source_id
         )
         fresh = []
@@ -177,8 +173,13 @@ def import_snapshot(
             "payload_sha256": hashlib.sha256(
                 series.raw_payload.encode("utf-8")
             ).hexdigest(),
-            "inserted_rows": [_manifest_row(r) for r in inserted_rows],
+            "inserted_rows": [manifest_row(r) for r in inserted_rows],
             "raw_row_ids": [r.id for r in raw_rows],
+            **(
+                {"format_version": 2, "response_id": raw_rows[0].response_id}
+                if raw_rows
+                else {}
+            ),
             "calendar_entry_ids": [],
         }
 
@@ -197,7 +198,7 @@ def import_snapshot(
         # Roll back THIS snapshot only; the durable running batch survives the
         # earlier commit, so it can be marked failed in place (mirrors U14).
         session.rollback()
-        category = _failure_category(exc)
+        category = failure_category(exc)
         batch.status = "failed"
         batch.finished_at = datetime.now(UTC)
         batch.manifest = [

@@ -37,6 +37,7 @@ import csv
 import io
 
 from macropulse.catalog import CATALOG
+from macropulse.selection import single_indicator as _resolve_latest
 from macropulse.views.assembly import (
     MISSING,
     _fmt_value,
@@ -117,23 +118,6 @@ def index_eligibility(indicator_id: str) -> dict:
 
 
 # --- internal machinery (latest-vintage resolution + the indexing rule) --------
-
-
-def _resolve_latest(observations: list[dict]) -> dict[tuple[str, str], dict]:
-    """(country, period) -> the served row at MAX vintage (first wins ties).
-
-    The client serves ``latest_vintage=True`` (one row per country/period);
-    defensively, duplicates resolve by max vintage - the same tie-break as
-    ``assembly.latest_observed_by_country`` / ``common_period_bars``. The
-    served record itself is kept: every field travels untouched.
-    """
-    latest: dict[tuple[str, str], dict] = {}
-    for o in observations:
-        key = (o["country_iso3"], o["period"])
-        current = latest.get(key)
-        if current is None or o["vintage"] > current["vintage"]:
-            latest[key] = o
-    return latest
 
 
 def _eligible_bases(

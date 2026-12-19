@@ -37,8 +37,6 @@ import inspect
 import pytest
 
 import macropulse.views.charts as charts_mod
-import macropulse.views.labels as labels_mod
-import macropulse.views.summary as summary_mod
 from macropulse.views.annotations import CALLOUT_Y
 from macropulse.views.charts import COMPARISON_VIEWS, DISPLAY_MODES, revision_bar
 from macropulse.views.labels import (
@@ -344,11 +342,6 @@ def test_revision_bar_public_surface_and_frozen_vocab() -> None:
         assert name in charts_mod.__all__
 
 
-def test_charts_module_does_not_import_streamlit() -> None:
-    src = inspect.getsource(charts_mod)
-    assert "import streamlit" not in src
-
-
 # --- phase 2: labels exact-string pins -------------------------------------------
 
 
@@ -575,13 +568,6 @@ def test_revision_text_summary_empty_chains() -> None:
     )
     assert "no stored vintages" in text
     assert lines[-1] == REVISION_NOTE
-
-
-def test_summary_and_labels_modules_component_free() -> None:
-    for mod in (summary_mod, labels_mod):
-        src = inspect.getsource(mod)
-        assert "import streamlit" not in src
-        assert "import plotly" not in src
 
 
 # --- phase 3: chart == history table (B's engine, synthetic out-of-order) ----------

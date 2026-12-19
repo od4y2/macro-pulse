@@ -54,6 +54,7 @@ from decimal import Decimal
 
 from macropulse.briefing.claims import consecutive_periods
 from macropulse.briefing.prose import display_value
+from macropulse.selection import validate_series
 from macropulse.views.naming import display_name, unit_display
 from macropulse.views.overview import (
     change_display,
@@ -175,15 +176,22 @@ def claim_calculation(prior_value: float, value: float, unit: str) -> dict:
     ``delta_display`` reuses ``overview.change_display`` (percentage points
     for the percent-family units, the unit's own text otherwise; "0 pp" for
     an unchanged pair; "<0.01" honesty; non-finite -> "not comparable
-    (non-finite value)"). ``formula`` reproduces the served endpoints with
-    an ASCII " - " hyphen via the tested ``display_value``. ``direction``
+    (non-finite value)"). ``formula`` preserves both operands. ``direction``
     comes from exact ``Decimal(repr(value)) - Decimal(repr(prior_value))``
     (the binary-float artifact never reaches it); None when non-finite.
     ``comparable`` is False exactly when either endpoint is non-finite.
     """
     comparable = math.isfinite(prior_value) and math.isfinite(value)
     delta_display = change_display(value, prior_value, unit)
-    formula = f"{display_value(value)} - {display_value(prior_value)}"
+
+    # Rounded endpoints can visibly contradict a full-precision delta.
+    # Keep the exact operands, dropping only insignificant trailing zeros.
+    def operand(x):
+        if not math.isfinite(x):
+            return display_value(x)
+        return format(Decimal(repr(x)).normalize(), "f")
+
+    formula = f"{operand(value)} - {operand(prior_value)}"
     direction: str | None = None
     if comparable:
         diff = Decimal(repr(value)) - Decimal(repr(prior_value))
@@ -239,6 +247,7 @@ def briefing_themes(
     theme with no entries carries an explicit ``empty_reason`` (never a
     placeholder figure). Entries within a theme are sorted by indicator_id.
     """
+    validate_series(observations)
     cited: set[tuple] = set()
     change_keys: set[tuple] = set()
     for claim in claims:
@@ -376,6 +385,7 @@ def _resolved_change_claims(
     display delta. A claim whose endpoints are not served, not valued, not
     consecutive, or non-finite is skipped (never compared on invented data).
     """
+    validate_series(observations)
     obs_by_key = {_obs_key(o): o for o in observations}
     resolved: list[dict] = []
     for claim in claims:
@@ -526,6 +536,7 @@ def methodology_rows(claims: list[dict], observations: list[dict]) -> list[dict]
     field - a specific reason is NEVER invented); validated rows get None.
     A claim with no evidence_refs names no endpoint (None), never a guess.
     """
+    validate_series(observations)
     obs_by_key = {_obs_key(o): o for o in observations}
     rows: list[dict] = []
     for claim in claims:
@@ -596,6 +607,16 @@ def briefing_preview(result: dict | None, overview_iso3: str) -> dict | None:
     n_rejected = sum(1 for c in claims if not c.get("validated"))
     country_iso3 = result["country_iso3"]
     status = result.get("status")
+    service_count = result.get("service_validated", n_validated)
+    summary = (
+        f"{country_iso3}: {service_count} validated statement(s), "
+        f"{len(claims) - service_count} rejected claim(s) - status {status}."
+    )
+    if service_count != n_validated:
+        summary = (
+            f"Service audit · {summary} Local checks retained {n_validated} "
+            "statement(s) supported by real observations. All others are excluded."
+        )
     return {
         "country_iso3": country_iso3,
         "status": status,
@@ -603,10 +624,7 @@ def briefing_preview(result: dict | None, overview_iso3: str) -> dict | None:
         "run_id": result.get("id"),
         "n_validated": n_validated,
         "n_rejected": n_rejected,
-        "summary_line": (
-            f"{country_iso3}: {n_validated} validated statement(s), "
-            f"{n_rejected} rejected claim(s) - status {status}."
-        ),
+        "summary_line": summary,
     }
 
 

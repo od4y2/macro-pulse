@@ -19,6 +19,22 @@ from typing import NamedTuple
 
 SOURCE_SYSTEMS = ("fred", "world_bank", "ilostat", "bis")
 
+# The locked S01 panel -> BIS REF_AREA (ISO2). Verified by scripts/u15_bis_probe.py
+# against the codelist names AND the serieskeysonly coverage (each D+M).
+# KR is named "Korea" in the BIS codelist (ISO2 KR = Republic of Korea).
+ISO3_TO_REF_AREA: dict[str, str] = {
+    "USA": "US",
+    "CHN": "CN",
+    "JPN": "JP",
+    "DEU": "DE",
+    "GBR": "GB",
+    "IND": "IN",
+    "BRA": "BR",
+    "KOR": "KR",
+    "ZAF": "ZA",
+    "MEX": "MX",
+}
+
 FREQUENCIES = ("monthly", "quarterly", "annual")
 
 SEASONAL_ADJUSTMENTS = ("seasonally_adjusted", "not_seasonally_adjusted", "varies")

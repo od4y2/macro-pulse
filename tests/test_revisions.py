@@ -512,21 +512,12 @@ def test_chains_sorted_by_period_country_indicator() -> None:
     ]
 
 
-def test_same_vintage_tie_breaks_release_then_retrieval() -> None:
-    by_release = _chain(
-        [
-            _obs(2.8, "2026-01-01", release_time="2026-01-01T05:00:00"),
-            _obs(2.1, "2026-01-01", release_time="2026-01-01T01:00:00"),
-        ]
-    )
-    assert [p.value for p in by_release.points] == [2.1, 2.8]
-    by_retrieval = _chain(
-        [
-            _obs(2.8, "2026-01-01", retrieval_time="2026-01-01T05:00:00"),
-            _obs(2.1, "2026-01-01", retrieval_time="2026-01-01T01:00:00"),
-        ]
-    )
-    assert [p.value for p in by_retrieval.points] == [2.1, 2.8]
+def test_same_vintage_is_never_a_revision() -> None:
+    early = _obs(2.1, "2026-01-01", retrieval_time="2026-01-01T01:00:00")
+    late = _obs(2.1, "2026-01-01", retrieval_time="2026-01-01T05:00:00")
+    assert _chain([late, early]).status == "single_vintage"
+    with pytest.raises(ValueError, match="Conflicting evidence"):
+        _chain([early, dict(late, value=2.8)])
 
 
 def test_empty_input_build_and_shapers() -> None:

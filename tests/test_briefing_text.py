@@ -299,13 +299,6 @@ def test_preexisting_summary_names_still_present() -> None:
     assert summary_mod.SUMMARY_PREAMBLE.strip() != ""
 
 
-def test_summary_and_labels_modules_component_free() -> None:
-    for mod in (summary_mod, labels_mod):
-        src = inspect.getsource(mod)
-        assert "import streamlit" not in src
-        assert "import plotly" not in src
-
-
 def test_summary_does_not_import_briefing_view() -> None:
     # Decoupling: views.briefing_view is built concurrently; summary must never
     # import it at module load (duck-typed section dicts instead). Mirrors the

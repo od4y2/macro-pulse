@@ -10,15 +10,15 @@ guaranteed fallback (``briefing/generate.py``). Every attempt appends a
 The dashboard never touches the database or the LLM directly (S14
 invariant) - it is a thin client of these endpoints. The LLM prose
 source is injected via ``app.state.llm_source_factory`` (set by
-``create_app``); when unset, the generator resolves ``LLM_*`` from the
-environment at call time and falls back, honestly, when absent.
+``create_app``). The default endpoint always uses the free template.
+Only a simulator with an explicit server-side policy can reserve units.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy.orm import Session, selectinload
 
 from macropulse.api.deps import DbSession
@@ -34,7 +34,10 @@ from macropulse.api.schemas import (
     BriefingOut,
     FactRefOut,
 )
+from macropulse.api.snapshot import guard
 from macropulse.briefing import generate_briefing
+from macropulse.briefing.guard import ReservationError, guarded_generation
+from macropulse.briefing.llm import HttpLlmSource
 from macropulse.db.models import (
     BriefingRun,
     Country,
@@ -42,6 +45,7 @@ from macropulse.db.models import (
     NormalizedObservation,
     SourceCatalogEntry,
 )
+from macropulse.selection import validate_series
 
 router = APIRouter(prefix="/briefing", tags=["briefing"])
 
@@ -73,9 +77,7 @@ def latest_observation_rows(
             NormalizedObservation.id,
         )
     )
-    rows = [
-        _observation_out(obs, src).model_dump(mode="json") for obs, src in query
-    ]
+    rows = [_observation_out(obs, src).model_dump(mode="json") for obs, src in query]
     names = dict(db.query(Indicator.indicator_id, Indicator.name).all())
     return rows, names
 
@@ -117,6 +119,7 @@ def generate_briefing_endpoint(
     payload: BriefingGenerateRequest,
     db: DbSession,
     request: Request,
+    response: Response,
 ) -> BriefingGenerateOut:
     """Generate one country's briefing on demand; always answers.
 
@@ -126,6 +129,7 @@ def generate_briefing_endpoint(
     NOT errors: the deterministic document returns with ``status``
     ``"fallback"`` and a ``warning`` naming the reason.
     """
+    revision = guard(db, request, response)
     country = db.get(Country, payload.country_iso3)
     if country is None:
         raise HTTPException(
@@ -136,17 +140,53 @@ def generate_briefing_endpoint(
     rows, names = latest_observation_rows(db, payload.country_iso3)
     db.commit()  # end the read transaction BEFORE the (slow) LLM call
 
-    factory = getattr(request.app.state, "llm_source_factory", None)
-    llm_source = factory() if factory is not None else None
-
+    factory = request.app.state.llm_source_factory
+    policy = request.app.state.offline_policy
     try:
-        outcome = generate_briefing(
-            db,
-            payload.country_iso3,
-            rows,
-            indicator_names=names,
-            llm_source=llm_source,
-        )
+        validate_series(rows, require_source=True)
+        if factory is None or policy is None:
+            outcome = generate_briefing(
+                db,
+                payload.country_iso3,
+                rows,
+                indicator_names=names,
+                template_only=True,
+            )
+        else:
+
+            def simulate():
+                source = factory()
+                if (
+                    isinstance(source, HttpLlmSource)
+                    or source.model != policy.model
+                    or source.prompt_version != policy.prompt_version
+                ):
+                    raise ReservationError("generation_disabled")
+                return generate_briefing(
+                    db,
+                    payload.country_iso3,
+                    rows,
+                    indicator_names=names,
+                    llm_source=source,
+                )
+
+            outcome = guarded_generation(
+                db,
+                policy,
+                request.headers.get("Idempotency-Key", ""),
+                payload.country_iso3,
+                revision,
+                simulate,
+            )
+    except ReservationError as exc:
+        code = str(exc)
+        status = {
+            "generation_disabled": 403,
+            "invalid_request_identity": 422,
+            "capacity_exceeded": 429,
+            "provider_outcome_unknown": 503,
+        }.get(code, 409)
+        raise HTTPException(status, detail=code) from None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

@@ -58,6 +58,12 @@ import io
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
+from macropulse.selection import (
+    SelectionError,
+    source_of,
+    validate_series,
+    validate_vintages,
+)
 from macropulse.views.assembly import MISSING, _fmt_value
 from macropulse.views.naming import display_name
 from macropulse.views.overview import HEADLINE_INDICATORS, source_label, source_url
@@ -201,12 +207,17 @@ def confirmed_release_index(
     availability (a later publication never becomes available early).
     """
     index: dict[tuple[str, str, str, str, str], datetime] = {}
+    origins = {}
     for o in observations:
         release = _parse_utc(o["release_time"])
         retrieval = _parse_utc(o["retrieval_time"])
         if release is None or retrieval is None or release == retrieval:
             continue
         key = _release_key(o)
+        if origins.setdefault(key, source_of(o)) != source_of(o):
+            raise SelectionError(
+                "Multiple sources for one snapshot. Select a source before replay."
+            )
         if key not in index or release > index[key]:
             index[key] = release
     return index
@@ -227,7 +238,7 @@ def _selection(
     """One group's verdict: the latest confirmed public release <= cutoff."""
     confirmed: list[tuple[dict, datetime]] = []
     for o in members:
-        dt = confirmed_releases.get(_release_key(o))
+        dt = confirmed_releases.get((source_of(o), _release_key(o)))
         if dt is not None:
             confirmed.append((o, dt))
     available = [
@@ -344,16 +355,33 @@ def replay_at_cutoff(
     n_vintages}. Source dicts are only read, never mutated; missing
     values are never zero-filled or interpolated.
     """
-    if confirmed_releases is None:
-        confirmed_releases = confirmed_release_index(observations)
+    # The external five-field index predates source roles. For native
+    # records, retain source through eligibility and validate only public rows.
+    by_source = {}
+    for row in observations:
+        by_source.setdefault(source_of(row), []).append(row)
+    if confirmed_releases is not None and len(by_source) > 1:
+        validate_series(observations)
+    index = {}
+    for source, rows in by_source.items():
+        times = (
+            confirmed_release_index(rows)
+            if confirmed_releases is None
+            else confirmed_releases
+        )
+        index.update({(source, k): v for k, v in times.items()})
+    validate_vintages(
+        row
+        for row in observations
+        if (stamp := index.get((source_of(row), _release_key(row)))) is not None
+        and (cutoff is None or _utc(stamp).date() <= cutoff)
+    )
     groups: dict[tuple[str, str, str, str], list[dict]] = {}
     for o in observations:
         groups.setdefault(_group_key(o), []).append(o)
 
     selections = [
-        _selection(
-            country, indicator, unit, period, members, cutoff, confirmed_releases
-        )
+        _selection(country, indicator, unit, period, members, cutoff, index)
         for (country, indicator, unit, period), members in groups.items()
     ]
     selections.sort(key=lambda s: (s.period, s.country_iso3, s.indicator_id, s.unit))

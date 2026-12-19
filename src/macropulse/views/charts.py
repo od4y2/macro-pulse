@@ -903,3 +903,40 @@ __all__ += ["revision_bar"]
 # U16.4: the shared height token joins the public surface additively - the
 # frozen __all__ literal above stays byte-unchanged.
 __all__ += ["CHART_HEIGHT"]
+
+
+def rolling_stability_chart(rows, focus):
+    dates = [r["end"] for r in rows]
+    fig = go.Figure()
+    for field, label in (("ci_low", "Lower 95% limit"), ("ci_high", "Upper 95% limit")):
+        fig.add_scatter(
+            x=dates,
+            y=[r[field] for r in rows],
+            mode="lines",
+            name=label,
+            connectgaps=False,
+            line={"color": "#638bb7", "width": 1, "dash": "dot"},
+            fill="tonexty" if field == "ci_high" else None,
+            fillcolor="rgba(25,86,163,.10)",
+        )
+    fig.add_scatter(
+        x=dates,
+        y=[r["slope"] for r in rows],
+        mode="lines+markers",
+        name="OLS slope",
+        connectgaps=False,
+        marker={"size": 6},
+        line={"color": "#087569", "width": 2.5},
+    )
+    fig.add_vline(x=focus, line_dash="dot", line_color="#925100")
+    fig.add_hline(y=0, line_width=1, line_color="#43566d")
+    fig.update_layout(
+        height=320,
+        margin={"l": 12, "r": 10, "t": 15, "b": 20},
+        hovermode="x unified",
+        showlegend=False,
+        xaxis_title="Last year of each 10-year window",
+        yaxis_title="Slope",
+        xaxis={"tickformat": "d", "nticks": 6},
+    )
+    return fig

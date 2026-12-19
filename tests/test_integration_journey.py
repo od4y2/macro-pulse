@@ -735,7 +735,7 @@ def test_journey_stale_cache_context_invalidates_briefing(dash_env) -> None:
     # Hand-derived fingerprint: country|as-of|data-version.
     assert (
         at.session_state["briefing_result"]["context_fingerprint"]
-        == "USA|2026-03-01|s03-v1"
+        == "USA|2026-03-01|s03-v1:synthetic-v1"
     )
     assert "Briefing preview" in _subheaders(at)
     assert "Thematic evidence" in _subheaders(at)
@@ -766,7 +766,7 @@ def test_journey_stale_cache_context_invalidates_briefing(dash_env) -> None:
     stored = at.session_state["briefing_result"]
     at.session_state["briefing_result"] = {
         **stored,
-        "context_fingerprint": "USA|2026-03-01|s03-v2",
+        "context_fingerprint": "USA|2026-03-01|s03-v1:synthetic-v2",
     }
     at.run()
     assert not at.exception
@@ -775,7 +775,7 @@ def test_journey_stale_cache_context_invalidates_briefing(dash_env) -> None:
     assert counts["briefing"] == 1
     at.session_state["briefing_result"] = {
         **stored,
-        "context_fingerprint": "USA|2026-03-01|s03-v1",
+        "context_fingerprint": "USA|2026-03-01|s03-v1:synthetic-v1",
     }
     at.run()
     assert "Briefing preview" in _subheaders(at)

@@ -1,7 +1,7 @@
 """U16.2 independent live-case expectations computed straight from staging SQL.
 
 Read-only on the disposable staging DB; no app code under test is imported
-(except the locked S02 catalog for definitions). Writes sanitized expected
+(except the catalog and connection guard). Writes sanitized expected
 values to evidence/U16.2/live-case-expected.json for comparison against the
 rendered app/API results (smoke requirement 5: independent reproduction).
 """
@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 from decimal import Decimal
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.pool import NullPool
 
 from macropulse.catalog import CATALOG
+from macropulse.db.base import audit_target
 
 OUT = pathlib.Path(__file__).resolve().parents[1] / "evidence" / "U16.2"
 
@@ -26,12 +29,9 @@ def rows(c, sql, **p):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument(
-        "--url",
-        default="postgresql+psycopg://macropulse:macropulse@127.0.0.1:5435/staging",
-    )
+    ap.add_argument("--url", default=os.getenv("MACROPULSE_STAGING_URL"))
     args = ap.parse_args()
-    eng = create_engine(args.url)
+    eng = create_engine(audit_target("staging", args.url), poolclass=NullPool)
     out: dict = {}
     with eng.connect() as c:
         c.execute(text("SET TRANSACTION READ ONLY"))

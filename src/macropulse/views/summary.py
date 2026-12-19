@@ -185,9 +185,7 @@ def provenance_text_summary(observations: list[dict]) -> str:
         return "No observations (any vintage) for this selection."
     rows = provenance_rows(observations)
     periods = {r["period"] for r in rows}
-    with_revisions = sum(
-        1 for p in periods if sum(1 for r in rows if r["period"] == p) > 1
-    )
+    with_revisions = len({r["period"] for r in rows if not r["is_latest_vintage"]})
     latest_rows = sum(1 for r in rows if r["is_latest_vintage"])
     return (
         f"- Rows (all vintages): {len(rows)}\n"

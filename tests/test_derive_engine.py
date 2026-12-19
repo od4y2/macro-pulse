@@ -116,9 +116,7 @@ def test_persist_derived_vertical_slice(session, seeded):
 
     # Lineage: input observation ids of the 2023 value are 2022+2023 rows.
     input_ids = rows[0].inputs["observation_ids"]
-    assert input_ids == sorted(
-        [id_map[date(2022, 1, 1)], id_map[date(2023, 1, 1)]]
-    )
+    assert input_ids == sorted([id_map[date(2022, 1, 1)], id_map[date(2023, 1, 1)]])
 
     # Version row carries the registry definition text.
     versions = session.query(MetricVersion).all()
@@ -149,8 +147,12 @@ def test_persist_derived_skips_missing_outputs(session, seeded):
 def test_persist_derived_rejects_unknown_formula(session, seeded):
     with pytest.raises(DeriveError, match="unknown formula"):
         persist_derived(
-            session, "x", "USA",
-            [], "quantum_smooth", {},
+            session,
+            "x",
+            "USA",
+            [],
+            "quantum_smooth",
+            {},
         )
 
 
@@ -167,9 +169,7 @@ def test_persist_derived_duplicate_identity_rejected(session, seeded):
     persist_derived(session, "gdp_real_growth.yoy", "USA", derived, "yoy", id_map)
     session.commit()
     with pytest.raises(Exception, match="uq_metric_identity|duplicate key"):
-        persist_derived(
-            session, "gdp_real_growth.yoy", "USA", derived, "yoy", id_map
-        )
+        persist_derived(session, "gdp_real_growth.yoy", "USA", derived, "yoy", id_map)
         session.commit()
     session.rollback()
 

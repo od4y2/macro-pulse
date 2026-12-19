@@ -20,15 +20,20 @@ def test_all_core_entities_present() -> None:
         "source_catalog",
         "release_calendar",
         "raw_observations",
+        "raw_responses",
         "normalized_observations",
         "derived_metrics",
+        "metric_publications",
         "metric_versions",
         "data_quality_flags",
         "briefing_runs",
+        "generation_reservations",
         "briefing_claims",
         # 12th table, added by S17 (scheduled refresh run audit);
         # migration c9af6b543047, docs/DatabaseContract.md updated with it.
         "refresh_runs",
+        "refresh_lease",
+        "dataset_generation",
         # 13th table, added by U14 (immutable provenance record for a
         # deliberate ALFRED vintage-chain import); additive migration
         # f2a9c4e71b38, docs/DatabaseContract.md updated with it. No existing

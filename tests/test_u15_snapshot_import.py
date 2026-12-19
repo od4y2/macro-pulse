@@ -1,8 +1,8 @@
 """U15 snapshot-import orchestrator tests (MAIN-owned).
 
 Provider calls are NEVER made here: connectors are fakes returning synthetic
-fixtures. Live-DB tests use the shared ``session`` fixture (skipped without
-PostgreSQL). These pin the import contract: dry-run writes nothing, immutable
+fixtures. Database tests use the disposable ``session`` fixture (--postgres).
+These pin the import contract: dry-run writes nothing, immutable
 batch keys, explicit catalog frequency, revision-diff idempotency, no fabricated
 release-calendar entry, and a generic rollback that removes EXACTLY the imported
 rows while leaving every other observation untouched.

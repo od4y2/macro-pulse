@@ -26,8 +26,8 @@ import httpx
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
+from support import dashboard
 
-import macropulse.views.client as client_mod
 import macropulse.views.fetch as fetch_mod
 from macropulse.views import summary
 from macropulse.views.assembly import country_view_rows
@@ -428,31 +428,7 @@ def test_paid_generation_is_never_cached() -> None:
 # --- headless dashboard rendering (AppTest.from_file) --------------------------
 
 
-@pytest.fixture
-def dash_env(monkeypatch):
-    """No-op the cloud bootstrap and install a mocked service for the dashboard."""
-    import macropulse.cloud_runtime as cr
-
-    monkeypatch.setenv("MACROPULSE_API_URL", "http://test")
-    monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
-    monkeypatch.delenv("FRED_API_KEY", raising=False)
-    monkeypatch.setattr(cr, "boot", lambda: True)
-    st.cache_data.clear()
-
-    def install(handler) -> None:
-        class MockClient(QueryServiceClient):
-            def __init__(self, base_url: str = "http://test", **kw: object) -> None:
-                super().__init__(base_url, transport=httpx.MockTransport(handler), **kw)
-
-            @classmethod
-            def from_env(cls, **kw: object) -> MockClient:
-                return cls("http://test", **kw)
-
-        monkeypatch.setattr(client_mod, "QueryServiceClient", MockClient)
-        monkeypatch.setattr(fetch_mod, "QueryServiceClient", MockClient)
-
-    yield install
-    st.cache_data.clear()
+dash_env = dashboard.dash_env
 
 
 def _panel_handler(identical: bool = False):

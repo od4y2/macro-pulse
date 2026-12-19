@@ -26,8 +26,8 @@ briefing_claims       (persistence)        (accept / REJECT     (atomic, cited)
    availability statements, never hidden), and anything not
    `evidence_label="real"` (mocked/synthetic/cached/external) is
    `excluded` — counted and named under Limitations, never stated as
-   observed. Construction itself rejects duplicates (two vintages for
-   one period) and out-of-vocabulary evidence labels.
+   observed. Construction rejects ambiguous sources, inconsistent units
+   or frequencies, duplicate periods and unknown evidence labels.
 2. **Claims** (`claims.py`): every statement is an atomic `Claim`
    (`level` / `change` / `availability`) carrying the observations it
    cites (`refs`, the S03 observation identity). Claims are built by
@@ -60,12 +60,13 @@ briefing_claims       (persistence)        (accept / REJECT     (atomic, cited)
    and one `briefing_claims` row per attempt — **including rejected
    claims with `validated=False`** — so the audit trail records what
    was refused, not only what passed.
-6. **Orchestration** (`generate.py`): `generate_briefing()` runs the
-   whole path for one country — facts → claims → adjudication →
-   prose source (LLM source when configured, else the deterministic
-   template) → gates → `compose_document()` or `render_briefing()` →
-   `record_briefing_run()`. Every call returns a `BriefingOutcome`
-   and appends exactly one run row, whichever prose source served.
+6. **Orchestration** in `generate.py` builds facts, adjudicates claims
+   and renders a document for one country. Public requests use the
+   template by default. The optional simulator can select claim IDs.
+   `generate_briefing()` returns a `BriefingOutcome` and records one
+   audit row unless the caller specifies `record_run=False`. Direct
+   callers should specify `template_only=True` to prevent automatic
+   resolution of the low-level model adapter from the environment.
 
 ## Document structure
 
@@ -91,11 +92,11 @@ Scope: 1 economies, 11 indicator(s), 372 validated observations …        ← s
 
 _Values in Headlines and Key figures are rounded for display (2 decimals); Statements carry full precision exactly as served._   ← ROUNDING_NOTE, only when rows exist
 
-## Overview            ← LLM path only (the draft's own heading); absent on fallback
-2–3 gated sentences, every number copied exactly from the claims.
+## Overview            ← appears only with a valid selection
+<validated claim texts rendered in selection order>
 
 ## Statements
-- <validated claim texts verbatim, full precision, full citations>        ← LLM: its own grouped bullets; fallback: the claim texts as adjudicated
+- <validated claim texts verbatim, full precision, full citations>        ← rendered from claims on both paths
 
 ## Availability        ← compacted on BOTH paths
 - account_ownership_pct: 34 observation(s) recorded missing (reasons: …).
@@ -121,145 +122,26 @@ gone from the document but fully retained in the persisted claims.
 
 ## AI boundary
 
-docs/Architecture.md §5: the LLM may summarize validated facts, compare
-periods, and state limitations; it may not calculate source-of-truth
-metrics, invent causes, hide missingness, or produce financial advice.
+The public `POST /briefing` endpoint uses the deterministic template. A model key in the environment does not enable paid generation on this endpoint. A stable dataset pin is checked before building facts. Ambiguous series fail before dispatch. The response keeps its original evidence references and each completed generation is audited.
 
-The S16 core implements the **enforcement machinery** with deterministic
-templates (the run row records `model="deterministic-template"` so the
-record says so honestly). The LLM prose source (`llm.py`,
-`generate.py`) plugs in as *another prose source* under the same
-machinery — its identifier replaces `deterministic-template` in
-`briefing_runs.model` only when its draft survives every gate. The
-machine computes; the prose reports.
+The v4 selection protocol accepts two sections, `## Overview` and `## Statements`. Under each, the simulator may choose validated IDs such as `[change:gdp_real_growth]`. The application renders their exact claim text. It checks the country, period, measurement basis and citations before allowing a comparison. Arbitrary prose, a swapped comparison or an unrecognized ID produces a fallback. Existing runs retain their original prompt versions.
 
-## LLM prose source (on-demand)
+## Offline generation and recovery
 
-- **Configuration** — read from the environment **at call time** (never
-  at import): `LLM_PROVIDER` (closed vocabulary; only
-  `openai-compatible`, the default), `LLM_BASE_URL`, `LLM_MODEL`,
-  `LLM_API_KEY`, and optionally `LLM_EXTRA_BODY` and
-  `LLM_TIMEOUT_SECONDS`. Wire format: raw-httpx
-  `POST {LLM_BASE_URL}/chat/completions` (no SDK). The key lives in a
-  `SecretStr`; error messages carry the HTTP status and a truncated body
-  only — never the key.
-- **Read timeout (`LLM_TIMEOUT_SECONDS`)** — the `/chat/completions`
-  read timeout, overridable per deployment; unset it defaults to
-  `240 s`, and the value is validated against
-  [`LLM_TIMEOUT_MIN`, `LLM_TIMEOUT_MAX`] = [1, 600] s (a non-numeric or
-  out-of-range value is a typed config error → fallback, never a silent
-  clamp). Sized against the real cross-border cloud path (US runtime →
-  the project's Beijing endpoint): both earlier defaults timed out
-  there in live service (45 s on 2026-10-28, 90 s on 2026-10-29, each
-  rendering the honest `llm_transport_error` fallback), while the same
-  calls measured 19–35 s from the best-case network — a non-streaming
-  completion must fit entirely inside one read window, and the
-  trans-Pacific path inflates it past any tight cap. It is nested
-  inside the dashboard client's `300 s` (`BRIEFING_TIMEOUT`), so the
-  LLM fails first and the fallback still renders inside the request;
-  `tests/test_views.py` asserts `LLM_TIMEOUT_SECONDS <
-  BRIEFING_TIMEOUT`. On the cloud host that client hop is in-process
-  (loopback), so no external proxy shortens the wait. On cloud hosts
-  the key is bridged from `st.secrets` like the other `LLM_*` vars.
-- **Provider interop (`LLM_EXTRA_BODY`)** — an optional JSON object
-  merged UNDER the fixed request keys (`model`, `messages`,
-  `temperature` always win; malformed JSON is a typed config error →
-  fallback). Reasoning models need it: their hidden thinking pass over a
-  panel-scale prompt (hundreds of validated claims) can exceed any sane
-  timeout — measured on the project's Qwen endpoint, 400 claims took
-  >280 s with thinking on and **30.5 s** with
-  `LLM_EXTRA_BODY={"enable_thinking": false}`. Unset, the body is
-  exactly the OpenAI-compatible minimum, so strict endpoints keep
-  working.
-- **Prompt (`llm-v3`)** — built ONLY from validated claims and
-  partition counts (`build_prompt`): the LLM never sees raw rows,
-  excluded observations' values, or anything unvalidated. The v2 trim
-  (2026-10-29) is unchanged: level/change claims travel verbatim (the
-  only statement material), while the per-observation availability
-  claims — measured 91–93% of a panel-scale prompt, ~16 K tokens per
-  country — are compressed to a per-indicator recorded-missing summary
-  with the no-value/no-enumeration rules inline. The numeric-fidelity
-  gate is unchanged: it checks the prose against ALL validated claims,
-  not against the prompt, so the trim narrows what the LLM may say,
-  never what the gate allows. **v3** (2026-10-29 readability redesign)
-  changes only the draft's shape: the system prompt requires exactly two
-  sections — `## Overview` (2–3 sentences summarizing the current
-  picture, numbers copied exactly) then `## Statements` (short bullets
-  grouped by theme, indicator name bolded) — and forbids emitting any
-  other heading, especially the machine-frame names (Headlines, Key
-  figures, Availability, Limitations, Scope, or a document title). The
-  exact-copying rule and the four banned phrase classes, forecasts,
-  advice, and scope-count bans all still apply.
-- **Four gates on the draft** — (1) the adjudication-derived prompt is
-  the only input (unchanged from S16); (2) `check_prose` (banned
-  phrases); (3) `check_numeric_fidelity` — every numeric token in the
-  draft must decimal-equal a token in the validated claim texts, so a
-  fabricated number can never render ("2.90" passes against a claim
-  stating 2.9; ISO date components pass because dates appear in claim
-  text); (4) `check_frame_conflict` — the draft must carry its own
-  `## Overview` and `## Statements` headings and must NOT echo a
-  machine-frame heading (whole-heading-line match, case-insensitive; an
-  inline mention of "limitations" in prose never trips it). Integrity
-  reasons (banned phrase, fabricated number) win over the structural
-  frame reason, since a draft that both fabricates and misframes is
-  reported for the more serious fault first.
-- **Machine-composed frame** — the LLM writes the Overview and
-  Statements sections only; the title, scope counts, Headlines, Key
-  figures, rounding note, compacted Availability, Limitations, and the
-  boundary line are deterministic (`compose_document` →
-  `frame_head_lines`), built from the facts exactly as `render_briefing`
-  builds them. Counts are never LLM-generated; the draft is inserted
-  as-is between Key figures and Availability (the frame never parses or
-  rewrites it). See *Document structure* above.
-- **Total fallback** — any failure yields the deterministic template
-  document, `status="fallback"`, and a warning naming the reason:
+`create_app` accepts a simulator factory with an explicit `OfflinePolicy`. Use only trusted, isolated test code. The server supplies the principal and model policy. The request supplies an `Idempotency-Key`. Identical requests reuse the stored result. A changed country, dataset revision, model, prompt version or fixed cost under the same key conflicts. The application makes no automatic POST retries.
 
-  | warning prefix | trigger |
-  |---|---|
-  | `llm_not_configured` | `LLM_*` env missing/incomplete, provider unsupported, `LLM_EXTRA_BODY` malformed, or `LLM_TIMEOUT_SECONDS` non-numeric/out-of-range |
-  | `llm_transport_error` | endpoint unreachable, timeout, connection failure |
-  | `llm_response_error` | non-200 status, malformed JSON, empty/misshapen prose |
-  | `banned_phrase` | `check_prose` found a banned class (names it) |
-  | `fabricated_number` | `check_numeric_fidelity` found unbacked tokens (quotes ≤5) |
-  | `frame_conflict` | `check_frame_conflict` found a missing required heading or an echoed frame heading (quotes ≤5) |
-  | `empty_llm_prose` | 200 with blank content |
-  | `no_validated_statements` | no claim validated — the LLM is never even called |
+`briefing/guard.py` serializes the short reservation transaction, including daily unit and concurrent-slot checks. The simulated call runs after commit. A transport failure or unknown outcome holds the reservation. A crash leaves a reserved row which becomes eligible for reconciliation after 30 minutes. Only the offline operator helper `reconcile` accepts a previously verified receipt with matching reservation ID and digest. A confirmed charge consumes the reserved units and a confirmed unsent request releases them. Repeating the same receipt has no additional effect. There is no public settlement endpoint.
 
-- **Provenance** — every attempt appends a `briefing_runs` row: `model`
-  (the LLM's id or `deterministic-template`), `prompt_version`
-  (`llm-v3` or `s16-v1`), `status` (`completed` / `fallback`), plus the
-  full adjudicated-claim trail. Append-only: nothing is updated or
-  deleted.
-- **Endpoints** — `POST /briefing {"country_iso3": "USA"}` generates on
-  demand and returns the document plus `used_llm`, `warning`, and the
-  run `id`; `GET /briefing/{run_id}` reads the persisted audit record
-  back (see docs/QueryService.md).
-- **Dashboard** — fourth tab, "AI briefing": country selectbox, a
-  **Generate briefing** button (every click is one real generation and
-  one appended run — never cached or replayed), the warning when the
-  fallback served, the document rendered as real markdown
-  (`st.markdown` — headings, table, and bold render natively), and the
-  provenance caption (`model · prompt · status · run # · country`).
-  Below the document, a **Headline figures** tile grid (`st.metric`, one
-  per indicator, display-rounded via `display_value`) and an **Indicator
-  trends** small-multiples grid (one time-series chart per indicator,
-  reusing `line_chart`/`chart_traces` and the S18 theme) are built from
-  the same cached latest-vintage rows the generation used, shaped by the
-  pure `views.assembly.briefing_highlights` helper. A tile's direction
-  and prior value appear in its caption (never as an `st.metric` delta —
-  Streamlit draws an arrow glyph for any text delta) and only when the
-  two periods are exactly one frequency step apart
-  (`consecutive_periods`), the same no-comparison-across-gaps rule the
-  change claims honor; charts keep gaps as gaps (never interpolated,
-  never zero-filled). A guard caption appears when the displayed run's
-  country differs from the currently selected one.
-- **Streamlit Community Cloud** — add `LLM_PROVIDER`, `LLM_BASE_URL`,
-  `LLM_MODEL`, `LLM_API_KEY` (and `LLM_EXTRA_BODY` when the provider
-  needs it) to the app's secrets (beside the Neon URL);
-  `cloud_runtime._bridge_secrets` maps them into `os.environ` before
-  the service import (env-explicit wins, values are never logged).
-  Without them the app keeps working — every generation falls back
-  deterministically with `llm_not_configured`.
+The simulator measures fixed units. Authentication, production policy, real provider billing and spending enforcement are outside this proof. The low-level `HttpLlmSource` adapter and its mock-transport tests remain available separately. Do not expose that adapter as a public generation path.
+
+| Reason | Template fallback |
+| --- | --- |
+| `llm_not_configured` | Free template mode or invalid model configuration |
+| `llm_transport_error`, `llm_response_error` | Provider outcome unavailable |
+| `banned_phrase`, `fabricated_number` | Prohibited wording or an unsupported numeric token |
+| `frame_conflict`, `empty_llm_prose` | Invalid structure or empty selection |
+| `unverified_statement` | A line is not a unique allowed statement ID for this request |
+| `no_validated_statements` | No eligible value claim |
 
 ## Values and wording conventions
 
@@ -272,9 +154,9 @@ machine computes; the prose reports.
   and the exact value always survives in the Statements section and the
   audit trail. A nonzero value that would round to zero shows as
   `<0.01`/`>-0.01`, never a fabricated `0`.
-- The **numeric-fidelity gate checks the LLM draft only**, never the
-  composed document — so the frame's display-rounded tokens are safe;
-  the LLM's Overview and Statements must copy numbers exactly.
+- Numeric scanning rejects unsupported tokens early. The selector accepts
+  only IDs from the validated claim set. The renderer inserts the values
+  and references, including the direction of any comparison.
 - Direction wording is descriptive comparison only: `up from` /
   `down from` / `unchanged from`.
 - The document is pure: no clock reads, no I/O. The run row records
@@ -295,7 +177,7 @@ the rows. Output: `evidence/S16/live-demo-output.txt`.
 
 ## Verification
 
-- `tests/test_briefing.py` (66 tests): facts partition and construction
+- `tests/test_briefing.py` covers facts partition and construction
   gates; claim building incl. boundary cases (quarterly step,
   no-change-across-gap, unknown frequency); every rejection reason
   exercised; the rendered document passing `check_prose`; citations
@@ -309,21 +191,21 @@ the rows. Output: `evidence/S16/live-demo-output.txt`.
   figures rows (single/level-only/multi-country Economy column, pipe
   escaping), Headlines 4-bullet cap vs exhaustive table, compacted
   Availability, `title_line` country naming and iso3 fallback, and the
-  `check_frame_conflict` guard (accepted v3 shape, missing/forbidden
+  `check_frame_conflict` guard (accepted two-section shape, missing/forbidden
   headings, inline mentions never trip it).
-- `tests/test_briefing_llm.py` (44 tests): `LLMSettings.from_env`
+- `tests/test_briefing_llm.py` covers `LLMSettings.from_env`
   (success, trailing-slash strip, missing-var names-only messages,
   unsupported provider, overlong model, `LLM_EXTRA_BODY` parsing and
   malformed-value errors); system/user prompt contents (validated
   claims only, rejected excluded, no secret in any prompt) incl. the
-  v3 two-section draft contract (`## Overview` before `## Statements`,
-  frame headings forbidden, `LLM_PROMPT_VERSION == "llm-v3"`, the
+  v4 statement selection contract (`## Overview` before `## Statements`,
+  frame headings forbidden, `LLM_PROMPT_VERSION == "llm-v4"`, the
   user-message first line); request shape over `httpx.MockTransport`
   (path, Bearer header, body, extra keys merged under the fixed ones);
   4xx/5xx, malformed JSON, bad response shapes, transport failure —
   each with the API key absent from every raised message; call-time env
   read.
-- `tests/test_briefing_generate.py` (21 tests): the orchestration and
+- `tests/test_briefing_generate.py` covers the orchestration and
   fallback matrix over a FakeSource — LLM success (completed row, full
   section order Headlines→Key figures→Overview→Statements→Availability→
   Limitations, ROUNDING_NOTE present), every warning path (banned
@@ -333,19 +215,17 @@ the rows. Output: `evidence/S16/live-demo-output.txt`.
   and fabricated-number win over frame-conflict), both document paths
   passing `check_prose`, foreign-country rejection, append-only runs,
   `record_run=False`, warning truncation, config warnings naming
-  variables not values, and the closed eight-reason warning vocabulary.
-- `tests/test_api_briefing.py` (9 tests): `POST /briefing` success and
-  fallback (200 with warning), unconfigured env, empty scope, unknown
-  country 404, bad-length iso3 422, `GET /briefing/{run_id}`
-  round-trip (prose not persisted), unknown run 404, two POSTs
-  appending two runs.
-- `tests/test_views.py` (43 tests): client POST body/path and the
+  variables not values, and the closed nine-reason warning vocabulary.
+- `tests/test_api_briefing.py` covers the free endpoint, the offline
+  simulator, empty scope, unknown or invalid country, run lookup,
+  retry handling and reservation ownership across connections.
+- `tests/test_views.py` covers client POST body/path and the
   nested briefing timeout, error text naming the method, GET run
   path, the D11 timeout-nesting invariant, and `briefing_highlights`
   (latest + consecutive prior selection with up/down/unchanged/None
   direction, no comparison across a gap, non-real and NULL-value rows
   skipped, deterministic sorted order, empty input → `[]`).
-- `tests/test_cloud_runtime.py` (7 tests): the secrets bridge —
+- `tests/test_cloud_runtime.py` covers the secrets bridge —
   values land verbatim, env-explicit wins, missing/raising secrets
   skip silently, non-str stringified, the bridged-key vocabulary,
   scheme normalization.

@@ -22,18 +22,24 @@ from macropulse.connectors.persist import PersistError, persist_raw_series
 
 def _fred_payload(observations: list[dict]) -> str:
     return json.dumps(
-        {"realtime_start": "2025-01-01", "realtime_end": "9999-12-31",
-         "observations": observations}
+        {
+            "realtime_start": "2025-01-01",
+            "realtime_end": "9999-12-31",
+            "observations": observations,
+        }
     )
 
 
 # --- Normal cases -----------------------------------------------------------
 
+
 def test_parse_normal_observations() -> None:
-    payload = _fred_payload([
-        {"date": "2024-01-01", "realtime_start": "2024-02-02", "value": "4.1"},
-        {"date": "2024-02-01", "realtime_start": "2024-03-02", "value": "4.2"},
-    ])
+    payload = _fred_payload(
+        [
+            {"date": "2024-01-01", "realtime_start": "2024-02-02", "value": "4.1"},
+            {"date": "2024-02-01", "realtime_start": "2024-03-02", "value": "4.2"},
+        ]
+    )
     points = parse_fred_observations(payload, "UNRATE")
     assert [p.value for p in points] == [4.1, 4.2]
     assert all(p.missing_reason is None for p in points)
@@ -60,9 +66,11 @@ def test_no_key_mode_preserves_missingness() -> None:
 
 
 def test_live_mode_via_mock_transport() -> None:
-    payload = _fred_payload([
-        {"date": "2024-01-01", "realtime_start": "2024-02-02", "value": "3.7"},
-    ])
+    payload = _fred_payload(
+        [
+            {"date": "2024-01-01", "realtime_start": "2024-02-02", "value": "3.7"},
+        ]
+    )
     captured: dict[str, str] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -70,9 +78,7 @@ def test_live_mode_via_mock_transport() -> None:
         captured["api_key"] = dict(request.url.params)["api_key"]
         return httpx.Response(200, text=payload)
 
-    conn = FredConnector(
-        api_key="test-key-123", transport=httpx.MockTransport(handler)
-    )
+    conn = FredConnector(api_key="test-key-123", transport=httpx.MockTransport(handler))
     assert conn.live is True
     series = conn.fetch_series("UNRATE")
     assert series.evidence_label == "real"
@@ -84,6 +90,7 @@ def test_live_mode_via_mock_transport() -> None:
 
 # --- Boundary cases ----------------------------------------------------------
 
+
 def test_date_window_filters_points() -> None:
     conn = FredConnector(api_key=None)
     from datetime import date
@@ -94,14 +101,22 @@ def test_date_window_filters_points() -> None:
         observation_end=date(2024, 4, 1),
     )
     assert [p.period.isoformat() for p in series.points] == [
-        "2024-02-01", "2024-03-01", "2024-04-01",
+        "2024-02-01",
+        "2024-03-01",
+        "2024-04-01",
     ]
 
 
 def test_fred_missing_marker_parsed_as_explicit_missing() -> None:
-    payload = _fred_payload([
-        {"date": "2024-01-01", "realtime_start": "2024-02-02", "value": FRED_MISSING_VALUE},
-    ])
+    payload = _fred_payload(
+        [
+            {
+                "date": "2024-01-01",
+                "realtime_start": "2024-02-02",
+                "value": FRED_MISSING_VALUE,
+            },
+        ]
+    )
     points = parse_fred_observations(payload, "UNRATE")
     assert points[0].value is None
     assert points[0].missing_reason == "fred_missing_value"
@@ -113,6 +128,7 @@ def test_empty_observations_list_is_valid() -> None:
 
 
 # --- Missing cases -----------------------------------------------------------
+
 
 def test_error_message_payload_raises() -> None:
     payload = json.dumps({"error_message": "The series does not exist."})
@@ -127,23 +143,28 @@ def test_missing_observations_key_raises() -> None:
 
 # --- Invalid cases -----------------------------------------------------------
 
+
 def test_malformed_json_raises() -> None:
     with pytest.raises(Exception, match="not valid JSON"):
         parse_fred_observations("<html>oops</html>", "UNRATE")
 
 
 def test_non_numeric_value_raises() -> None:
-    payload = _fred_payload([
-        {"date": "2024-01-01", "realtime_start": "2024-02-02", "value": "abc"},
-    ])
+    payload = _fred_payload(
+        [
+            {"date": "2024-01-01", "realtime_start": "2024-02-02", "value": "abc"},
+        ]
+    )
     with pytest.raises(Exception, match="non-numeric"):
         parse_fred_observations(payload, "UNRATE")
 
 
 def test_bad_date_raises() -> None:
-    payload = _fred_payload([
-        {"date": "not-a-date", "realtime_start": "2024-02-02", "value": "1.0"},
-    ])
+    payload = _fred_payload(
+        [
+            {"date": "not-a-date", "realtime_start": "2024-02-02", "value": "1.0"},
+        ]
+    )
     with pytest.raises(Exception, match="malformed observation"):
         parse_fred_observations(payload, "UNRATE")
 
@@ -158,9 +179,7 @@ def test_http_error_status_raises() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(503, text="unavailable")
 
-    conn = FredConnector(
-        api_key="test-key-123", transport=httpx.MockTransport(handler)
-    )
+    conn = FredConnector(api_key="test-key-123", transport=httpx.MockTransport(handler))
     with pytest.raises(Exception, match="HTTP 503"):
         conn.fetch_series("UNRATE")
 
@@ -174,10 +193,15 @@ def _seed(session, indicator_id="unemployment_rate"):
     session.merge(Country(iso3="USA", name="United States", rationale="benchmark"))
     session.merge(
         Indicator(
-            indicator_id=indicator_id, name="Unemployment rate",
-            module="traditional-indicators", unit="percent", frequency="annual",
-            seasonal_adjustment="varies", fallback_status="primary-and-fallback",
-            comparability_notes="n/a", limitations="n/a",
+            indicator_id=indicator_id,
+            name="Unemployment rate",
+            module="traditional-indicators",
+            unit="percent",
+            frequency="annual",
+            seasonal_adjustment="varies",
+            fallback_status="primary-and-fallback",
+            comparability_notes="n/a",
+            limitations="n/a",
         )
     )
     session.commit()
@@ -193,11 +217,17 @@ def test_persist_raw_series_writes_immutable_payloads(session) -> None:
     session.commit()
 
     assert len(rows) == 5
-    stored = session.query(RawObservation).filter_by(indicator_id="unemployment_rate").all()
+    stored = (
+        session.query(RawObservation).filter_by(indicator_id="unemployment_rate").all()
+    )
     assert len(stored) == 5
     payloads = [r.payload for r in stored]
     assert all(p["evidence_label"] == "mocked" for p in payloads)
-    assert all("raw_payload" in p for p in payloads)
+    assert all(p["raw_payload"] == series.raw_payload for p in payloads)
+    assert (
+        len({r.response_id for r in stored}) == 1 and stored[0].response_id is not None
+    )
+    assert all("raw_payload" not in r.point_metadata for r in stored)
     missing_rows = [r for r in stored if r.value is None]
     assert len(missing_rows) == 1
     assert missing_rows[0].payload["missing_reason"] == "fred_missing_value"
@@ -224,7 +254,11 @@ def test_persist_rejects_unknown_indicator(session) -> None:
 def test_fetched_point_is_missing_helper() -> None:
     from macropulse.connectors.persist import point_is_missing
 
-    assert point_is_missing(FetchedPoint(
-        period=__import__("datetime").date(2024, 1, 1), value=None,
-        missing_reason="x", vintage=__import__("datetime").date(2024, 1, 1),
-    ))
+    assert point_is_missing(
+        FetchedPoint(
+            period=__import__("datetime").date(2024, 1, 1),
+            value=None,
+            missing_reason="x",
+            vintage=__import__("datetime").date(2024, 1, 1),
+        )
+    )

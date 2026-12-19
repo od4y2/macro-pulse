@@ -6,10 +6,18 @@ normalization is S06's job.
 
 from __future__ import annotations
 
+import hashlib
+
 from sqlalchemy.orm import Session
 
-from macropulse.connectors.fred import FetchedPoint, FetchedSeries
-from macropulse.db.models import Country, Indicator, RawObservation, SourceCatalogEntry
+from macropulse.connectors.base import FetchedPoint, FetchedSeries
+from macropulse.db.models import (
+    Country,
+    Indicator,
+    RawObservation,
+    RawResponse,
+    SourceCatalogEntry,
+)
 
 
 class PersistError(RuntimeError):
@@ -58,6 +66,11 @@ def persist_raw_series(
         raise PersistError(f"country {series.country_iso3!r} not registered")
     source = _resolve_source(session, series, indicator_id)
 
+    response = RawResponse(
+        body=series.raw_payload,
+        sha256=hashlib.sha256(series.raw_payload.encode()).hexdigest(),
+        retrieved_at=series.retrieval_time,
+    )
     rows: list[RawObservation] = []
     for point in series.points:
         rows.append(
@@ -68,12 +81,12 @@ def persist_raw_series(
                 period=point.period,
                 value=point.value,
                 retrieved_at=series.retrieval_time,
-                payload={
+                response=response,
+                point_metadata={
                     "series_id": series.series_id,
                     "evidence_label": series.evidence_label,
                     "vintage": point.vintage.isoformat(),
                     "missing_reason": point.missing_reason,
-                    "raw_payload": series.raw_payload,
                 },
             )
         )

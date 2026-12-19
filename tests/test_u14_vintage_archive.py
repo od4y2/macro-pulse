@@ -307,18 +307,20 @@ def test_mixed_groups_incomplete_every_exclusion_named() -> None:
     assert latest.exclusions == ()
 
 
-def test_tiebreak_same_vintage_release_then_retrieval() -> None:
+def test_same_vintage_reingestion_preserves_value_or_refuses_conflict() -> None:
     early = _obs(22768.866, "2024-04-25", retrieval_time="2026-12-16T12:00:00Z")
-    late = _obs(99999.0, "2024-04-25", retrieval_time="2026-12-16T13:00:00Z")
+    late = _obs(22768.866, "2024-04-25", retrieval_time="2026-12-16T13:00:00Z")
     for obs in ([early, late], [late, early]):
         sel = _sel(obs, date(2024, 4, 25))
-        assert sel.selected_value == 99999.0
+        assert sel.selected_value == 22768.866
         assert sel.selected_row is late
     # release_time breaks the tie before retrieval_time (max by the tuple).
     rel_early = _obs(1.0, "2024-04-25", release_time="2024-04-25T00:00:00Z")
-    rel_late = _obs(2.0, "2024-04-25", release_time="2024-04-25T01:00:00Z")
+    rel_late = _obs(1.0, "2024-04-25", release_time="2024-04-25T01:00:00Z")
     for obs in ([rel_early, rel_late], [rel_late, rel_early]):
-        assert _sel(obs, date(2024, 4, 25)).selected_value == 2.0
+        assert _sel(obs, date(2024, 4, 25)).selected_row is rel_late
+    with pytest.raises(ValueError, match="Conflicting evidence"):
+        _sel([early, dict(late, value=99999.0)], date(2024, 4, 25))
 
 
 def test_selected_row_identity_full_dict_untouched() -> None:

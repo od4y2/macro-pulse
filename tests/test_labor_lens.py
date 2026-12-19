@@ -23,8 +23,11 @@ VINT = date(2024, 6, 1)
 
 def comp(indicator_id, period, value, reason=None, vintage=VINT):
     return Component(
-        indicator_id=indicator_id, period=period, value=value,
-        missing_reason=reason, vintage=vintage,
+        indicator_id=indicator_id,
+        period=period,
+        value=value,
+        missing_reason=reason,
+        vintage=vintage,
     )
 
 
@@ -156,8 +159,9 @@ def test_multiple_periods_rejected():
 def test_multiple_vintages_rejected():
     components = [
         comp("unemployment_rate", date(2023, 1, 1), 4.0, vintage=VINT),
-        comp("youth_unemployment_rate", date(2023, 1, 1), 9.0,
-             vintage=date(2025, 6, 1)),
+        comp(
+            "youth_unemployment_rate", date(2023, 1, 1), 9.0, vintage=date(2025, 6, 1)
+        ),
     ]
     with pytest.raises(LensError, match="multiple vintages"):
         build_profile(components, "USA")
@@ -200,9 +204,9 @@ def _profile(period, vintage, headline, youth):
 
 def test_divergence_revised_across_vintages():
     profiles = [
-        _profile(date(2023, 1, 1), date(2023, 6, 1), 4.0, 9.0),   # gap 5.0
-        _profile(date(2023, 1, 1), date(2024, 6, 1), 4.1, 9.3),   # gap 5.2
-        _profile(date(2024, 1, 1), date(2024, 6, 1), 3.8, 8.0),   # gap 4.2
+        _profile(date(2023, 1, 1), date(2023, 6, 1), 4.0, 9.0),  # gap 5.0
+        _profile(date(2023, 1, 1), date(2024, 6, 1), 4.1, 9.3),  # gap 5.2
+        _profile(date(2024, 1, 1), date(2024, 6, 1), 3.8, 8.0),  # gap 4.2
     ]
     out = divergence_by_vintage(profiles)
     assert out == {
@@ -215,9 +219,7 @@ def test_divergence_skips_profiles_without_gap():
     profiles = [
         _profile(date(2023, 1, 1), VINT, 4.0, 9.0),
         # headline missing -> no gap -> skipped, not imputed
-        build_profile(
-            [comp("youth_unemployment_rate", date(2023, 1, 1), 9.0)], "USA"
-        ),
+        build_profile([comp("youth_unemployment_rate", date(2023, 1, 1), 9.0)], "USA"),
     ]
     out = divergence_by_vintage(profiles)
     assert out == {date(2023, 1, 1): [pytest.approx(5.0)]}
@@ -255,18 +257,35 @@ def test_enrollment_is_reported_not_combined():
     # component with its own identity; no lens relationship consumes it
     # (composition vs welfare separation).
     p = SlackProfile(
-        country_iso3="USA", period=date(2023, 1, 1), vintage=VINT,
-        headline=4.0, youth=9.0, neet=12.0, enrollment=62.0,
+        country_iso3="USA",
+        period=date(2023, 1, 1),
+        vintage=VINT,
+        headline=4.0,
+        youth=9.0,
+        neet=12.0,
+        enrollment=62.0,
         missing_components=(),
     )
     # Only the three documented relationships exist on the profile.
     relationships = {
-        "youth_headline_gap", "youth_ratio", "neet_minus_unemployed",
+        "youth_headline_gap",
+        "youth_ratio",
+        "neet_minus_unemployed",
     }
     properties = {
-        name for name in dir(p) if not name.startswith("_") and name not in {
-            "country_iso3", "period", "vintage", "headline", "youth", "neet",
-            "enrollment", "missing_components",
+        name
+        for name in dir(p)
+        if not name.startswith("_")
+        and name
+        not in {
+            "country_iso3",
+            "period",
+            "vintage",
+            "headline",
+            "youth",
+            "neet",
+            "enrollment",
+            "missing_components",
         }
     }
     assert properties == relationships

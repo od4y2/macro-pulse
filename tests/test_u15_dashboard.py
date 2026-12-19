@@ -26,13 +26,9 @@ import json
 from pathlib import Path
 
 import httpx
-import pytest
-import streamlit as st
 from streamlit.testing.v1 import AppTest
+from support import dashboard
 
-import macropulse.views.client as client_mod
-import macropulse.views.fetch as fetch_mod
-from macropulse.views.client import QueryServiceClient
 from macropulse.views.gdp_levels import GDP_RELATIVE_GROWTH_NOTE
 from macropulse.views.international_rates import PILOT_NOTES
 
@@ -143,30 +139,7 @@ def _panel_rows() -> list[dict]:
     return rows
 
 
-@pytest.fixture
-def dash_env(monkeypatch):
-    import macropulse.cloud_runtime as cr
-
-    monkeypatch.setenv("MACROPULSE_API_URL", "http://test")
-    monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
-    monkeypatch.delenv("FRED_API_KEY", raising=False)
-    monkeypatch.setattr(cr, "boot", lambda: True)
-    st.cache_data.clear()
-
-    def install(handler) -> None:
-        class MockClient(QueryServiceClient):
-            def __init__(self, base_url: str = "http://test", **kw: object) -> None:
-                super().__init__(base_url, transport=httpx.MockTransport(handler), **kw)
-
-            @classmethod
-            def from_env(cls, **kw: object) -> MockClient:
-                return cls("http://test", **kw)
-
-        monkeypatch.setattr(client_mod, "QueryServiceClient", MockClient)
-        monkeypatch.setattr(fetch_mod, "QueryServiceClient", MockClient)
-
-    yield install
-    st.cache_data.clear()
+dash_env = dashboard.dash_env
 
 
 def _page(rows: list[dict], total: int) -> httpx.Response:

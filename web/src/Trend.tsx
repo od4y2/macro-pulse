@@ -1,0 +1,160 @@
+import { useLanguage } from './Language.tsx'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { closest, compactValue, suffix, dateLabel, metrics, monthOf, scale, segments, series, type Card, type Point, type Span } from './model.ts'
+
+function xLabels(points:Point[], width:number, frequency:string) {
+  const start = monthOf(points[0]), end = monthOf(points.at(-1)!)
+  if (start === end) return [start]
+  const count = Math.max(2, Math.floor(width / (frequency === 'annual' ? 49 : 79)))
+  const years = (end-start)/12
+  const step = [1,2,3,5,10,15,20,25,30,40,50,75,100].find(s => years/s <= count) ?? 100
+  const ticks = [start]
+  for (let t = start + step*12; t <= end - (end-start)/count * .84; t += step*12) ticks.push(t)
+  return [...ticks, end]
+}
+
+type TrendTools = {
+  describe:(point:Point)=>string
+  tip:(point:Point)=>ReactNode
+  comparison?:{cursor:number, move:(index:number)=>void, choose:(index:number)=>void}
+  mean?:number
+  extrema:Point[]
+  selected:Point[]
+  onEscape:()=>boolean
+}
+
+function mainTicks(first:number, last:number, width:number, frequency:string) {
+  if (first===last || width<=0) return [first]
+  const spacing = frequency==='annual' ? 42 : 70
+  const minimum = (last-first)*spacing/width
+  const step = [1,3,6,12,24,36,60,120,180,240,360,600,1200]
+    .find(step=>step>=minimum && step>=(frequency==='annual'?12:frequency==='quarterly'?3:1))
+  const ticks = [first]
+  if (step) {
+    for (let value=first+step;value<=last-minimum;value+=step) ticks.push(value)
+  }
+  return [...ticks,last]
+}
+
+export function Trend({card, range, small=false, tools, plotRef}: {card:Card, range:Span, small?:boolean, tools?:TrendTools, plotRef?:RefObject<HTMLDivElement|null>}) {
+  const {tr,zh}=useLanguage()
+  const localBox = useRef<HTMLDivElement>(null)
+  const box = plotRef ?? localBox
+  const id = useId()
+  const [{width:w,height:h},resize] = useState({width:0,height:0})
+  const [active, inspect] = useState<number|null>(null)
+  const {latest} = card
+  const points = series(card,range)
+  const hasObservations = Boolean(latest && points.length)
+  useLayoutEffect(() => {
+    const node = box.current
+    if (!node) return
+    const observer = new ResizeObserver(([e]) => resize(e.contentRect))
+    observer.observe(node)
+    return () => observer.disconnect()
+  },[box,hasObservations])
+  if (!latest || !points.length) return <div className="noData">{tr("No observations")}</div>
+  const isAnnual = latest.frequency === 'annual'
+  const groups = segments(points,latest.frequency)
+  const {min,max,ticks} = scale(points)
+  const first = monthOf(points[0]), last = monthOf(points.at(-1)!)
+  // Allow for signs, decimals and four-digit historical inflation on phones.
+  const marker=compactValue(latest.value,latest.value_display)+suffix(latest.unit)
+  const tickText=(t:number)=>(tools && Math.abs(t)>0 && Math.abs(t)<.001 ? t.toExponential(1) : compactValue(t,String(t)))+suffix(latest.unit)
+  const glyph = w < 360 ? 6.6 : 7.6
+  const left = small ? 3 : Math.max(w < 360 ? 34 : 40, ...ticks.map(t => 20+tickText(t).length*glyph))
+  const right = w - (small ? 4 : Math.max(w < 360 ? 45 : 56, 21+marker.length*glyph))
+  const bottom = h - (small ? 2 : 27), top = small ? 3 : 13
+  const x = (m:number) => first === last ? (left+right)/2 : left + (m-first)/(last-first)*(right-left)
+  const y = (v:number) => bottom - (v-min)/(max-min)*(bottom-top)
+  const color = metrics[card.indicator_id][small ? 'ink' : 'accent']
+  const lastX = x(monthOf(latest)), lastY = y(latest.value)
+  const comparison = tools?.comparison
+  const index = comparison?.cursor ?? active
+  const picked = index === null ? null : points[index]
+  const move = comparison?.move ?? inspect
+  const pointerIndex = (clientX:number, node:HTMLDivElement) => {
+    const fraction = (clientX-node.getBoundingClientRect().left-left)/(right-left)
+    return closest(points, first + fraction*(last-first))
+  }
+  const atX = picked ? x(monthOf(picked)) : 0
+  const atY = picked?.value == null ? bottom : y(picked.value)
+  const tickLabel = (month:number) => {
+    const date = new Date(Date.UTC(Math.floor((month-1)/12), (month-1)%12, 1))
+    return dateLabel(date.toISOString(),latest.frequency)
+  }
+  const describe = tools?.describe ?? ((p:Point) => tr(dateLabel(p.period,latest.frequency)) + ' · ' +
+      (p.value === null ? tr('No value') : compactValue(p.value) + suffix(latest.unit)))
+  const showLatest = !small && !picked
+  const radius = small ? 2.6 : 4.5
+  const dates = tools ? mainTicks(first,last,right-left,latest.frequency) : xLabels(points,right-left,latest.frequency)
+  return <div className={small ? 'spark' : tools ? 'plot interactivePlot' : 'plot'} ref={box} aria-hidden={small || undefined}
+    role={small ? undefined : 'slider'} tabIndex={small ? undefined : 0}
+    aria-label={small ? undefined : tr(card.title)+(zh?' · 用方向键查看观测值':' · use arrow keys to inspect observations')}
+    aria-valuemin={small ? undefined : 0} aria-valuemax={small ? undefined : points.length-1}
+    aria-valuenow={small ? undefined : index ?? points.length-1}
+    aria-valuetext={tr(small ? undefined : describe(picked ?? points.at(-1)!))}
+    onKeyDown={small ? undefined : e => {
+      if (e.key==='Escape' && (tools?.onEscape() || active!==null)) {
+        e.stopPropagation()
+        e.preventDefault()
+        inspect(null)
+      }
+      if (comparison && (e.key==='Enter' || e.key===' ')) {
+        e.preventDefault()
+        comparison.choose(comparison.cursor)
+        return
+      }
+      const i = index ?? points.length-1
+      const targets:Record<string,number> = {ArrowLeft:i-1,ArrowRight:i+1,ArrowUp:i+1,ArrowDown:i-1,Home:0,End:points.length-1}
+      if(!Object.hasOwn(targets,e.key)) return
+      e.preventDefault()
+      move(Math.max(0, Math.min(points.length-1,targets[e.key])))
+    }}
+    onPointerMove={small ? undefined : e => move(pointerIndex(e.clientX,e.currentTarget))}
+    onPointerDown={small ? undefined : e => move(pointerIndex(e.clientX,e.currentTarget))}
+    onClick={comparison ? e => comparison.choose(pointerIndex(e.clientX,e.currentTarget)) : undefined}
+    onBlur={()=>inspect(null)} onPointerCancel={()=>inspect(null)}
+    onPointerLeave={e=>{if(e.pointerType !== 'touch')inspect(null)}}
+    onFocus={e=>{if(!small && e.target.matches(':focus-visible'))inspect(points.length-1)}}>
+    {w > 12 && h > 10 && <svg width={w} height={h} aria-hidden="true">
+      <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor={color} stopOpacity={small ? .20 : .32}/>
+        <stop offset="100%" stopColor={color} stopOpacity=".015"/>
+      </linearGradient></defs>
+      {!small && ticks.map(t=><g key={t}>
+        <line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke={t===0?'#8295a9':'#405367'}
+          strokeOpacity={tools ? (t===0 ? .61 : .53) : (t===0 ? .85 : .73)} strokeDasharray={t===0?'':'3 5'}/>
+        <text x={left-9} y={y(t)+4} textAnchor="end">{tickText(t)}</text>
+      </g>)}
+      {!small && dates.map((m,i)=>
+        <text key={m} x={x(m)} y={h-5} textAnchor={!tools && !i && !isAnnual?'start':'middle'}>{tr(tickLabel(m))}</text>)}
+      {groups.map(group=>{
+        const pos = group.map(p=> [x(monthOf(p)), y(p.value)])
+        const line = 'M'+pos.join(' L')
+        return <g key={group[0].period}>
+          <path d={line+' L'+pos.at(-1)![0]+','+bottom+' L'+pos[0][0]+','+bottom+' Z'} fill={'url(#'+id+')'}/>
+          <path d={line} stroke={color} strokeWidth={small ? 1.9 : 2.8} fill="none" strokeLinejoin="round" strokeLinecap="round"/>
+          {(group.length===1 || (!small && points.length<=16)) && pos.map(([a,b],i)=>
+            <circle key={i} cx={a} cy={b} r={small ? 2 : 3.5} fill={small?color:'#12283d'} stroke={color} strokeWidth="2"/>)}
+        </g>
+      })}
+      {tools?.mean !== undefined && <line className="chartMeanLine" x1={left} x2={right} y1={y(tools.mean)} y2={y(tools.mean)}/>}
+      {tools?.extrema.map(p=>p.value!==null && p.period!==latest.period &&
+        <circle className="chartExtremeDot" key={p.period} cx={x(monthOf(p))} cy={y(p.value)} r="6.5"/>)}
+      {tools?.selected.map(p=>p.value!==null &&
+        <circle className="chartSelectedDot" key={p.period} cx={x(monthOf(p))} cy={y(p.value)} r="8"/>)}
+      {showLatest && <circle cx={lastX} cy={lastY} r="10" fill={color} opacity=".2"/>}
+      {(!tools || picked?.period!==latest.period) && <circle cx={lastX} cy={lastY} r={radius} fill={color}/>}
+      {showLatest && <text x={lastX+10} y={lastY+4} className="endLabel" style={{fill:color}}>{marker}</text>}
+      {picked && <>
+        <path d={'M'+atX+','+top+' V'+bottom} stroke="#bfd3e5" strokeDasharray="3 3"/>
+        {picked.value !== null && <circle cx={atX} cy={atY} r="5" fill={color} stroke="white" strokeWidth="2"/>}
+      </>}
+    </svg>}
+    {picked && (tools
+      ? <div className="tip chartTip" style={{left:Math.max(Math.min(113,w/2),Math.min(w-Math.min(113,w/2),atX)),
+        top:atY>h/2 ? atY-12 : atY+12, transform:atY>h/2 ? 'translate(-50%,-100%)' : undefined}}>{tools.tip(picked)}</div>
+      : <div className="tip" style={{left:Math.max(74,Math.min(w-74,atX)),top:atY>56 ? atY-47 : atY+15}}>{tr(describe(picked))}</div>)}
+  </div>
+}

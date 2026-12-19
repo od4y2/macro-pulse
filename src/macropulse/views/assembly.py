@@ -26,9 +26,16 @@ Governance carried into display structures:
 
 from __future__ import annotations
 
+import json
 from itertools import pairwise
 
+from macropulse.analysis.vintage import (
+    VintageConflictError,
+    latest_by_indicator,
+    resolve_latest,
+)
 from macropulse.briefing.claims import consecutive_periods
+from macropulse.selection import source_of
 
 MISSING = "missing"
 
@@ -49,6 +56,7 @@ def country_view_rows(observations: list[dict]) -> list[dict]:
     indicator, then period; every provenance field the service serves is
     carried through to a column.
     """
+    observations = latest_by_indicator(observations)
     rows = [
         {
             "indicator_id": o["indicator_id"],
@@ -79,27 +87,45 @@ def provenance_rows(observations: list[dict]) -> list[dict]:
     replaced it. The latest vintage per period is flagged - the flag is
     computed by period, not by row order.
     """
-    newest_by_period: dict[str, str] = {}
-    for o in observations:
-        p = o["period"]
-        if p not in newest_by_period or o["vintage"] > newest_by_period[p]:
-            newest_by_period[p] = o["vintage"]
-    rows = [
-        {
-            "period": o["period"],
-            "vintage": o["vintage"],
-            "value": _fmt_value(o["value"], o["missing_reason"]),
-            "is_latest_vintage": o["vintage"] == newest_by_period[o["period"]],
-            "quality_grade": o["quality_grade"],
-            "evidence_label": o["evidence_label"],
-            "source": f"{o['source']['system']} · {o['source']['code']}",
-            "release_time": o["release_time"],
-            "retrieval_time": o["retrieval_time"],
-            "missing_reason": o["missing_reason"] or "",
-        }
-        for o in observations
-    ]
-    rows.sort(key=lambda r: (r["period"], r["vintage"]))
+    show_roles = len({source_of(o) for o in observations}) > 1
+    groups: dict[tuple, list[dict]] = {}
+    for row in observations:
+        key = (row["country_iso3"], row["indicator_id"], row["period"], source_of(row))
+        groups.setdefault(key, []).append(row)
+    rows = []
+    for key in sorted(groups):
+        members = groups[key]
+        conflict = None
+        try:
+            latest = next(iter(resolve_latest(members).values()))
+        except VintageConflictError as exc:
+            conflict = exc.reason
+            latest = None
+        for o in sorted(
+            members,
+            key=lambda row: (
+                row["vintage"],
+                json.dumps(row, sort_keys=True, default=str),
+            ),
+        ):
+            rows.append(
+                {
+                    "period": o["period"],
+                    "vintage": o["vintage"],
+                    "value": _fmt_value(o["value"], o["missing_reason"]),
+                    "is_latest_vintage": o == latest,
+                    **({"conflict_reason": conflict} if conflict else {}),
+                    "quality_grade": o["quality_grade"],
+                    "evidence_label": o["evidence_label"],
+                    "source": " · ".join(
+                        source_of(o) if show_roles else source_of(o)[:2]
+                    ),
+                    "release_time": o["release_time"],
+                    "retrieval_time": o["retrieval_time"],
+                    "missing_reason": o["missing_reason"] or "",
+                }
+            )
+    rows.sort(key=lambda r: (r["period"], r["vintage"], r["source"]))
     return rows
 
 
@@ -112,6 +138,7 @@ def comparison_matrix(observations: list[dict], country_order: list[str]) -> lis
     row carries one) - never blank, never zero. Countries outside
     ``country_order`` are ignored.
     """
+    observations = latest_by_indicator(observations)
     values: dict[tuple[str, str], dict] = {}
     for o in observations:
         values[(o["period"], o["country_iso3"])] = o
@@ -139,6 +166,7 @@ def chart_traces(observations: list[dict], country_order: list[str]) -> list[dic
     label, quality grade, missing reason) - so chart tooltips show the
     same provenance the tables do (S15).
     """
+    observations = latest_by_indicator(observations)
     by_country: dict[str, list[dict]] = {c: [] for c in country_order}
     for o in observations:
         by_country.setdefault(o["country_iso3"], []).append(o)
@@ -248,6 +276,7 @@ def briefing_highlights(observations: list[dict]) -> list[dict]:
     zero-filled, computed, or imputed. Sorted by indicator_id -
     deterministic, never merit-based.
     """
+    observations = latest_by_indicator(observations)
     usable = [
         o
         for o in observations
@@ -311,6 +340,7 @@ def coverage_counts(observations: list[dict], country_order: list[str]) -> list[
     count, not a coverage judgment - S09's gate thresholds are not
     applied here.
     """
+    observations = latest_by_indicator(observations)
     periods = sorted({o["period"] for o in observations})
     period_set = set(periods)
     observed_by_country: dict[str, set[str]] = {c: set() for c in country_order}
@@ -509,6 +539,7 @@ def common_observed_periods(
     honestly: it is never silently dropped from the comparison. Empty
     ``country_order`` yields [] (no selection, no common period).
     """
+    observations = latest_by_indicator(observations)
     if not country_order:
         return []
     observed_by_country: dict[str, set[str]] = {c: set() for c in country_order}
@@ -542,6 +573,7 @@ def latest_observed_by_country(
     observed row maps to None (never a fabricated row). The row is the
     served record itself - every provenance field travels untouched.
     """
+    observations = latest_by_indicator(observations)
     latest: dict[str, dict | None] = {c: None for c in country_order}
     for o in observations:
         country = o["country_iso3"]
@@ -583,6 +615,7 @@ def common_period_bars(
     rows for one country/period the max vintage wins (the same
     latest-vintage tie-break as ``latest_observed_by_country``).
     """
+    observations = latest_by_indicator(observations)
     by_country: dict[str, dict] = {}
     for o in observations:
         if o["period"] != period or o["value"] is None:
@@ -623,6 +656,7 @@ def heatmap_matrix(observations: list[dict], country_order: list[str]) -> dict:
     mislead). Row-less countries keep their (all-missing) row. Empty
     input: periods [], one empty z/cells list per country.
     """
+    observations = latest_by_indicator(observations)
     values: dict[tuple[str, str], dict] = {}
     for o in observations:
         values[(o["period"], o["country_iso3"])] = o

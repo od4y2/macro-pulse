@@ -38,3 +38,12 @@ borderColor = "#D8DEE7"
 [server]
 # Charts and tables carry data; keep the header clean for the wide layout.
 headless = true
+
+fileWatcherType = "none"
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

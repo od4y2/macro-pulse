@@ -33,8 +33,6 @@ from types import SimpleNamespace
 import pytest
 
 import macropulse.views.charts as charts_mod
-import macropulse.views.labels as labels_mod
-import macropulse.views.summary as summary_mod
 from macropulse.views import regression
 from macropulse.views.charts import (
     COMPARISON_VIEWS,
@@ -348,11 +346,6 @@ def test_add_fit_line_signature_and_all() -> None:
     assert list(params) == ["fig", "fit", "x_values", "name"]
     assert params["name"].kind is inspect.Parameter.KEYWORD_ONLY
     assert params["name"].default == "OLS fit"
-
-
-def test_charts_module_does_not_import_streamlit() -> None:
-    src = inspect.getsource(charts_mod)
-    assert "import streamlit" not in src
 
 
 # --- phase 1: scatter_chart UNCHANGED re-pin (U07) ------------------------------
@@ -691,13 +684,6 @@ def test_window_comparison_summary_no_windows() -> None:
     assert lines[0] == SUMMARY_PREAMBLE
     assert "- **No windows** — no window fits to compare." in lines
     assert lines[-1] == WINDOW_NOTE
-
-
-def test_summary_and_labels_modules_component_free() -> None:
-    for mod in (summary_mod, labels_mod):
-        src = inspect.getsource(mod)
-        assert "import streamlit" not in src
-        assert "import plotly" not in src
 
 
 def test_regression_module_is_pure() -> None:

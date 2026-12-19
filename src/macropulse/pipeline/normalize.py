@@ -36,7 +36,12 @@ from datetime import UTC, date
 from itertools import pairwise
 from statistics import median
 
-from macropulse.catalog import CATALOG, FREQUENCIES, SEASONAL_ADJUSTMENTS
+from macropulse.catalog import (
+    CATALOG,
+    FREQUENCIES,
+    SEASONAL_ADJUSTMENTS,
+    SOURCE_SYSTEMS,
+)
 from macropulse.connectors.base import FetchedPoint, FetchedSeries
 from macropulse.scope import EVIDENCE_LABELS
 
@@ -112,6 +117,46 @@ def _catalog_indicator(indicator_id: str):
     raise NormalizationError(f"indicator {indicator_id!r} is not in the catalog")
 
 
+# Subannual exceptions to the primary catalog grid. No resampling here.
+_FRED_FALLBACKS = {
+    ("gdp_real_growth", "DEU", "CLVMNACSCAB1GQDE"): "quarterly",
+    ("unemployment_rate", "USA", "UNRATE"): "monthly",
+    ("cpi_inflation", "USA", "CPIAUCSL"): "monthly",
+}
+_GRID_MONTHS = {name: gap for gap, name in _FREQUENCY_BY_GAP.items()}
+
+
+def _checked_frequency(series: FetchedSeries, indicator, explicit: str | None) -> str:
+    if not series.points:
+        raise NormalizationError(f"empty series for {indicator.indicator_id}")
+    if explicit is not None and explicit not in FREQUENCIES:
+        raise NormalizationError(f"invalid frequency {explicit!r}")
+    frequency = explicit or infer_frequency(list(series.points))
+    key = (indicator.indicator_id, series.country_iso3, series.series_id)
+    allowed = {indicator.frequency}
+    if series.system == "fred":
+        if key in _FRED_FALLBACKS:
+            allowed.add(_FRED_FALLBACKS[key])
+        # Preserve S06's explicit quarterly override only for this US feed.
+        if explicit and key == ("gdp_real_growth", "USA", "A191RL1Q225SBEA"):
+            allowed.add("quarterly")
+    context = f"{indicator.indicator_id} {series.system}/{series.series_id} {series.country_iso3}"
+    if frequency not in allowed:
+        raise NormalizationError(
+            f"frequency mismatch for {context}: got {frequency}, allowed {sorted(allowed)}"
+        )
+    # A median can conceal a single off-grid period. Sparse surveys and
+    # vintage chains may skip or repeat periods, but must stay on-grid.
+    step = _GRID_MONTHS[frequency]
+    for point in series.points:
+        period = point.period
+        if period.day != 1 or (period.month - 1) % step:
+            raise NormalizationError(
+                f"frequency mismatch for {context}: {period} off {frequency} grid"
+            )
+    return frequency
+
+
 def normalize_series(
     series: FetchedSeries,
     indicator_id: str,
@@ -134,17 +179,12 @@ def normalize_series(
     if seasonal_adjustment is None:
         seasonal_adjustment = indicator.seasonal_adjustment
     if seasonal_adjustment not in SEASONAL_ADJUSTMENTS:
-        raise NormalizationError(
-            f"invalid seasonal_adjustment {seasonal_adjustment!r}"
-        )
-    if frequency is None:
-        frequency = infer_frequency(list(series.points))
-    elif frequency not in FREQUENCIES:
-        raise NormalizationError(f"invalid frequency {frequency!r}")
+        raise NormalizationError(f"invalid seasonal_adjustment {seasonal_adjustment!r}")
+    if series.system not in SOURCE_SYSTEMS:
+        raise NormalizationError("unknown source system")
+    frequency = _checked_frequency(series, indicator, frequency)
     if series.evidence_label not in EVIDENCE_LABELS:
-        raise NormalizationError(
-            f"invalid evidence label {series.evidence_label!r}"
-        )
+        raise NormalizationError(f"invalid evidence label {series.evidence_label!r}")
 
     seen: set[tuple[date, date]] = set()
     records: list[NormalizedRecord] = []

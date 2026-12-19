@@ -18,13 +18,9 @@ from datetime import date
 from pathlib import Path
 
 import httpx
-import pytest
-import streamlit as st
 from streamlit.testing.v1 import AppTest
+from support import dashboard
 
-import macropulse.views.client as client_mod
-import macropulse.views.fetch as fetch_mod
-from macropulse.views.client import QueryServiceClient
 from macropulse.views.labels import (
     ARCHIVE_VIEW_NOTE,
     CONFIRMED_RELEASE_NOTE,
@@ -145,31 +141,7 @@ def _handler(rows: list[dict], indicator_id: str = INDICATOR):
     return handler
 
 
-@pytest.fixture
-def dash_env(monkeypatch):
-    """No-op the cloud bootstrap and install a mocked service (U02 pattern)."""
-    import macropulse.cloud_runtime as cr
-
-    monkeypatch.setenv("MACROPULSE_API_URL", "http://test")
-    monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
-    monkeypatch.delenv("FRED_API_KEY", raising=False)
-    monkeypatch.setattr(cr, "boot", lambda: True)
-    st.cache_data.clear()
-
-    def install(handler) -> None:
-        class MockClient(QueryServiceClient):
-            def __init__(self, base_url: str = "http://test", **kw: object) -> None:
-                super().__init__(base_url, transport=httpx.MockTransport(handler), **kw)
-
-            @classmethod
-            def from_env(cls, **kw: object) -> MockClient:
-                return cls("http://test", **kw)
-
-        monkeypatch.setattr(client_mod, "QueryServiceClient", MockClient)
-        monkeypatch.setattr(fetch_mod, "QueryServiceClient", MockClient)
-
-    yield install
-    st.cache_data.clear()
+dash_env = dashboard.dash_env
 
 
 def _caption_text(at: AppTest) -> str:

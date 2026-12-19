@@ -43,6 +43,7 @@ Key verified findings (never paper over them):
 
 from __future__ import annotations
 
+from macropulse.catalog import ISO3_TO_REF_AREA
 from macropulse.scope import COUNTRIES
 
 # Closed convention vocabulary. end_of_period (month-end) and monthly_average
@@ -678,8 +679,6 @@ def validate_rate_definitions() -> list[str]:
     >= 2 COMPLETE non-US definitions, and the DEU euro-area jurisdiction +
     discontinuation gap.
     """
-    from macropulse.connectors.bis import ISO3_TO_REF_AREA  # lazy: keep views light
-
     problems: list[str] = []
     if set(RATE_DEFINITIONS) != set(_PANEL_ORDER):
         problems.append("registry keys must be exactly the 10 panel ISO3 codes")

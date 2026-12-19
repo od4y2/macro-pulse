@@ -25,6 +25,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -125,6 +126,18 @@ class ReleaseCalendarEntry(Base):
     )
 
 
+class RawResponse(Base):
+    """One immutable provider response per retrieval, including page boundaries."""
+
+    __tablename__ = "raw_responses"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    retrieved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+
+
 class RawObservation(Base):
     """As-retrieved payload; never mutated, never shown as normalized data."""
 
@@ -147,7 +160,24 @@ class RawObservation(Base):
     retrieved_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
-    payload: Mapped[dict] = mapped_column(JSON, nullable=False)  # raw provider response
+    point_metadata: Mapped[dict] = mapped_column("payload", JSON, nullable=False)
+    response_id: Mapped[int | None] = mapped_column(
+        ForeignKey("raw_responses.id"), index=True
+    )
+    response: Mapped[RawResponse | None] = relationship(lazy="selectin")
+
+    @property
+    def payload(self) -> dict:
+        """Legacy callers see the original payload through either storage format."""
+        if self.response_id is None:
+            return self.point_metadata
+        if self.response is None or self.retrieved_at != self.response.retrieved_at:
+            raise ValueError("Invalid raw response reference")
+        return {**self.point_metadata, "raw_payload": self.response.body}
+
+    @payload.setter
+    def payload(self, metadata: dict) -> None:
+        self.point_metadata = metadata
 
     source = relationship("SourceCatalogEntry")
 
@@ -217,6 +247,7 @@ class DerivedMetric(Base):
     )
     period: Mapped[date] = mapped_column(Date, nullable=False)
     value: Mapped[float] = mapped_column(Numeric, nullable=False)
+    published: Mapped[bool] = mapped_column(server_default="true", nullable=False)
     formula_ref: Mapped[str] = mapped_column(String(128), nullable=False)
     inputs: Mapped[dict] = mapped_column(JSON, nullable=False)  # input observation ids
     created_at: Mapped[datetime] = mapped_column(
@@ -233,6 +264,21 @@ class DerivedMetric(Base):
     )
 
 
+class MetricPublication(Base):
+    """Append-only changes to a published point, independent of current row IDs."""
+
+    __tablename__ = "metric_publications"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    metric_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    country_iso3: Mapped[str] = mapped_column(String(3), nullable=False)
+    period: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class MetricVersion(Base):
     __tablename__ = "metric_versions"
 
@@ -240,7 +286,7 @@ class MetricVersion(Base):
     metric_id: Mapped[int] = mapped_column(
         ForeignKey("derived_metrics.id"), nullable=False
     )
-    version: Mapped[int] = mapped_column(String(32), nullable=False)
+    version: Mapped[str] = mapped_column(String(32), nullable=False)
     definition: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -263,6 +309,29 @@ class DataQualityFlag(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     flagged_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class GenerationReservation(Base):
+    """Offline, fixed-cost model reservations. No credentials or provider bodies."""
+
+    __tablename__ = "generation_reservations"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    principal: Mapped[str] = mapped_column(String(128))
+    request_key: Mapped[str] = mapped_column(String(128))
+    digest: Mapped[str] = mapped_column(String(64))
+    state: Mapped[str] = mapped_column(String(16))
+    units: Mapped[int] = mapped_column()
+    result: Mapped[dict | None] = mapped_column(JSON)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    __table_args__ = (
+        UniqueConstraint("principal", "request_key", name="uq_generation_request"),
+        CheckConstraint(
+            "units >= 0 AND state IN ('reserved','unknown','completed','released','charged')",
+            name="ck_generation_state",
+        ),
     )
 
 
@@ -296,6 +365,17 @@ class BriefingClaim(Base):
     validated: Mapped[bool] = mapped_column(nullable=False, default=False)
 
     run = relationship("BriefingRun", back_populates="claims")
+
+
+class RefreshLease(Base):
+    """Monotonic fencing token for the cross-transaction refresh writer."""
+
+    __tablename__ = "refresh_lease"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    epoch: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
 
 
 class RefreshRun(Base):
@@ -375,3 +455,21 @@ class VintageImportBatch(Base):
     __table_args__ = (
         UniqueConstraint("batch_key", name="uq_vintage_import_batch_key"),
     )
+
+
+class DatasetGeneration(Base):
+    __tablename__ = "dataset_generation"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    generation: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    namespace: Mapped[str] = mapped_column(String(36), nullable=False)
+
+
+@event.listens_for(Base.metadata, "after_create")
+def _install_revision(_metadata, connection, **kwargs):
+    if (
+        connection.dialect.name == "postgresql"
+        and DatasetGeneration.__table__ in kwargs["tables"]
+    ):
+        from macropulse.db.revision import install_v1
+
+        install_v1(connection.execute)

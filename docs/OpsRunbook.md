@@ -1,7 +1,24 @@
 # Operations Runbook (S17, 2026-09-10)
 
+## Current maintenance checks
+
+- Use `python -m pytest --postgres -q` for the full suite. It needs a local
+  Docker daemon, a cached `postgres:16-alpine` image, and no `PGSERVICE` or
+  `MACROPULSE_TEST_DB_URL`. Plain pytest skips database integration tests.
+- The application prefers `NEON_DATABASE_URL`. Online Alembic commands stop if
+  it differs from the migration URL (`DATABASE_URL` or the ini default).
+  For local work, unset the managed URL and verify the local target first.
+- Both modes of the U14/U15 rollback scripts **commit changes**. Restore a
+  disposable copy first. The only accepted names are `macropulse_u14_restore`
+  or `macropulse_u15_restore` for rollback and `macropulse_u14_refuse` or
+  `macropulse_u15_refuse` for refusal, matching the script. Use an explicit
+  loopback host and port with no URL query parameters, service or host override.
+  A matching name cannot establish that the copy is disposable.
+- Commands in the dated rehearsal sections record historical runs.
+  See the [architecture review](ArchitectureReview.md) for current verification.
+
 The scheduled-refresh layer is `src/macropulse/ops/`. Everything here is in
-code and tests (`tests/test_ops.py`, 46 tests); this page is the operator's
+code and tests (`tests/test_ops.py`); this page is the operator's
 map, not a second source of truth.
 
 ## Run modes
@@ -16,10 +33,8 @@ defect, E01).
 | Daemon | `PYTHONPATH=src python -m macropulse.ops.refresh --daemon` | Stdlib scheduler loop: one cycle at startup, then daily at 06:00 UTC |
 | Dry run | `--dry-run` | Prints the planned series; touches no data, writes no run row |
 
-Exit codes: `0` succeeded, `1` partial (some series failed), `2` failed
-(all series failed, or the plan was empty). Cron/systemd should alert on
-non-zero; a partial run is still a run that mostly worked — read
-`refresh_runs.error` and the per-series outcomes before retrying.
+A one-shot refresh exits with `0` on success, `1` for partial success, `2` for failure or an empty plan, and `3` when a refresh lease is active. The daemon skips a busy cycle. Inspect `refresh_runs.error` and the per-series outcomes before retrying. A busy attempt does not create a run or interrupt the owner.
+
 
 Example cron entry (daily 06:10 UTC, key sourced from a root-only file;
 log captured by cron to the same JSONL file the CLI writes):
@@ -28,9 +43,7 @@ log captured by cron to the same JSONL file the CLI writes):
 10 6 * * * cd /path/to/macro-pulse && FRED_API_KEY=$(grep '^FRED_API_KEY=' /path/to/.env.local | cut -d= -f2) PYTHONPATH=src .venv/bin/python -m macropulse.ops.refresh --trigger scheduled >> logs/refresh.jsonl 2>&1
 ```
 
-Do NOT run the daemon and the cron entry together — one scheduler per
-database (the layer is single-host, in-process; nothing arbitrates two
-concurrent refreshes beyond the audit rows they both write).
+Use one scheduler per database. All writers must run the same lease-aware code before enabling overlapping manual and scheduled attempts. A 15-minute lease is renewed in each database transaction. A stalled or expired worker loses permission to write. A later run can take over after expiry. Check the lease and run history before intervening. The lease covers refresh only. Imports and release sweeps have separate transaction scopes.
 
 **Schedule disclaimer**: 06:00 UTC is a POLLING convention — a time we
 chose to check providers — not a claim about when providers release
@@ -189,10 +202,9 @@ PYTHONPATH=src MACROPULSE_API_URL=http://127.0.0.1:8000 \
   (`views/client.py` `DEFAULT_BASE_URL`); `MACROPULSE_API_URL` overrides
   it (`QueryServiceClient.from_env`). The explicit export above is the
   recorded convention.
-- `macropulse.cloud_runtime.boot()` (imported by `app/dashboard.py`) is
-  dev-safe: it identity-probes `GET /health` and REUSES an already
-  listening standalone service; the in-process service thread is for
-  single-process cloud hosts only (S19 decision).
+- Setting `MACROPULSE_API_URL` skips local service startup. Otherwise,
+  `macropulse.cloud_runtime.boot()` checks `GET /health` for a compatible
+  service before starting an in-process API.
 - RESTART the :8130 Streamlit process after any dashboard/view-module
   change — Streamlit caches imported modules (U09/U10/U11 reuse notes).
   The uvicorn :8000 process needs no restart for view-layer changes.
@@ -205,7 +217,7 @@ env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=src \
   ~/venvs/mp-dev/bin/python -m macropulse.smoke
 # → MacroPulse query service smoke test passed: {'status': 'ok', 'data_mode': 'database'}
 
-# full suite (--ignore-glob excludes gitignored Finder duplicates
+# historical test command (--ignore-glob excludes gitignored Finder duplicates
 # 'tests/test_* 2.py' — 20 were present at U01, none remain in tests/ at
 # U12; the flag is kept as the recorded convention)
 env -u NEON_DATABASE_URL -u FRED_API_KEY PYTHONPATH=src \
@@ -225,7 +237,7 @@ visible and NEVER clicked in every session
 
 ### First-visit journey
 
-Tab bar order (`app/dashboard.py`): **Overview · Country view ·
+Tab bar order (`src/macropulse/dashboard/navigation.py`): **Overview · Country view ·
 Comparison view · Research lab · Provenance view · AI briefing**. The
 healthy journey walks them in that order; Replay lives INSIDE the
 Provenance tab, not as a separate tab.
@@ -270,12 +282,10 @@ Provenance tab, not as a separate tab.
    UNCHANGED S16 engine. On the dev DB the honest empty state shows
    ("No briefing generated yet … nothing here is cached or replayed").
 
-**Paid boundary.** "Generate briefing" is PAID: one explicit click
-triggers AT MOST ONE `POST /briefing` (never retried, never cache-
-wrapped — U02 pins). It is NEVER clicked during smoke. Navigation and
-the Overview preview issue ZERO paid calls; the deterministic template
-generator is the no-key default (S16), recorded honestly as
-`deterministic-template`.
+**Briefing boundary.** In the integrated service, the public button
+requests one free template. No automatic retry is made. Automated checks
+use an isolated simulator only. Historical test references below describe
+earlier releases.
 
 ### Non-destructive rollback rehearsal (U12)
 

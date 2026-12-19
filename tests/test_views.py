@@ -182,11 +182,9 @@ def test_client_briefing_run_gets_path() -> None:
 
 
 def test_client_briefing_timeout_nesting_holds() -> None:
-    # D11 invariant: the LLM default (240 s) < client briefing timeout
-    # (300 s); ordinary GETs keep the short default.
-    from macropulse.briefing import LLM_TIMEOUT_SECONDS
+    from macropulse.briefing import LLM_TIMEOUT_MAX, LLM_TIMEOUT_SECONDS
 
-    assert LLM_TIMEOUT_SECONDS < BRIEFING_TIMEOUT
+    assert LLM_TIMEOUT_SECONDS <= LLM_TIMEOUT_MAX < BRIEFING_TIMEOUT
     assert REQUEST_TIMEOUT < BRIEFING_TIMEOUT
 
 
@@ -309,6 +307,16 @@ def test_provenance_rows_show_vintage_chain_and_flag_latest() -> None:
     assert latest_2023["value"] == repr(2.9)
     assert superseded_2023["is_latest_vintage"] is False
     assert rows[0]["is_latest_vintage"] is True  # sole vintage is latest
+
+
+def test_each_logical_source_has_its_own_latest_vintage():
+    first = obs(vintage="2024-01-26")
+    other = dict(
+        first, vintage="2024-02-26", source={**first["source"], "role": "fallback"}
+    )
+    rows = provenance_rows([first, other])
+    assert all(r["is_latest_vintage"] for r in rows)
+    assert len({r["source"] for r in rows}) == 2
 
 
 def test_provenance_rows_empty_input() -> None:

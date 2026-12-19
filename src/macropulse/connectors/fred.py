@@ -36,6 +36,7 @@ from macropulse.connectors.base import (
     FetchedSeries,
     http_error,
 )
+from macropulse.connectors.pages import observations
 
 FRED_BASE_URL = "https://api.stlouisfed.org/fred/series/observations"
 
@@ -214,17 +215,21 @@ class FredConnector:
             # first scheduled refresh, 2026-09-10 - recorded as fetch_failed
             # in refresh_runs runs 1-3 before this fix).
             with httpx.Client(transport=self._transport, timeout=60.0) as client:
-                response = client.get(self._base_url, params=params)
-            if response.status_code != 200:
-                raise http_error(response.status_code, "FRED", series_id)
-            payload = response.text
+                points, payload = observations(
+                    client,
+                    self._base_url,
+                    params,
+                    "FRED",
+                    series_id,
+                    parse_fred_observations,
+                )
             label = "real"
         else:
             # Deterministic no-key mode: same parser, canned payload.
             payload = json.dumps(NO_KEY_FIXTURE)
             label = "mocked"
 
-        points = parse_fred_observations(payload, series_id)
+            points = parse_fred_observations(payload, series_id)
         if observation_start is not None:
             points = [p for p in points if p.period >= observation_start]
         if observation_end is not None:

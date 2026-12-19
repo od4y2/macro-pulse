@@ -519,13 +519,12 @@ def test_bases_duplicate_newer_null_or_negative_excludes_period() -> None:
             assert eligible_common_bases(rows, ["USA"]) == ["2024-01-01"]
 
 
-def test_bases_duplicate_equal_vintage_first_wins() -> None:
-    # Mirrors latest_observed_by_country: strict > on vintage, so on a tie
-    # the first-served row wins (both input orders pinned).
+def test_conflicting_equal_vintage_is_order_independent() -> None:
     first = obs(period="2011-01-01", value=5.0, vintage="2026-01-25")
     second = obs(period="2011-01-01", value=9.0, vintage="2026-01-25")
-    assert base_values([first, second], ["USA"], "2011-01-01") == {"USA": 5.0}
-    assert base_values([second, first], ["USA"], "2011-01-01") == {"USA": 9.0}
+    for rows in ([first, second], [second, first]):
+        with pytest.raises(ValueError, match="conflicting observations"):
+            base_values(rows, ["USA"], "2011-01-01")
 
 
 # --- base_values -------------------------------------------------------------------
@@ -914,13 +913,13 @@ def test_traces_dense_with_gap_structure_invariant() -> None:
     )
 
 
-def test_traces_unit_is_first_served_rows_unit() -> None:
+def test_traces_reject_incompatible_units() -> None:
     rows = [
         obs(period="2024-01-01", value=100.0, unit="u_late"),
         obs(period="2011-01-01", value=80.0, unit="u_early"),
     ]
-    traces = indexed_chart_traces(rows, ["USA"], BASE)
-    assert traces[0]["unit"] == "u_early"  # earliest served row, mirrors chart_traces
+    with pytest.raises(ValueError, match="inconsistent unit"):
+        indexed_chart_traces(rows, ["USA"], BASE)
 
 
 def test_traces_follow_country_order_and_ignore_outside() -> None:
@@ -1470,18 +1469,18 @@ def test_indexing_module_does_not_import_streamlit_or_plotly() -> None:
 
 
 def test_indexing_builders_do_not_mutate_inputs() -> None:
-    rows = real_pin_rows() + internet_rows() + export_fixture()
-    order = ["BRA", "CHN", "DEU"]
-    rows_before = copy.deepcopy(rows)
-    order_before = order[:]
-    eligible_common_bases(rows, order)
-    base_values(rows, order, BASE)
-    indexed_series(rows, order, BASE)
-    indexed_chart_traces(rows, order, BASE)
-    indexed_matrix_rows(rows, order, BASE)
-    indexed_export_csv(rows, order, BASE, "account_ownership_pct")
-    assert rows == rows_before
-    assert order == order_before
+    for rows in (real_pin_rows(), internet_rows(), export_fixture()):
+        order = sorted({row["country_iso3"] for row in rows})
+        rows_before = copy.deepcopy(rows)
+        order_before = order[:]
+        base = eligible_common_bases(rows, order)[0]
+        base_values(rows, order, base)
+        indexed_series(rows, order, base)
+        indexed_chart_traces(rows, order, base)
+        indexed_matrix_rows(rows, order, base)
+        indexed_export_csv(rows, order, base, rows[0]["indicator_id"])
+        assert rows == rows_before
+        assert order == order_before
 
 
 def test_indexing_outputs_reproducible() -> None:

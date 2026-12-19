@@ -15,38 +15,35 @@ does the derived layer hold for them?
   path. Window is in frequency steps; the metric key names it
   (``{indicator_id}.robust_z{window}``), matching the S18 convention.
 
-Idempotency: derived identity is (metric_key, country, period)
-(``uq_metric_identity``), so a re-run can never store a second value for
-the same point. A recomputed value that matches the stored one is skipped
-(``derived_unchanged``). One that differs - its inputs were revised since
-the last derive - REPLACES the stored row (delete + re-insert through the
-same governed writer; ``metric_versions`` cascade) and is counted as
-``derived_replaced``. The derived layer is a materialization of the
-normalized layer; observed data is never touched by this module.
+A committed evaluation updates current visibility and appends the
+logical input versions to history. Unassessed legacy records keep their
+prior visibility until the first sweep of their exact series and window.
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from typing import Any
 
+from sqlalchemy import text
+
 from macropulse.catalog import CATALOG
-from macropulse.db.models import DerivedMetric
 from macropulse.metrics.engine import (
-    latest_vintage_records,
-    latest_vintage_series,
-    observation_id_map,
-    persist_derived,
+    selected_inputs,
+    series_points,
 )
 from macropulse.metrics.gates import (
     DEFAULT_GATE_THRESHOLDS,
     GateThresholds,
     evaluate_gate,
 )
+from macropulse.metrics.publication import publish_series
 from macropulse.metrics.standardize import standardize_series
 from macropulse.ops.refresh import SeriesTarget, plan_series
 from macropulse.quality.missingness import missingness_report
+from macropulse.selection import SelectionError
 
 DEFAULT_RELEASE_WINDOW = 5  # frequency steps; matches the S18 demo convention
 
@@ -135,49 +132,6 @@ class ReleaseReport:
         return "\n".join(lines)
 
 
-def _derive_counts(
-    session,
-    metric_key: str,
-    country_iso3: str,
-    standardized,
-    id_map,
-) -> tuple[int, int, int]:
-    """Write computable standardized points, idempotently.
-
-    Returns (new, unchanged, replaced) counts. Deletions flush before the
-    inserts so a replaced point never collides with its own predecessor on
-    ``uq_metric_identity`` inside one transaction.
-    """
-    existing = {
-        row.period: row
-        for row in session.query(DerivedMetric)
-        .filter_by(metric_key=metric_key, country_iso3=country_iso3)
-        .all()
-    }
-    fresh: list = []
-    unchanged = 0
-    stale: list = []
-    for point in standardized:
-        if point.value is None:
-            continue  # explicit non-fabrication: no row for missing outputs
-        prior = existing.get(point.period)
-        if prior is None:
-            fresh.append(point)
-        elif float(prior.value) == point.value:
-            unchanged += 1
-        else:
-            stale.append(prior)
-            fresh.append(point)
-    for prior in stale:
-        session.delete(prior)  # metric_versions rows cascade
-    if stale:
-        session.flush()
-    persist_derived(
-        session, metric_key, country_iso3, fresh, "robust_z", id_map
-    )
-    return len(fresh) - len(stale), unchanged, len(stale)
-
-
 def release_sweep(
     session,
     window: int = DEFAULT_RELEASE_WINDOW,
@@ -196,41 +150,75 @@ def release_sweep(
     catalog_by_id = {i.indicator_id: i for i in CATALOG}
     outcomes: list[SeriesRelease] = []
     for target in targets:
-        entry = catalog_by_id[target.indicator_id]
-        metric_key = f"{target.indicator_id}.robust_z{window}"
-        points = latest_vintage_series(session, target.indicator_id, target.country_iso3)
-        records = latest_vintage_records(session, target.indicator_id, target.country_iso3)
-        report = missingness_report(points, entry.frequency)
-        gate = evaluate_gate(
-            f"{target.indicator_id}/{target.country_iso3}", report, records, thresholds
-        )
-        outcome = SeriesRelease(
-            indicator_id=target.indicator_id,
-            country_iso3=target.country_iso3,
-            metric_key=metric_key,
-            published=gate.published,
-            reasons=gate.reasons,
-            coverage=report.coverage,
-            n_observed=report.n_observed,
-            n_expected=report.n_expected,
-        )
-        if gate.published and derive:
-            standardized = standardize_series(
-                points, window, entry.direction, entry.frequency
+        # A failed evaluation must not leave partial updates for a caller
+        # that catches the error and commits work on a different series.
+        with session.begin_nested() if derive else nullcontext():
+            outcome = _evaluate(
+                session,
+                target,
+                catalog_by_id[target.indicator_id],
+                window,
+                derive,
+                thresholds,
             )
-            id_map = observation_id_map(session, target.indicator_id, target.country_iso3)
-            new, unchanged, replaced = _derive_counts(
-                session, metric_key, target.country_iso3, standardized, id_map
-            )
+        if derive:
             session.commit()
-            outcome = replace(
-                outcome,
-                derived_new=new,
-                derived_unchanged=unchanged,
-                derived_replaced=replaced,
-            )
         outcomes.append(outcome)
     return ReleaseReport(window=window, derive=derive, series=tuple(outcomes))
+
+
+def _evaluate(session, target, entry, window, derive, thresholds) -> SeriesRelease:
+    metric_key = f"{target.indicator_id}.robust_z{window}"
+    if derive:
+        # Serialize competing publishers before reading inputs, per series/window.
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:series, 0))"),
+            {"series": f"metric:{metric_key}:{target.country_iso3}"},
+        )
+    try:
+        selected = selected_inputs(session, target.indicator_id, target.country_iso3)
+    except SelectionError:
+        selected = []
+        ambiguous = True
+    else:
+        ambiguous = False
+    records = [r["record"] for r in selected]
+    points = series_points(records)
+    report = missingness_report(points, entry.frequency)
+    gate = evaluate_gate(
+        f"{target.indicator_id}/{target.country_iso3}", report, records, thresholds
+    )
+    outcome = SeriesRelease(
+        indicator_id=target.indicator_id,
+        country_iso3=target.country_iso3,
+        metric_key=metric_key,
+        published=gate.published and not ambiguous,
+        reasons=("ambiguous_inputs",) if ambiguous else gate.reasons,
+        coverage=report.coverage,
+        n_observed=report.n_observed,
+        n_expected=report.n_expected,
+    )
+    if derive:
+        standardized = (
+            standardize_series(points, window, entry.direction, entry.frequency)
+            if outcome.published
+            else []
+        )
+        new, unchanged, replaced = publish_series(
+            session,
+            metric_key,
+            target.country_iso3,
+            standardized,
+            selected,
+            outcome.reasons,
+        )
+        outcome = replace(
+            outcome,
+            derived_new=new,
+            derived_unchanged=unchanged,
+            derived_replaced=replaced,
+        )
+    return outcome
 
 
 __all__ = [

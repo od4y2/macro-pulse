@@ -346,13 +346,12 @@ def test_coverage_duplicate_max_vintage_observed_then_null() -> None:
         assert usa["first_observed"] is None
 
 
-def test_coverage_duplicate_equal_vintage_first_wins() -> None:
+def test_coverage_refuses_conflicting_same_vintage() -> None:
     first = obs(period="1960-01-01", value=100.0)
     second = null_row("USA", 1960)
-    usa = gdp_level_coverage_rows([first, second], ["USA"])[0]
-    assert usa["observed_years"] == 1  # strict > on vintage: first wins
-    usa = gdp_level_coverage_rows([second, first], ["USA"])[0]
-    assert usa["observed_years"] == 0
+    for pair in ([first, second], [second, first]):
+        with pytest.raises(ValueError, match="conflicting observations"):
+            gdp_level_coverage_rows(pair, ["USA"])
 
 
 def test_coverage_all_ten_economies_one_row_each() -> None:
@@ -608,11 +607,10 @@ def test_csv_duplicate_max_vintage_row() -> None:
 
 def test_csv_identity_with_engine_export() -> None:
     # The wrapper REUSES indexed_export_csv verbatim - byte-identical.
-    rows = export_fixture() + real_pin_rows()
-    for order, base in (
-        (["BRA", "CHN"], BASE),
-        (["USA", "CHN"], REAL_BASE_PERIOD),
-        (["CHN", "BRA"], BASE),
+    for rows, order, base in (
+        (export_fixture(), ["BRA", "CHN"], BASE),
+        (real_pin_rows(), ["USA", "CHN"], REAL_BASE_PERIOD),
+        (export_fixture(), ["CHN", "BRA"], BASE),
     ):
         assert gdp_indexed_sample_csv(rows, order, base) == indexed_export_csv(
             rows, order, base, "gdp_real_level"
@@ -852,31 +850,31 @@ def test_gdp_levels_module_does_not_import_streamlit_or_plotly() -> None:
 
 
 def test_gdp_levels_builders_do_not_mutate_inputs() -> None:
-    rows = coverage_fixture() + export_fixture() + real_pin_rows()
-    order = ["USA", "CHN", "BRA"]
-    rows_before = copy.deepcopy(rows)
-    order_before = order[:]
-    gdp_level_coverage_rows(rows, order)
-    gdp_indexed_sample_csv(rows, ["USA", "CHN"], REAL_BASE_PERIOD)
-    gdp_indexed_sample_csv(rows, ["BRA", "CHN"], BASE)
-    assert rows == rows_before
-    assert order == order_before
+    for rows, order, base in (
+        (coverage_fixture(), ["USA", "CHN", "BRA"], None),
+        (real_pin_rows(), ["USA", "CHN"], REAL_BASE_PERIOD),
+        (export_fixture(), ["BRA", "CHN"], BASE),
+    ):
+        rows_before = copy.deepcopy(rows)
+        order_before = order[:]
+        gdp_level_coverage_rows(rows, order)
+        if base is not None:
+            gdp_indexed_sample_csv(rows, order, base)
+        assert rows == rows_before
+        assert order == order_before
 
 
 def test_gdp_levels_outputs_reproducible() -> None:
-    rows = coverage_fixture() + export_fixture()
+    rows = coverage_fixture()
     order = ["USA", "CHN", "BRA"]
     assert gdp_level_coverage_rows(rows, order) == gdp_level_coverage_rows(rows, order)
+    rows = export_fixture()
     assert gdp_indexed_sample_csv(rows, ["BRA", "CHN"], BASE) == (
         gdp_indexed_sample_csv(rows, ["BRA", "CHN"], BASE)
     )
 
 
 def test_gdp_levels_outputs_input_order_independent() -> None:
-    # No duplicate (country, period) keys here: equal-vintage first-wins
-    # ties never arise, so scrambling the input cannot change the output.
-    # (Conflicting equal-vintage duplicates are deliberately first-wins -
-    # covered by test_coverage_duplicate_equal_vintage_first_wins.)
     for rows, order, base in (
         (real_pin_rows(), ["USA", "CHN"], REAL_BASE_PERIOD),
         (export_fixture(), ["BRA", "CHN"], BASE),

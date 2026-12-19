@@ -1,5 +1,8 @@
 # Dashboard (S14–S18, U04–U05)
 
+Version 0.1.8 obtains a dataset revision from the health check on each rerun. All cached reads include this revision and all paginated queries use the corresponding pin. A stale pin requires a fresh read. When using an older service that supplies no revision, the dashboard labels the data as unpinned and disables exports and generation. The public endpoint generates free templates.
+
+
 The Streamlit dashboard opens on an **Overview** entry point (U04) and
 serves three data views over the S13 query service: country, comparison,
 and provenance. All data shaping lives in tested,
@@ -79,7 +82,7 @@ the tab bar names where each tool lives: **Explore** → Country view ·
 Comparison view, **Research** → Provenance view, **Briefing** → AI
 briefing, **Methodology** → Labels legend + each view's methodology
 expander. The Overview repeats the map as "Where to go next", including
-the route to the existing briefing (named as paid, never requested).
+the route to the existing briefing. Only an explicit click requests a document.
 The four original tabs keep their exact labels, widget keys and state;
 Streamlit tabs are clicked, not linked, so the routes are honest guidance
 text. The sidebar keeps the service-status line and the as-of date; the
@@ -521,7 +524,7 @@ summary: `docs/ReleaseNotes.md`.
   presenting them; output is invalidated when its context changes
   (stale warning + preview hidden). The Overview preview is a READ-ONLY
   match of an existing matching verified briefing; ONE explicit
-  Generate action triggers at most one paid request — navigation and
+  Generate action triggers at most one request — navigation and
   preview issue ZERO paid calls. Evidence:
   `evidence/U11/test-results.md`.
 - **Integration + rollback rehearsal (U12)** — a VERIFICATION unit, no

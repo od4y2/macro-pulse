@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MacroPulse" viewBox="0 0 32 32" width="32" height="32" fill="#092363">
+  <title>MacroPulse</title>
+  <style>@media (prefers-color-scheme: dark) { svg { fill:#FFFFFF } circle { fill:#479BFF } }</style>
+  <g id="orbit">
+    <path d="M19.8 3.6C18.4 3.2 17.1 3 15.8 3C8.8 3 1 9.7 1 17.8C1 24.3 6.2 29.5 13.5 29.5C22.5 29.5 31 21.4 31 13.2C31 11.9 30.8 10.7 30.3 9.6L29.1 10.4C29.7 17.4 21.7 24.3 14.4 24.3C9 24.3 5.3 21 5.3 16.8C5.3 10.4 12.5 4.9 19.6 4.9Z"/>
+    <path d="M19.8 6.6C14.1 6.6 8.5 11.3 8.5 16C8.5 19.1 11.3 21.7 15.3 21.7C20.9 21.7 26.6 16.9 27.1 11.1L25.7 11C24.3 14.4 20.6 17.5 16.6 17.5C14.2 17.5 12.8 16.4 12.8 14.5C12.8 11.9 16.2 8.9 20.3 8Z"/>
+    <circle fill="#1663FF" cx="25.2" cy="5.6" r="3.4"/>
+  </g>
+</svg>

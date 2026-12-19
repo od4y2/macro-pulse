@@ -840,7 +840,7 @@ def test_tiebreak_same_release_latest_vintage_wins() -> None:
         assert sel.selected_row is late
 
 
-def test_tiebreak_same_release_vintage_latest_retrieval_wins() -> None:
+def test_same_vintage_reingestion_preserves_value_or_refuses_conflict() -> None:
     first = _obs(
         2.1,
         "2026-02-10",
@@ -848,7 +848,7 @@ def test_tiebreak_same_release_vintage_latest_retrieval_wins() -> None:
         retrieval_time="2026-02-12T14:00:00Z",
     )
     second = _obs(
-        2.4,
+        2.1,
         "2026-02-10",
         release_time="2026-02-12T13:30:00Z",
         retrieval_time="2026-02-12T15:00:00Z",
@@ -856,9 +856,11 @@ def test_tiebreak_same_release_vintage_latest_retrieval_wins() -> None:
     for obs in ([first, second], [second, first]):
         sel = _sel(obs, date(2026, 2, 12))
         assert sel.status == "ok"
-        assert sel.selected_value == 2.4
+        assert sel.selected_value == 2.1
         assert sel.retrieval_time == "2026-02-12T15:00:00Z"
         assert sel.selected_row is second
+    with pytest.raises(ValueError, match="Conflicting evidence"):
+        _sel([first, dict(second, value=2.4)], date(2026, 2, 12))
 
 
 def test_explicit_confirmed_releases_parameter_honored() -> None:

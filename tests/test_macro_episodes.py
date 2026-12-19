@@ -67,9 +67,7 @@ def test_real_episode_is_external_cited_and_calendar_scale() -> None:
 # --- construction rules (an invalid episode cannot exist) ---------------------------
 
 
-@pytest.mark.parametrize(
-    "field", ["source_name", "source_title", "source_url"]
-)
+@pytest.mark.parametrize("field", ["source_name", "source_title", "source_url"])
 def test_missing_citation_raises(field: str) -> None:
     with pytest.raises(ValueError, match="citation is mandatory"):
         synthetic_episode(**{field: ""})
@@ -111,7 +109,9 @@ def test_empty_episode_id_raises() -> None:
 
 def test_overlaps_touching_ranges_are_true() -> None:
     episode = synthetic_episode()  # window [2020-01-01, 2020-12-31]
-    assert episode.overlaps(date(2020, 1, 1), date(2020, 6, 30))  # starts at window start
+    assert episode.overlaps(
+        date(2020, 1, 1), date(2020, 6, 30)
+    )  # starts at window start
     assert episode.overlaps(date(2020, 12, 31), date(2021, 6, 30))  # ends at window end
     assert episode.overlaps(date(2019, 1, 1), date(2022, 1, 1))  # strictly contains
     assert episode.overlaps(date(2018, 1, 1), date(2020, 3, 1))  # overlaps head

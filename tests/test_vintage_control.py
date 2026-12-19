@@ -22,8 +22,13 @@ from macropulse.quality.vintage import (
 RETRIEVAL = datetime(2026, 8, 19, 12, 0, tzinfo=UTC)
 
 
-def make_series(points, system="world_bank", series_id="NY.GDP.MKTP.KD.ZG",
-                country_iso3="USA", evidence_label="real"):
+def make_series(
+    points,
+    system="world_bank",
+    series_id="NY.GDP.MKTP.KD.ZG",
+    country_iso3="USA",
+    evidence_label="real",
+):
     return FetchedSeries(
         system=system,
         series_id=series_id,
@@ -217,9 +222,7 @@ def test_alfred_chain_normalizes_and_persists(session, seeded):
 
         return httpx.MockTransport(handler)
 
-    connector = FredConnector(
-        api_key="test-key", transport=chain_transport()
-    )
+    connector = FredConnector(api_key="test-key", transport=chain_transport())
     first = connector.fetch_series("UNRATE", realtime_start=date(2023, 4, 2))
     second = connector.fetch_series("UNRATE", realtime_start=date(2024, 4, 3))
 
@@ -264,9 +267,7 @@ def test_apply_assessment_writes_flags_and_grades(session, seeded):
     superseded = frozenset()  # single fetch, nothing superseded
     from macropulse.quality.assessment import assess_series
 
-    assessment = assess_series(
-        rows, "gdp_real_growth", "USA", "annual", superseded
-    )
+    assessment = assess_series(rows, "gdp_real_growth", "USA", "annual", superseded)
     apply_assessment(session, rows, assessment)
     session.commit()
 
@@ -332,6 +333,7 @@ def test_superseded_identities(session, seeded):
 
     history = revision_history(session, "gdp_real_growth", "USA")
     assert [s.vintage for s in history[date(2023, 1, 1)]] == [
-        date(2023, 6, 1), date(2024, 6, 1)
+        date(2023, 6, 1),
+        date(2024, 6, 1),
     ]
     assert session.query(NormalizedObservation).count() == 3

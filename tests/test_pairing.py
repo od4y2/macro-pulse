@@ -904,12 +904,13 @@ def test_duplicate_vintages_resolve_to_max_exactly_one_pair() -> None:
         assert sample.vintage_policy == "latest"
 
 
-def test_duplicate_equal_vintage_first_seen_wins() -> None:
+def test_conflicting_equal_vintage_is_order_independent() -> None:
     first = obs(period="2020-01-01", value=5.0, vintage="2026-01-01")
     second = obs(period="2020-01-01", value=9.0, vintage="2026-01-01")
     y = [obs(indicator_id="cpi_inflation", unit="percent_per_year", value=2.0)]
-    assert build([first, second], y).points[0].x_value == 5.0
-    assert build([second, first], y).points[0].x_value == 9.0
+    for rows in ([first, second], [second, first]):
+        with pytest.raises(ValueError, match="conflicting observations"):
+            build(rows, y)
 
 
 def test_duplicate_vintages_never_double_count_in_annual_mean() -> None:

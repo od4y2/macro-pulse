@@ -1,0 +1,165 @@
+// Disposable browser, local GET requests only. Run against an isolated candidate.
+const {chromium}=require('playwright-core')
+const assert=require('node:assert/strict')
+const origin='http://127.0.0.1:'+Number(process.argv[2])
+const route=origin+'/?country=USA&metric=gdp_real_growth&range=10Y'
+const themeKey='macropulse.theme.v1'
+const errors=[]
+
+async function localPage(browser,options={}){
+  const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block',...options})
+  page.setDefaultTimeout(9000)
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.route('**/*',r=>{
+    const req=r.request()
+    if(req.method()==='GET'&&new URL(req.url()).origin===origin)return r.continue()
+    errors.push(req.url())
+    return r.abort()
+  })
+  return page
+}
+
+async function check(browser){
+  const p=await localPage(browser)
+  const at=s=>p.locator(s)
+  const click=s=>at(s).click()
+  const key=k=>p.keyboard.press(k)
+  const focused=async s=>assert.ok(await at(s).evaluate(el=>el===document.activeElement),s+' focus')
+  const theme=()=>at('.themeSwitch').getAttribute('aria-pressed')
+  const tools='.chartToolPanel button'
+  const plot='.interactivePlot'
+  let requests=0
+  p.on('request',r=>{if(r.url().includes('/api/'))requests++})
+  await p.goto(route)
+  await at('.plot svg').waitFor()
+  assert.equal(await theme(),'false')
+  const initial=requests
+  await click('.languageSwitch [lang=en]')
+  await click('.chartToolTrigger')
+  await at(tools).nth(1).click()
+  await at(tools).nth(2).click()
+  assert.ok(await at('.chartMeanLine').evaluate(el=>el.getTotalLength()>100 && getComputedStyle(el).stroke!=='none'))
+  assert.match(await at('.chartStats').innerText(),/Arithmetic mean.*|Low /)
+  await at(tools).last().click()
+  await focused(plot)
+  await key('End')
+  await key('Enter')
+  await key('Enter')
+  assert.match(await at('.chartSelection').innerText(),/different period/)
+  await key('ArrowLeft')
+  await key('Space')
+  const selected=at('.chartSelection strong')
+  assert.match(await selected.innerText(),/End minus start .* pp/)
+  const numbers=()=>at('.chartSelection').innerText().then(t=>t.match(/\d+[.]?\d*/g))
+  const original=await numbers()
+  await at('.themeSwitch').focus()
+  await key('Space')
+  assert.equal(await theme(),'true')
+  await click('.languageSwitch [lang=zh-CN]')
+  assert.match(await selected.innerText(),/个百分点/)
+  assert.deepEqual(await numbers(),original)
+  assert.equal(p.url(),route)
+  assert.equal(requests,initial)
+  await click('.chartCompareActions button:last-child')
+  await click('.chartToolTrigger')
+  await at(tools).first().click()
+  await at('dialog[open] .plot svg').waitFor()
+  await click('.chartZoomActions button:first-child')
+  await p.waitForFunction(()=>document.fullscreenElement || document.querySelector('.chartFullscreenStatus'))
+  const fullscreen=await p.evaluate(()=>!!document.fullscreenElement)
+  if(fullscreen)await click('.chartZoomActions button:first-child')
+  await p.waitForFunction(()=>!document.fullscreenElement)
+  await key('Escape')
+  await at('dialog').waitFor({state:'detached'})
+  await focused('.chartToolPanel button:first-child')
+  await key('Escape')
+  await focused('.chartToolTrigger')
+  assert.equal(requests,initial)
+  await click('.interval button:first-child')
+  assert.equal(await at('.chartStats,.chartSelection,.chartTip').count(),0)
+  console.log('Keyboard, ordered intervals, theme/locale state, zoom, focus. Native fullscreen:',fullscreen)
+
+  await p.reload()
+  await at('.plot svg').waitFor()
+  assert.equal(await theme(),'true')
+  await key('Control+k')
+  await at('.picker input').fill('zznomatchzz')
+  await at('.results [role=status]').waitFor()
+  await click('.clearSearch')
+  await focused('.picker input')
+  assert.equal(await at('.picker input').inputValue(),'')
+  await key('Escape')
+
+  for(const lang of ['zh-CN','en']){
+    await click('.languageSwitch [lang='+lang+']')
+    for(const dark of [false,true]){
+      if(await theme()!==String(dark))await click('.themeSwitch')
+      await click('.leadFoot button:last-child')
+      await at('.seriesScroll tbody').waitFor()
+      await click('.details .tabs button:last-child')
+      await at('.details dl').first().waitFor()
+      await key('Escape')
+      await focused('.leadFoot button:last-child')
+      await at('aside nav>button').nth(6).click()
+      await at('.bulletin').waitFor()
+      await at('aside nav>button').nth(7).click()
+      await at('.deskBody').waitFor()
+      await key('Escape')
+      await at('aside nav>button').nth(3).click()
+      await at('.mpLab').first().waitFor()
+      assert.equal(await theme(),String(dark))
+      await at('aside nav>button').first().click()
+      await at('.plot svg').waitFor()
+    }
+  }
+  console.log('Overview, panel, reader, desk and research in Chinese and English, both themes')
+  await p.evaluate(k=>localStorage.setItem(k,'bad-value'),themeKey)
+  await p.reload()
+  await at('.plot svg').waitFor()
+  assert.equal(await theme(),'false')
+  await p.close()
+
+  const mobile=await localPage(browser,{viewport:{width:320,height:640},hasTouch:true})
+  await mobile.addInitScript(()=>{
+    Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked')}})
+    Element.prototype.requestFullscreen=async()=>{throw new Error('declined')}
+  })
+  await mobile.goto(origin+'/?country=USA&metric=policy_rate&range=All')
+  const m=s=>mobile.locator(s)
+  await m('.plot svg').waitFor()
+  await m('.languageSwitch [lang=en]').tap()
+  await m('.themeSwitch').tap()
+  await m('.chartToolTrigger').tap()
+  await m(tools).last().tap()
+  await m('.chartCompareActions button:nth-child(3)').tap()
+  await m('.chartCompareActions button:first-child').tap()
+  await m('.chartCompareActions button:nth-child(3)').tap()
+  await m('.chartSelection strong').waitFor()
+  await m('.chartToolTrigger').tap()
+  await m(tools).first().tap()
+  await m('.chartZoomActions button:first-child').tap()
+  await m('.chartFullscreenStatus').waitFor()
+  await m('.chartZoomActions button:last-child').tap()
+  await m('.interval button:nth-child(2)').tap()
+  assert.equal(await m('.chartSelection,.chartTip').count(),0)
+  const before=mobile.url()
+  await m('.leadFoot button:last-child').tap()
+  const scroll=await m('.seriesScroll').evaluate(el=>{
+    el.scrollTop=el.scrollHeight
+    el.scrollLeft=el.scrollWidth
+    const r=el.getBoundingClientRect()
+    const a=el.querySelector('th').getBoundingClientRect()
+    return el.scrollTop>0 && Math.abs(a.y-r.y)<3 && Math.abs(a.x-r.x)<3 &&
+      document.documentElement.scrollWidth<=innerWidth && el.querySelector('tbody tr:last-child').getBoundingClientRect().bottom<=r.bottom+1
+  })
+  assert.ok(scroll,'sticky period, header and final row')
+  await mobile.keyboard.press('Escape')
+  assert.equal(mobile.url(),before)
+  assert.equal(await m('.themeSwitch').getAttribute('aria-pressed'),'true')
+  console.log('320px touch comparison, blocked storage, fullscreen fallback, table scroll, preserved URL')
+  assert.deepEqual(errors,[])
+}
+;(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking']})
+  try{await check(browser)}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

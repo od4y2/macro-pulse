@@ -45,7 +45,7 @@ import re
 from collections.abc import Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 
-from macropulse.briefing.claims import Adjudication, Claim
+from macropulse.briefing.claims import Adjudication, Claim, statement_ref
 from macropulse.briefing.facts import BriefingFact, BriefingFacts
 from macropulse.scope import COUNTRIES
 
@@ -86,7 +86,10 @@ def check_prose(text: str) -> list[str]:
 # comma-grouped, optionally with a decimal fraction). ISO dates tokenize
 # into their components ("2025-01-01" -> 2025, 01, 01), which is exactly
 # what we want - dates in prose must match dates in the claims too.
-NUMBER_TOKEN = re.compile(r"\d[\d,]*(?:\.\d+)?")
+# A sign belongs to the value unless it separates two date components.
+NUMBER_TOKEN = re.compile(
+    r"(?:(?<!\d)[+−-])?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?"
+)
 
 
 def _number_pairs(text: str) -> list[tuple[str, Decimal]]:
@@ -94,7 +97,7 @@ def _number_pairs(text: str) -> list[tuple[str, Decimal]]:
     pairs: list[tuple[str, Decimal]] = []
     for raw in NUMBER_TOKEN.findall(text):
         try:
-            pairs.append((raw, Decimal(raw.replace(",", ""))))
+            pairs.append((raw, Decimal(raw.replace(",", "").replace("−", "-"))))
         except InvalidOperation:  # defensive: malformed comma grouping
             continue
     return pairs
@@ -103,6 +106,35 @@ def _number_pairs(text: str) -> list[tuple[str, Decimal]]:
 def numeric_tokens(text: str) -> set[Decimal]:
     """Distinct numeric values appearing in ``text`` (commas stripped)."""
     return {value for _, value in _number_pairs(text)}
+
+
+def render_selection(draft: str, validated: Sequence[Claim]) -> str | None:
+    """Bind every line to exactly one approved statement. Never echo model text."""
+    statements = [c for c in validated if c.kind != "availability"]
+    allowed = {statement_ref(c): c for c in statements}
+    if len(allowed) != len(statements):
+        return None
+    lines = [line.strip() for line in draft.strip().splitlines() if line.strip()]
+    if not lines or lines[0] != "## Overview" or lines.count("## Statements") != 1:
+        return None
+    split = lines.index("## Statements")
+    overview, body = lines[1:split], lines[split + 1 :]
+    for section in (overview, body):
+        if (
+            not section
+            or len(set(section)) != len(section)
+            or not set(section) <= allowed.keys()
+        ):
+            return None
+    return "\n".join(
+        [
+            "## Overview",
+            *(allowed[k].text for k in overview),
+            "",
+            "## Statements",
+            *(f"- {allowed[k].text}" for k in body),
+        ]
+    )
 
 
 def check_numeric_fidelity(text: str, validated_claims: Sequence[Claim]) -> list[str]:
@@ -184,9 +216,7 @@ def _country_name(country_iso3: str) -> str:
 
     Never a fabricated name: an unknown code renders as the code.
     """
-    return next(
-        (c.name for c in COUNTRIES if c.iso3 == country_iso3), country_iso3
-    )
+    return next((c.name for c in COUNTRIES if c.iso3 == country_iso3), country_iso3)
 
 
 def title_line(
@@ -262,7 +292,7 @@ def _direction(current: float, prior: float) -> str:
 
 
 def _indicator_label(facts: BriefingFacts, indicator_id: str) -> str:
-    """"Name [id]" - or just the id when no distinct name is known."""
+    """\"Name [id]" - or just the id when no distinct name is known."""
     name = facts.indicator_label(indicator_id)
     return name if name == indicator_id else f"{name} [{indicator_id}]"
 
@@ -295,9 +325,7 @@ def _display_entries(validated: Sequence[Claim]) -> list[tuple[str, str, Claim]]
 
 
 def _facts_index(facts: BriefingFacts) -> dict[tuple[str, str, str], BriefingFact]:
-    return {
-        (f.indicator_id, f.country_iso3, f.period): f for f in facts.facts
-    }
+    return {(f.indicator_id, f.country_iso3, f.period): f for f in facts.facts}
 
 
 def headline_lines(facts: BriefingFacts, validated: Sequence[Claim]) -> list[str]:
@@ -348,9 +376,7 @@ def headline_lines(facts: BriefingFacts, validated: Sequence[Claim]) -> list[str
     return lines
 
 
-def key_figures_table(
-    facts: BriefingFacts, validated: Sequence[Claim]
-) -> list[str]:
+def key_figures_table(facts: BriefingFacts, validated: Sequence[Claim]) -> list[str]:
     """The markdown Key figures table: one row per series with a claim.
 
     Values are display-rounded (the ROUNDING_NOTE covers this section);
@@ -427,9 +453,7 @@ def availability_summary_lines(
     lines: list[str] = []
     for indicator_id in sorted(by_indicator):
         claims = by_indicator[indicator_id]
-        reasons = sorted(
-            {c.missing_reason or "no reason recorded" for c in claims}
-        )
+        reasons = sorted({c.missing_reason or "no reason recorded" for c in claims})
         lines.append(
             f"- {_md_cell(_indicator_label(facts, indicator_id))}: "
             f"{len(claims)} observation(s) recorded missing "

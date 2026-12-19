@@ -1,0 +1,65 @@
+.cmp{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-bottom:28px;overflow-wrap:anywhere}
+.cmp section{min-width:0;padding:clamp(16px,2vw,28px);border-radius:17px;background:white;border:1px solid var(--border);box-shadow:var(--shadow)}
+.cmp section>*+*{margin-top:16px}
+.cmp p,.cmp details,.cmp label{font-size:13px;line-height:1.55;color:#425769}
+.cmp summary{cursor:pointer;color:var(--green);font-weight:570}
+.cmp summary:hover,.cmp td button:hover,.cmp-presets button:hover{text-decoration:underline}
+.cmp details p{margin-top:9px;white-space:pre-line}
+.cmp .notice{background:#fff6e6;color:#7a501a}
+.cmp input{accent-color:var(--green);vertical-align:middle}
+.cmp input[type=checkbox]{width:16px;height:16px;cursor:pointer}
+.cmp select{max-width:100%;min-height:36px;border:1px solid #cfd9df;border-radius:8px;padding:6px 10px;color:#162c40;background:white;font:550 13px/1.5 Inter,sans-serif}
+.cmp-row,.cmp-pills,.cmp-presets,.cmp-legend,.cmp-legend span,.cmp-bars span,.cmp-inspect{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.cmp-row{justify-content:space-between;gap:14px}
+.cmp-presets{gap:16px}
+.cmp-presets button{font-size:12.5px;font-weight:570;color:var(--green)}
+.cmp-pills button{font-size:13px;font-weight:570;color:#425668;border-radius:9px;border:1px solid var(--border);padding:8px 12px;min-height:37px}
+.cmp-pills button[aria-pressed=true]{background:#e4f7ef;color:#085443;border-color:#a4d6c9}
+.cmp-pills button:enabled:hover{border-color:#638c89}
+.cmp-pills button:disabled{opacity:.5}
+.cmp-split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px}
+.cmp .cmp-trend{background:radial-gradient(ellipse at right top,#203c51,transparent 65%),#112438;color:white;display:flex;flex-direction:column}
+.cmp-trend small,.cmp-trend h4,.cmp-trend p{color:#c3d7e2}
+.cmp-trend h2{font-size:25px}
+.cmp .cmp-trend h4{line-height:1.5}
+.cmp-bars>div{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(48px,max-content);gap:12px;align-items:center;padding:9px 0;font-size:13px;font-weight:560}
+.cmp-bars span{gap:7px}
+.cmp-bars>div>div{position:relative;border-radius:4px;background:#f4f7f9;height:18px}
+.cmp-bars i,.cmp-bars b{display:block;position:absolute;height:100%}
+.cmp-bars i{width:1px;top:-3px;height:24px;background:#a7b7c3}
+.cmp-bars b{border-radius:3px}
+.cmp-bars details{margin-top:10px}
+.cmp-chart,.cmp-scroll{overflow:auto;overscroll-behavior-x:contain}
+.cmp-chart svg{width:100%;height:310px;touch-action:pan-y;cursor:crosshair;display:block;font:12px Inter,sans-serif;fill:#425769}
+.cmp-inspect{font-weight:580;gap:16px}
+.cmp-inspect input{flex:1;min-width:100px;cursor:ew-resize}
+.cmp-legend{gap:10px 20px;font-size:13px}
+.cmp-legend i{height:9px;width:9px;border-radius:50%}
+.cmp-scroll{max-height:445px;border:1px solid var(--border);border-radius:10px}
+.cmp-scroll table{table-layout:auto;min-width:620px;border-collapse:separate;border-spacing:0}
+.cmp-scroll .cmp-grid{min-width:auto;white-space:nowrap}
+.cmp-scroll td,.cmp-scroll th{padding:12px 14px;text-align:left;vertical-align:middle}
+.cmp-scroll tr:last-child td,.cmp-scroll tbody tr:last-child th{border-bottom:none}
+.cmp-scroll th{background:#f6f9fb;color:#405368;font-size:12px;font-weight:620}
+.cmp-scroll thead th{position:sticky;top:0;z-index:2;border-bottom:1px solid var(--border)}
+.cmp-scroll .cmp-grid th:first-child{position:sticky;left:0;border-right:1px solid var(--border)}
+.cmp-scroll .cmp-grid thead th:first-child{z-index:3}
+.cmp-scroll .cmp-grid :is(td,th):not(:first-child){text-align:right;min-width:112px}
+.cmp-scroll .cmp-selected{background:#f1faf7}
+.cmp-scroll td button{display:block;text-align:left;font-weight:620;color:#14344a}
+.cmp-scroll td summary{font-size:12px;font-weight:490;margin-top:4px}
+.cmp-scroll td details{min-width:130px;max-width:330px;overflow-wrap:anywhere}
+.cmp-scroll td details p{font-size:12px}
+@media(max-width:1100px){
+  .cmp-split{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:620px){
+  .cmp,.cmp-split{gap:12px}
+  .cmp section{padding:14px;border-radius:13px}
+  .cmp h2{font-size:19px}
+  .cmp .cmp-trend h4{letter-spacing:.05em}
+  .cmp-pills{gap:6px}
+  .cmp-pills button{padding:7px 8px;font-size:12px}
+  .cmp-scroll td,.cmp-scroll th{padding:9px}
+  .cmp-bars>div{gap:9px}
+}

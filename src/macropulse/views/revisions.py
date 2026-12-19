@@ -41,6 +41,7 @@ import csv
 import io
 from dataclasses import dataclass
 
+from macropulse.selection import validate_vintages
 from macropulse.views.assembly import MISSING, _fmt_value
 from macropulse.views.overview import _diff, change_display, source_label, source_url
 
@@ -166,13 +167,18 @@ def build_revision_chains(observations: list[dict]) -> list[RevisionChain]:
     display; empty input -> []. Source dicts are only read, never
     mutated; missing values are never zero-filled or interpolated.
     """
+    validate_vintages(observations)
     groups: dict[tuple[str, str, str, str], list[dict]] = {}
     for o in observations:
         groups.setdefault(_group_key(o), []).append(o)
 
     chains: list[RevisionChain] = []
     for (country, indicator, unit, period), members in groups.items():
-        points = tuple(sorted((_vintage_point(o) for o in members), key=_point_key))
+        by_vintage = {
+            p.vintage: p
+            for p in sorted((_vintage_point(o) for o in members), key=_point_key)
+        }
+        points = tuple(by_vintage.values())
         first = points[0] if points else None
         latest = points[-1] if points else None
         n = len(points)

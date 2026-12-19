@@ -26,8 +26,8 @@ from __future__ import annotations
 
 from datetime import date
 
-import pytest
 from streamlit.testing.v1 import AppTest
+from support import dashboard
 from test_research_lab import (
     COUNTRY_NAMES,
     DASHBOARD,
@@ -42,7 +42,6 @@ from test_research_lab import (
     _panel_handler,
     _panel_rows,
 )
-from test_research_lab import dash_env as _u07_dash_env  # noqa: F401  (pytest fixture)
 
 from macropulse.views.labels import (
     REPLAY_INCOMPLETE_NOTE,
@@ -54,12 +53,8 @@ from macropulse.views.labels import (
 )
 from macropulse.views.summary import SUMMARY_PREAMBLE
 
-
-@pytest.fixture
-def dash_env(request):
-    """Reuse the U07 synthetic-panel environment verbatim (no drift)."""
-    return request.getfixturevalue("_u07_dash_env")
-
+dash_env = dashboard.dash_env
+provenance_env = dashboard.provenance_env
 
 # Hand-derived pins (independent of the engine under test).
 _REPLAY_CSV_HEADER = (
@@ -183,12 +178,7 @@ def _run_prov(
     counts = {} if counts is None else counts
     countries = [{"iso3": c, "name": COUNTRY_NAMES[c]} for c in PANEL_COUNTRIES]
     dash_env(_panel_handler(rows, countries, PANEL_INDICATORS, counts))
-    at = AppTest.from_file(DASHBOARD, default_timeout=60).run()
-    assert not at.exception
-    at.selectbox(key="provenance-country").set_value(iso3).run()
-    assert not at.exception
-    at.selectbox(key="provenance-indicator").set_value(indicator).run()
-    assert not at.exception
+    at = dashboard.open_provenance(DASHBOARD, iso3, indicator)
     if cutoff is not None:
         at.radio(key="replay-mode").set_value("Historical cutoff").run()
         assert not at.exception
@@ -258,11 +248,11 @@ def _plotted_y(fig, period):
 # --- acceptance: January published Feb 10, revised Mar 15 ----------------------
 
 
-def test_replay_feb9_shows_nothing_for_january(dash_env) -> None:
+def test_replay_feb9_shows_nothing_for_january(provenance_env) -> None:
     """ACCEPTANCE: at cutoff 2026-02-09 the January period shows NOTHING — every
     confirmed release (Feb 10 / Mar 15 / Apr 1) is after the cutoff, so January is
     after_cutoff, has no selected row, and is absent from the replay chart."""
-    at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 2, 9))
+    at = _run_prov(provenance_env, _jan_rows(), cutoff=date(2026, 2, 9))
     row = _jan_row(at)
     assert row["status"] == "after_cutoff"
     assert row["selected_value"] == "missing (no reason recorded)"
@@ -277,11 +267,11 @@ def test_replay_feb9_shows_nothing_for_january(dash_env) -> None:
     assert "after_cutoff" in set(excl["reason"])
 
 
-def test_replay_feb10_initial_release(dash_env) -> None:
+def test_replay_feb10_initial_release(provenance_env) -> None:
     """ACCEPTANCE: at cutoff 2026-02-10 the INITIAL release is selected (2.1,
     confirmed 2026-02-10). The revision (Mar 15) and the trap (Apr 1) are NOT
     selected; only the initial release is available at the cutoff."""
-    at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 2, 10))
+    at = _run_prov(provenance_env, _jan_rows(), cutoff=date(2026, 2, 10))
     row = _jan_row(at)
     assert row["status"] == "ok"
     assert row["selected_value"] == "2.1"
@@ -295,12 +285,12 @@ def test_replay_feb10_initial_release(dash_env) -> None:
     assert _plotted_y(fig, "2026-01-01") == {2.1}
 
 
-def test_replay_mar15_revision_no_lookahead(dash_env) -> None:
+def test_replay_mar15_revision_no_lookahead(provenance_env) -> None:
     """ACCEPTANCE: at cutoff 2026-03-15 the REVISION is selected (2.4, confirmed
     2026-03-15). The trap (value 2.9, published Apr 1) is STILL excluded despite
     its EARLY stored vintage 2026-02-01 — no future revision appears before its
     release (selection by publication, not storage)."""
-    at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 3, 15))
+    at = _run_prov(provenance_env, _jan_rows(), cutoff=date(2026, 3, 15))
     row = _jan_row(at)
     assert row["status"] == "ok"
     assert row["selected_value"] == "2.4"
@@ -308,14 +298,22 @@ def test_replay_mar15_revision_no_lookahead(dash_env) -> None:
     assert row["confirmed_release"] == "2026-03-15"
     assert int(row["n_available_at_cutoff"]) == 2  # initial + revision <= Mar 15
     assert row["selected_value"] != "2.9"  # look-ahead prevented
-    assert _plotted_y(_fig(at, "provenance-replay-chart"), "2026-01-01") == {2.4}
+    fig = _fig(at, "provenance-replay-chart")
+    assert fig["layout"].get("shapes", []) == []
+    assert len(_scatter_traces(fig)) >= 1  # reuses line_chart (scatter), no new type
+    assert _plotted_periods(fig) == {"2026-01-01"}
+    assert _plotted_y(fig, "2026-01-01") == {2.4}
+    title = _title(fig)
+    assert "Historical replay" in title
+    assert "2026-03-15" in title  # cutoff travels in the chart title
+    assert "USA" in title
 
 
-def test_replay_apr1_and_toggle_back_to_latest(dash_env) -> None:
+def test_replay_apr1_and_toggle_back_to_latest(provenance_env) -> None:
     """At cutoff 2026-04-01 the trap (2.9) is the latest confirmed release.
     Toggling BACK to latest mode (no cutoff) restores the latest confirmed
     release per period (January -> 2.9, confirmed 2026-04-01)."""
-    at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 4, 1))
+    at = _run_prov(provenance_env, _jan_rows(), cutoff=date(2026, 4, 1))
     row = _jan_row(at)
     assert row["selected_value"] == "2.9"
     assert row["confirmed_release"] == "2026-04-01"
@@ -330,25 +328,14 @@ def test_replay_apr1_and_toggle_back_to_latest(dash_env) -> None:
     assert "latest (no historical cutoff)" in _replay_summary(at)
 
 
-def test_replay_trap_never_selected_before_publication(dash_env) -> None:
-    """The look-ahead trap (stored vintage 2026-02-01, published 2026-04-01) is
-    NEVER selected at Feb 10 or Mar 15 — its early STORAGE date never implies an
-    early public release. Only at Apr 1 / latest does it become available."""
-    for cutoff in (date(2026, 2, 10), date(2026, 3, 15)):
-        at = _run_prov(dash_env, _jan_rows(), cutoff=cutoff)
-        assert _jan_row(at)["selected_value"] != "2.9"
-    at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 4, 1))
-    assert _jan_row(at)["selected_value"] == "2.9"
-
-
 # --- unknown dates / exclusions / archive states -------------------------------
 
 
-def test_replay_proxy_period_excluded_and_reported(dash_env) -> None:
+def test_replay_proxy_period_excluded_and_reported(provenance_env) -> None:
     """A period whose release_time == retrieval_time (ingestion proxy) has NO
     confirmed public release -> no_confirmed_release, excluded AND named in the
     exclusions report; REPLAY_NO_RELEASE_NOTE renders. Never shown as a value."""
-    at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 4, 1))
+    at = _run_prov(provenance_env, _jan_rows(), cutoff=date(2026, 4, 1))
     hist = _hist_df(at).value
     proxy = hist[hist["period"] == "2025-01-01"].iloc[0]
     assert proxy["status"] == "no_confirmed_release"
@@ -362,23 +349,12 @@ def test_replay_proxy_period_excluded_and_reported(dash_env) -> None:
     assert "2025-01-01" not in _plotted_periods(_fig(at, "provenance-replay-chart"))
 
 
-def test_replay_incomplete_archive_labeled(dash_env) -> None:
-    """Mixed archive (January ok, proxy excluded) is labeled INCOMPLETE — the
-    REPLAY_INCOMPLETE_NOTE info renders and the summary names the incomplete
-    archive; excluded periods are named, never silently dropped."""
-    at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 3, 15))
-    assert REPLAY_INCOMPLETE_NOTE in _info_text(at)
-    summary = _replay_summary(at)
-    assert "Incomplete archive" in summary
-    assert "**Archive** incomplete" in summary
-
-
-def test_replay_real_unavailable_history(dash_env) -> None:
+def test_replay_real_unavailable_history(provenance_env) -> None:
     """REAL-DATA reality (release_time == retrieval_time for every row; release
     calendar unpopulated): history is UNAVAILABLE — REPLAY_UNAVAILABLE_NOTE info,
     every period no_confirmed_release, an EMPTY replay chart (nothing fabricated),
     and every period named in the exclusions report."""
-    at = _run_prov(dash_env, _proxyize(_panel_rows()))
+    at = _run_prov(provenance_env, _proxyize(_panel_rows()))
     assert REPLAY_UNAVAILABLE_NOTE in _info_text(at)
     hist = _hist_df(at).value
     assert set(hist["status"]) == {"no_confirmed_release"}
@@ -392,11 +368,11 @@ def test_replay_real_unavailable_history(dash_env) -> None:
     assert "History is UNAVAILABLE" in summary
 
 
-def test_replay_available_archive_all_confirmed(dash_env) -> None:
+def test_replay_available_archive_all_confirmed(provenance_env) -> None:
     """When every period has a confirmed release (base panel: release != retrieval)
     latest mode replays them all -> archive AVAILABLE; no unavailable/incomplete
     info, and the history is all status ok."""
-    at = _run_prov(dash_env, _panel_rows())  # base: confirmed 2026-01-25
+    at = _run_prov(provenance_env, _panel_rows())  # base: confirmed 2026-01-25
     hist = _hist_df(at).value
     assert set(hist["status"]) == {"ok"}
     info = _info_text(at)
@@ -429,28 +405,16 @@ def test_replay_cache_neutrality_zero_extra_requests(dash_env) -> None:
     assert _jan_row(at)["selected_value"] == "2.4"
 
 
-def test_replay_chart_reuses_line_chart_with_cutoff_title(dash_env) -> None:
-    """The replay chart REUSES the frozen line_chart (scatter/lines, no new chart
-    type, no shapes/bands) and carries the cutoff in its title so the replay
-    context is visible in the chart."""
-    at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 3, 15))
-    fig = _fig(at, "provenance-replay-chart")
-    assert fig["layout"].get("shapes", []) == []
-    assert len(_scatter_traces(fig)) >= 1  # reuses line_chart (scatter), no new type
-    assert _plotted_periods(fig) == {"2026-01-01"}
-    assert _plotted_y(fig, "2026-01-01") == {2.4}
-    title = _title(fig)
-    assert "Historical replay" in title
-    assert "2026-03-15" in title  # cutoff travels in the chart title
-    assert "USA" in title
-
-
-def test_replay_summary_preamble_first_notes_no_causal(dash_env) -> None:
+def test_replay_incomplete_archive_summary_and_disclosures(dash_env) -> None:
     """The replay summary is component-free and preamble-FIRST; REPLAY_NOTE and
     the verbatim REPLAY_TIMEZONE_NOTE render; no causal claim is made."""
     at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 3, 15))
     summary = _replay_summary(at)
     assert summary.startswith(SUMMARY_PREAMBLE)
+    assert len([c for c in at.caption if c.value == SUMMARY_PREAMBLE]) == 4
+    assert REPLAY_INCOMPLETE_NOTE in _info_text(at)
+    assert "Incomplete archive" in summary
+    assert "**Archive** incomplete" in summary
     assert "historical cutoff 2026-03-15" in summary
     caps = _caption_text(at)
     assert REPLAY_NOTE in caps
@@ -464,20 +428,11 @@ def test_replay_summary_preamble_first_notes_no_causal(dash_env) -> None:
         assert bad not in text
 
 
-def test_replay_preserves_preamble_count_of_four(dash_env) -> None:
-    """The new U10 panels render their text summaries as markdown bodies that
-    START with SUMMARY_PREAMBLE — they add NO standalone st.caption(SUMMARY_PREAMBLE),
-    so the app-wide count-of-4 invariant (Overview/Country/Comparison/Provenance)
-    is preserved."""
-    at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 3, 15))
-    assert len([c for c in at.caption if c.value == SUMMARY_PREAMBLE]) == 4
-
-
-def test_replay_default_latest_mode(dash_env) -> None:
+def test_replay_default_latest_mode(provenance_env) -> None:
     """The replay control defaults to 'Latest available' (no cutoff): the cutoff
     date_input is absent, REPLAY_LATEST_NOTE renders, and the summary names latest
     mode. The cutoff is SEPARATE from the sidebar freshness as-of date."""
-    at = _run_prov(dash_env, _jan_rows())
+    at = _run_prov(provenance_env, _jan_rows())
     assert at.radio(key="replay-mode").value == "Latest available"
     assert at.radio(key="replay-mode").options == [
         "Latest available",
@@ -489,10 +444,10 @@ def test_replay_default_latest_mode(dash_env) -> None:
     assert any("As-of date (freshness)" in (e.label or "") for e in at.date_input)
 
 
-def test_replay_empty_selection_guard(dash_env) -> None:
+def test_replay_empty_selection_guard(provenance_env) -> None:
     """A selection with no stored observations names the empty state honestly and
     renders NO replay panel (no history table, no fabricated replay chart)."""
-    at = _run_prov(dash_env, _panel_rows(), indicator="policy_rate", iso3="BRA")
+    at = _run_prov(provenance_env, _panel_rows(), indicator="policy_rate", iso3="BRA")
     assert "No observations (any vintage)" in _info_text(at)
     assert not any(list(df.value.columns) == _HIST_COLS for df in at.dataframe)
     assert "provenance-replay-chart" not in {e.key for e in at.get("plotly_chart")}
@@ -501,11 +456,14 @@ def test_replay_empty_selection_guard(dash_env) -> None:
 # --- export: replay context + evidence isolation -------------------------------
 
 
-def test_replay_csv_context_header_and_evidence(dash_env) -> None:
+def test_replay_csv_matches_history_chart_and_evidence(provenance_env) -> None:
     """The replay CSV carries the exact 19-col header, the replay_mode/replay_cutoff
     context on every row, full-precision selected_value, and evidence_label
     'synthetic' VERBATIM (never laundered to 'real'). One row PER GROUP."""
-    at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 3, 15))
+    at = _run_prov(provenance_env, _jan_rows(), cutoff=date(2026, 3, 15))
+    row = _jan_row(at)
+    fig = _fig(at, "provenance-replay-chart")
+    assert _plotted_y(fig, "2026-01-01") == {float(row["selected_value"])}
     captured: list = []
     with _download_spy(captured):
         at.run()
@@ -534,37 +492,13 @@ def test_replay_csv_context_header_and_evidence(dash_env) -> None:
     assert jan[10] == "ok"
     assert jan[12] == "3"  # n_confirmed
     assert jan[13] == "2"  # n_available_at_cutoff
+    assert jan[7] == row["selected_value"]  # CSV value == history value
+    assert jan[8] == row["confirmed_release"]  # CSV release == history release
+    assert row["source_url"] == _FRED_URL  # source link retained
     # the proxy group exports no fabricated value/vintage/release.
     proxy = next(ln.split(",") for ln in lines[1:] if ln.split(",")[3] == "2025-01-01")
     assert proxy[6] == "" and proxy[7] == "" and proxy[8] == ""
     assert proxy[10] == "no_confirmed_release"
-
-
-def test_replay_history_chart_csv_identity(dash_env) -> None:
-    """history == chart == CSV for the ok selection: the January value/confirmed
-    release agree across the history table, the replay chart and the export."""
-    at = _run_prov(dash_env, _jan_rows(), cutoff=date(2026, 3, 15))
-    row = _jan_row(at)
-    fig = _fig(at, "provenance-replay-chart")
-    assert _plotted_y(fig, "2026-01-01") == {float(row["selected_value"])}
-    captured: list = []
-    with _download_spy(captured):
-        at.run()
-    data = next(
-        c["data"]
-        for c in captured
-        if (c["file_name"] or "").startswith("macropulse-replay-")
-    )
-    if isinstance(data, bytes):
-        data = data.decode("utf-8")
-    jan = next(
-        ln.split(",")
-        for ln in data.splitlines()[1:]
-        if ln.split(",")[3] == "2026-01-01"
-    )
-    assert jan[7] == row["selected_value"]  # CSV value == history value
-    assert jan[8] == row["confirmed_release"]  # CSV release == history release
-    assert row["source_url"] == _FRED_URL  # source link retained
 
 
 # --- Overview latest-releases panel --------------------------------------------
@@ -619,3 +553,34 @@ def test_overview_latest_releases_confirmed_distinct_from_stored(dash_env) -> No
     gdp = rel[rel["indicator_id"] == "gdp_real_growth"].iloc[0]
     assert gdp["public_availability"] == "confirmed"
     assert gdp["latest_confirmed_release"] == "2026-01-25"
+
+
+def test_clearing_a_historical_date_never_selects_latest(provenance_env, monkeypatch):
+    from unittest.mock import Mock
+
+    from macropulse.dashboard import provenance
+
+    cutoff = date(2026, 2, 10)
+    at = _run_prov(provenance_env, _jan_rows(), cutoff=cutoff)
+    replay = Mock(wraps=provenance.replay_at_cutoff)
+    archive = Mock(wraps=provenance.archive_at_cutoff)
+    monkeypatch.setattr(provenance, "replay_at_cutoff", replay)
+    monkeypatch.setattr(provenance, "archive_at_cutoff", archive)
+    at.date_input(key="replay-cutoff").set_value(None)
+    at.date_input(key="provenance-archive-cutoff").set_value(None)
+    next(d for d in at.date_input if "As-of date" in d.label).set_value(None)
+    at.run()
+    assert not at.exception
+    for message in (
+        "Select a historical cutoff",
+        "Select an archive cutoff",
+        "No freshness date",
+    ):
+        assert any(message in info.value for info in at.info)
+    replay.assert_not_called()
+    archive.assert_not_called()
+    at.date_input(key="replay-cutoff").set_value(cutoff)
+    at.date_input(key="provenance-archive-cutoff").set_value(cutoff).run()
+    assert not at.exception
+    assert replay.call_args.args[1] == cutoff
+    assert archive.call_args.args[1] == cutoff

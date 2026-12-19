@@ -17,11 +17,14 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import pathlib
+import re
 import sys
 
 from sqlalchemy import create_engine, text
 
+from macropulse.db.base import audit_target
 from macropulse.ops import union_reconcile as ur
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -46,10 +49,6 @@ DDL_SQL = {
         ORDER BY t.typname, e.enumsortorder""",
     "sequences": "SELECT sequencename FROM pg_sequences WHERE schemaname='public' ORDER BY 1",
 }
-
-
-def env_url(name: str) -> str:
-    return audit._env_values()[name]
 
 
 def ddl_snapshot(url: str) -> dict:
@@ -258,7 +257,8 @@ def phase_aux(engines: dict, refs: dict, ref_map: dict, report: dict) -> None:
 
 
 def phase_restore_verify(restore_url: str) -> int:
-    neon_url = env_url("NEON_DATABASE_URL_UNPOOLED")
+    restore_url = audit_target("restore", restore_url)
+    neon_url = audit_target("unpooled", os.getenv("NEON_DATABASE_URL_UNPOOLED"))
     snaps = {}
     for label, url in (("neon_original", neon_url), ("restore", restore_url)):
         eng = audit._connect(url, label)
@@ -287,8 +287,12 @@ def phase_restore_verify(restore_url: str) -> int:
 
 
 def phase_union(staging_url: str, label: str = "staging") -> int:
-    local_url = env_url("DATABASE_URL")
-    neon_url = env_url("NEON_DATABASE_URL_UNPOOLED")
+    staging_url = audit_target("staging", staging_url)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", label):
+        raise SystemExit("REFUSED: invalid evidence label")
+    local_url = audit_target("local", os.getenv("DATABASE_URL"))
+    neon_url = audit_target("unpooled", os.getenv("NEON_DATABASE_URL_UNPOOLED"))
+    OUT.mkdir(parents=True, exist_ok=True)
     engines = {
         "local": create_engine(local_url),
         "neon": create_engine(neon_url),
@@ -296,6 +300,16 @@ def phase_union(staging_url: str, label: str = "staging") -> int:
     }
     maps = {lab: ur.load_identity_map(engines[lab]) for lab in ("local", "neon")}
     refs = {lab: ur.load_source_refs(engines[lab]) for lab in ("local", "neon")}
+    # This historical auxiliary copier cannot transfer raw foreign keys or
+    # publication history across databases. Stop before the first write.
+    for engine in engines.values():
+        with engine.connect() as connection:
+            if connection.scalar(
+                text("SELECT to_regclass('raw_responses') IS NOT NULL")
+            ):
+                raise RuntimeError(
+                    "Legacy staging copy cannot migrate shared response archives"
+                )
     plan = ur.plan_union(maps, refs)
     report: dict = {
         "phase": "union",
@@ -316,6 +330,7 @@ def phase_union(staging_url: str, label: str = "staging") -> int:
                             c.key.country_iso3,
                             c.key.period,
                             c.key.vintage,
+                            *c.key.source,
                         ),
                     )
                 ),
@@ -381,6 +396,7 @@ def phase_union(staging_url: str, label: str = "staging") -> int:
             ref_map,
             drill_key,
             fail_after=100,
+            expected=maps["local"],
         )
         report["drill"]["raised"] = "FAIL: no exception"
     except RuntimeError as e:
@@ -397,7 +413,12 @@ def phase_union(staging_url: str, label: str = "staging") -> int:
             "manifest_absent": manifest_rows == 0,
         }
     man = ur.apply_inserts(
-        engines["staging"], engines["local"], keys, ref_map, "u16-2-union-20261217a"
+        engines["staging"],
+        engines["local"],
+        keys,
+        ref_map,
+        "u16-2-union-20261217a",
+        expected=maps["local"],
     )
     report["apply"] = {
         "inserted": man.inserted,
@@ -410,6 +431,7 @@ def phase_union(staging_url: str, label: str = "staging") -> int:
         keys,
         ref_map,
         "u16-2-union-20261217a-rerun",
+        expected=maps["local"],
     )
     report["rerun"] = {"inserted": rerun.inserted, "skipped": rerun.skipped}
     checks = ur.verify_union(engines["staging"], maps)
@@ -522,20 +544,26 @@ def phase_union(staging_url: str, label: str = "staging") -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("phase", choices=["restore-verify", "union"])
-    ap.add_argument(
-        "--restore-url",
-        default="postgresql+psycopg://macropulse:macropulse@127.0.0.1:5433/restore",
-    )
-    ap.add_argument(
-        "--staging-url",
-        default="postgresql+psycopg://macropulse:macropulse@127.0.0.1:5435/staging",
-    )
+    ap.add_argument("--restore-url")
+    ap.add_argument("--staging-url")
     ap.add_argument("--label", default="staging")
     args = ap.parse_args()
-    OUT.mkdir(parents=True, exist_ok=True)
     if args.phase == "restore-verify":
-        return phase_restore_verify(args.restore_url)
-    return phase_union(args.staging_url, args.label)
+        if args.staging_url is not None:
+            ap.error("staging target cannot be used for restore verification")
+        return phase_restore_verify(
+            args.restore_url
+            if args.restore_url is not None
+            else os.getenv("MACROPULSE_RESTORE_URL")
+        )
+    if args.restore_url is not None:
+        ap.error("restore target cannot be used for union")
+    return phase_union(
+        args.staging_url
+        if args.staging_url is not None
+        else os.getenv("MACROPULSE_STAGING_URL"),
+        args.label,
+    )
 
 
 if __name__ == "__main__":

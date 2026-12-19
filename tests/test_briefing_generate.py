@@ -26,18 +26,9 @@ from macropulse.briefing import (
 )
 from macropulse.db.models import BriefingRun
 
-# Prose that survives every gate: the llm-v3 draft shape (exactly
-# '## Overview' + '## Statements', no frame headings), only claim-backed
-# numbers, no banned phrases ("2.9", "2.8", and the ISO periods all
-# appear in the claims).
+# Only statement IDs from the current verified claim set may be selected.
 CLEAN_PROSE = (
-    "## Overview\n"
-    "Real GDP growth for BRA was 2.9 percent_per_year in 2025-01-01, "
-    "up from 2.8 in 2024-01-01.\n"
-    "\n"
-    "## Statements\n"
-    "- **Real GDP growth [gdp_real_growth]**: 2.9 percent_per_year in "
-    "2025-01-01, up from 2.8 in 2024-01-01 (world_bank NY.GDP.MKTP.KD.ZG)."
+    "## Overview\n[level:gdp_real_growth]\n\n## Statements\n[change:gdp_real_growth]"
 )
 
 
@@ -126,7 +117,10 @@ def test_llm_success_records_completed_run(session) -> None:
     assert outcome.warning is None
     assert outcome.model == "fake-llm"
     assert outcome.prompt_version == LLM_PROMPT_VERSION
-    assert CLEAN_PROSE in outcome.prose
+    assert (
+        "2.9 percent_per_year in 2025-01-01, up from 2.8 in 2024-01-01" in outcome.prose
+    )
+    assert "[change:gdp_real_growth]" not in outcome.prose
     # The machine-composed frame carries the deterministic parts, in the
     # documented section order (docs/AIBriefing.md).
     assert outcome.prose.startswith("# MacroPulse briefing — Brazil (BRA)")
@@ -148,6 +142,18 @@ def test_llm_success_records_completed_run(session) -> None:
     assert run.status == "completed"
     assert run.model == "fake-llm"
     assert run.prompt_version == LLM_PROMPT_VERSION
+
+
+def test_wrong_binding_with_only_valid_numbers_falls_back():
+    draft = (
+        "## Overview\nGDP for BRA was 2.8 in 2025-01-01, down from 2.9 in 2024-01-01."
+        "\n## Statements\n[change:gdp_real_growth]"
+    )
+    outcome = generate_briefing(
+        None, "BRA", obs_2y(), llm_source=FakeSource(draft), record_run=False
+    )
+    assert outcome.warning == "unverified_statement" and not outcome.used_llm
+    assert "down from 2.9" not in outcome.prose
 
 
 def test_compose_document_frames_statements() -> None:
@@ -316,7 +322,7 @@ def test_config_warning_names_variables_not_values(session, monkeypatch) -> None
 
 
 def test_every_fallback_warning_in_closed_vocabulary() -> None:
-    # Guard the docs contract: the eight reasons, exactly.
+    # Guard the closed fallback vocabulary.
     assert FALLBACK_WARNINGS == (
         "llm_not_configured",
         "llm_transport_error",
@@ -324,6 +330,7 @@ def test_every_fallback_warning_in_closed_vocabulary() -> None:
         "banned_phrase",
         "fabricated_number",
         "frame_conflict",
+        "unverified_statement",
         "empty_llm_prose",
         "no_validated_statements",
     )

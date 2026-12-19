@@ -12,30 +12,21 @@ are independent of the label orientation of ``plan_union().inserts``; plan
 assertions pin only orientation-neutral invariants (each key planned at
 most once, conflicts quarantined and excluded).
 
-Fixture policy: three DISPOSABLE databases (source A, source B, target) on
-the loopback docker server, named ``u162_fix_<pid>_*``. Credentials are
-parsed from the committed non-secret DEFAULT_DATABASE_URL (never env, never
-printed); the dev ``macropulse`` database and any Neon endpoint are NEVER
-touched. Schema follows the existing conftest pattern (metadata.create_all);
-``release_time`` is relaxed to nullable in the fixtures ONLY so the required
-missing-release case can prove no date is invented. The whole module skips
-cleanly while worker A's module is absent or PostgreSQL is unreachable.
+The three databases live only in the per-run PostgreSQL container. The
+union fixtures alone relax release_time to prove NULL survives the copy.
 """
 
 from __future__ import annotations
 
-import os
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine, insert, select, text
-from sqlalchemy.engine import make_url
+from sqlalchemy import insert, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from macropulse.catalog import CATALOG
-from macropulse.db.base import DEFAULT_DATABASE_URL
 from macropulse.db.models import (
     Base,
     Country,
@@ -43,12 +34,7 @@ from macropulse.db.models import (
     NormalizedObservation,
     SourceCatalogEntry,
 )
-
-# Worker A owns the module; skip (do not fail) until it lands.
-ur = pytest.importorskip(
-    "macropulse.ops.union_reconcile",
-    reason="worker A module not landed yet; MAIN reruns after integration",
-)
+from macropulse.ops import union_reconcile as ur
 
 GDP = "gdp_real_growth"
 RATE = "policy_rate"
@@ -59,72 +45,26 @@ RET = datetime(2026, 9, 10, 12, 0, tzinfo=UTC)  # fixed; no clocks, no sleeps
 V1 = date(2026, 9, 10)
 V2 = date(2026, 10, 11)
 
-_PREFIX = f"u162_fix_{os.getpid()}"
-_NAMES = {
-    "src_a": f"{_PREFIX}_src_a",
-    "src_b": f"{_PREFIX}_src_b",
-    "target": f"{_PREFIX}_target",
-}
-
-
-def _fixture_url(dbname: str):
-    """Loopback-only URL; guard the name BEFORE any connection or write."""
-    assert dbname.startswith("u162_fix_"), "fixture DB must be disposable"
-    assert dbname != "macropulse", "never touch the dev database"
-    url = make_url(DEFAULT_DATABASE_URL).set(
-        host="127.0.0.1", port=5432, database=dbname
-    )
-    assert url.host in ("127.0.0.1", "::1"), "loopback only, never Neon"
-    assert url.database != "macropulse"
-    return url
-
 
 @pytest.fixture(scope="session")
-def _engines():
-    admin_url = make_url(DEFAULT_DATABASE_URL).set(
-        host="127.0.0.1", port=5432, database="postgres"
-    )
-    try:
-        admin = create_engine(admin_url, future=True)
-        with admin.connect() as conn:
-            conn.execute(text("SELECT 1"))
-    except (OSError, SQLAlchemyError):
-        pytest.skip("loopback PostgreSQL not reachable")
-
-    engines = {}
-    try:
-        with admin.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-            for name in _NAMES.values():
-                assert name != "macropulse" and name.startswith("u162_fix_")
-                conn.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
-                conn.execute(text(f'CREATE DATABASE "{name}"'))
-        for label, name in _NAMES.items():
-            eng = create_engine(_fixture_url(name), future=True)
-            engines[label] = eng
-            Base.metadata.create_all(eng)  # existing conftest schema pattern
-            with eng.begin() as conn:
-                # Fixture-only DDL: allow missing-release rows so the union
-                # must copy NULL verbatim instead of inventing a date.
-                conn.execute(
-                    text(
-                        "ALTER TABLE normalized_observations "
-                        "ALTER COLUMN release_time DROP NOT NULL"
-                    )
-                )
-        yield SimpleNamespace(**engines)
-    finally:
-        for eng in engines.values():
-            eng.dispose()
-        with admin.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-            for name in _NAMES.values():
-                conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
-        admin.dispose()
+def _engines(postgres_engines):
+    engines = {key: postgres_engines[key] for key in ("src_a", "src_b", "target")}
+    for engine in engines.values():
+        with engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE normalized_observations ALTER COLUMN release_time DROP NOT NULL")
+            )
+    return SimpleNamespace(**engines)
 
 
 @pytest.fixture()
 def dbs(_engines):
     """Clean, parent-seeded fixture databases for every test (deterministic)."""
-    tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    tables = ", ".join(
+        f'"{t.name}"'
+        for t in Base.metadata.sorted_tables
+        if t.name != "dataset_generation"
+    )
     for eng in vars(_engines).values():
         with eng.begin() as conn:
             conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
@@ -222,6 +162,9 @@ def _key(indicator_id: str, period: date, vintage: date):
         country_iso3="USA",
         period=period,
         vintage=vintage,
+        source=ur.SourceRef("world_bank", WB_CODE, "primary")
+        if indicator_id == GDP
+        else ur.SourceRef("fred", FRED_CODE, "primary"),
     )
 
 
@@ -302,16 +245,16 @@ def _dup_identities(eng) -> int:
 # --- 1. duplicate identity within one input ------------------------------------
 
 
-def test_duplicate_identity_inserts_once_then_zero(dbs):
+def test_same_value_distinct_sources_survive_then_zero(dbs):
     s1 = _add_source(dbs.src_a, GDP, "world_bank", WB_CODE, "primary")
     s2 = _add_source(dbs.src_a, GDP, "fred", "CLVMNACSCAB1GQDE", "fallback")
     k = _key(GDP, date(2020, 1, 1), V1)
-    for sid in (s1, s2):  # two physical rows, ONE natural identity, same value
+    for sid in (s1, s2):  # same value under two logical sources
         _add_obs(dbs.src_a, sid, GDP, date(2020, 1, 1), V1, "2.16", RET, RET)
 
     maps, refs = _maps_refs(dbs)
-    assert set(maps["a"]) == {k}  # load collapses the duplicate identity
-    assert maps["a"][k][0] in (s1, s2)
+    assert len(maps["a"]) == 2 and k in maps["a"]
+    assert maps["a"][k][0] == s1
     assert Decimal(maps["a"][k][1]) == Decimal("2.16")
     assert maps["b"] == {}
 
@@ -320,21 +263,38 @@ def test_duplicate_identity_inserts_once_then_zero(dbs):
     assert plan.conflicts == []
 
     ref_map = ur.remap_sources(dbs.target, _needed(maps, refs))
+    legacy = ur.IdentityKey(GDP, "USA", date(2020, 1, 1), V1)
+    with pytest.raises(ValueError, match="Ambiguous legacy"):
+        ur.apply_inserts(dbs.target, dbs.src_a, [legacy], ref_map, "ambiguous")
     m1 = ur.apply_inserts(
         dbs.target, dbs.src_a, list(maps["a"]), ref_map, "u162-t1-run1"
     )
-    assert m1.inserted == 1
+    assert m1.inserted == 2
     assert m1.batch_key == "u162-t1-run1"
-    assert len(m1.keys) == 1 and set(m1.keys) == {k}
+    assert set(m1.keys) == set(maps["a"])
     assert len(m1.payload_sha256) == 64
-    assert len(_obs(dbs.target)) == 1
+    with dbs.target.connect() as conn:
+        entry = conn.scalar(text("SELECT manifest FROM vintage_import_batches"))[0]
+    target = ur.load_identity_map(dbs.target)
+    assert ur.read_union_manifest(entry, target) == m1
+    damaged = {**entry, "payload_sha256": "0" * 64}
+    with pytest.raises(ValueError, match="digest"):
+        ur.read_union_manifest(damaged, target)
+    legacy_entry = {
+        **entry,
+        "format_version": 1,
+        "payload_sha256": ur.manifest_digest(entry["inserted_keys"]),
+    }
+    with pytest.raises(ValueError, match="Ambiguous"):
+        ur.read_union_manifest(legacy_entry, target)
+    assert len(_obs(dbs.target)) == 2
     assert _obs(dbs.target)[0]["value"] == Decimal("2.16")
 
     m2 = ur.apply_inserts(
         dbs.target, dbs.src_a, list(maps["a"]), ref_map, "u162-t1-run2"
     )
     assert m2.inserted == 0
-    assert len(_obs(dbs.target)) == 1
+    assert len(_obs(dbs.target)) == 2
 
 
 # --- 2. surrogate collision across inputs --------------------------------------

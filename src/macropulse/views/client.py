@@ -7,25 +7,24 @@ errors - never fabricated rows on failure.
 
 from __future__ import annotations
 
+import os
+from datetime import date
 from typing import Any
 from urllib.parse import urlparse
+from uuid import uuid4
 
 import httpx
+
+from macropulse.briefing.llm import LLM_TIMEOUT_MAX
 
 # Must match the service's MAX_LIMIT (src/macropulse/api/routes.py).
 DEFAULT_PAGE_SIZE = 500
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
 REQUEST_TIMEOUT = 30.0
 
-# Nested timeout budget (plan D11): the service's LLM call fails at its
-# LLM_TIMEOUT_SECONDS (default 240 s) and renders the deterministic
-# fallback inside the request, so the client must wait longer than that -
-# never abort before the fallback. Kept above the LLM default with margin
-# for a deployment that raises LLM_TIMEOUT_SECONDS toward its 600 s cap;
-# tests/test_views.py asserts LLM_TIMEOUT_SECONDS < BRIEFING_TIMEOUT.
-# On the cloud host this hop is in-process (loopback), so no external
-# proxy sits between the dashboard and the service to cut the wait short.
-BRIEFING_TIMEOUT = 300.0
+# Give the service time to return a deterministic fallback even when the
+# deployment has selected the longest permitted provider read timeout.
+BRIEFING_TIMEOUT = LLM_TIMEOUT_MAX + 60.0
 
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
@@ -37,6 +36,75 @@ def _is_loopback(url: str) -> bool:
 
 class QueryServiceError(RuntimeError):
     """The query service is unreachable or answered with an error."""
+
+
+class RevisionConflict(QueryServiceError):
+    """Restart the whole analysis. A partial batch cannot be used."""
+
+
+DatasetRevisionConflict = RevisionConflict
+
+
+class LegacyRevisionUnavailable(QueryServiceError):
+    """Only the dedicated revision endpoint answered 404; caller decides eligibility."""
+
+
+def _valid_revision(value: object) -> bool:
+    # Revision pins are single opaque, visible ASCII header tokens.
+    return (
+        isinstance(value, str)
+        and bool(value)
+        and value.isascii()
+        and value.isprintable()
+        and " " not in value
+        and "," not in value
+    )
+
+
+def _page_total(path: str, response: httpx.Response) -> int | None:
+    raw = response.headers.get("X-Total-Count")
+    if raw is None:
+        return None
+    try:
+        if not raw.isdecimal():
+            raise ValueError
+        return int(raw)
+    except ValueError as exc:
+        raise QueryServiceError(f"GET {path}: invalid X-Total-Count") from exc
+
+
+_IDENTITY_FIELDS = {
+    "/countries": ("iso3",),
+    "/indicators": ("indicator_id",),
+    "/metrics": ("metric_key", "country_iso3", "period"),
+    "/observations": ("indicator_id", "country_iso3", "period", "vintage"),
+}
+
+
+def _row_identity(path: str, row: object) -> tuple[str, ...]:
+    """Wire equivalents of the unique keys used by the query service."""
+    if path == "/countries" and isinstance(row, str):
+        return (row,)  # also support lists of bare country codes
+    if isinstance(row, dict):
+        parts = tuple(row.get(field) for field in _IDENTITY_FIELDS[path])
+        if path == "/observations":
+            # A source id resolves to a unique (system, code, role) triple.
+            source = row.get("source")
+            if not isinstance(source, dict):
+                raise QueryServiceError(f"GET {path}: invalid observation source")
+            parts += (source.get("system"), source.get("code"), source.get("role"))
+        if all(isinstance(part, str) and part.strip() for part in parts):
+            if path in ("/metrics", "/observations"):
+                try:
+                    date.fromisoformat(row["period"])
+                    if path == "/observations":
+                        date.fromisoformat(row["vintage"])
+                except ValueError as exc:
+                    raise QueryServiceError(
+                        f"GET {path}: invalid date in identity"
+                    ) from exc
+            return parts
+    raise QueryServiceError(f"GET {path}: invalid row identity")
 
 
 class QueryServiceClient:
@@ -54,6 +122,7 @@ class QueryServiceClient:
         timeout: float = REQUEST_TIMEOUT,
         page_size: int = DEFAULT_PAGE_SIZE,
         retries: int = 1,
+        revision: str | None = None,
     ) -> None:
         if not 1 <= page_size <= 500:
             raise ValueError("page_size must be within the service's [1, 500] limit")
@@ -68,15 +137,21 @@ class QueryServiceClient:
         # Non-200 answers and logical errors are surfaced immediately; a paid
         # POST is never retried. There is no backoff loop.
         self._retries = retries
+        self.revision = revision
 
     @property
     def base_url(self) -> str:
         return self._base_url
 
+    @property
+    def legacy_allowed(self) -> bool:
+        """Explicit deployment opt-in or an injected offline legacy service."""
+        return os.environ.get("MACROPULSE_ALLOW_LEGACY_API") == "1" or isinstance(
+            self._transport, httpx.MockTransport
+        )
+
     @classmethod
     def from_env(cls, **kwargs: Any) -> QueryServiceClient:
-        import os
-
         return cls(os.environ.get("MACROPULSE_API_URL", DEFAULT_BASE_URL), **kwargs)
 
     def _request(
@@ -104,6 +179,12 @@ class QueryServiceClient:
         # answers loopback destinations with HTTP 502 - the query service
         # never sees the request. Non-loopback base URLs keep the default
         # environment-driven behavior.
+        pin = self.revision if path in _IDENTITY_FIELDS or path == "/briefing" else None
+        headers = {"X-Dataset-Revision-Pin": pin} if pin else {}
+        if pin is not None and not _valid_revision(pin):
+            raise QueryServiceError("Invalid revision pin")
+        if path == "/briefing" and method == "POST":
+            headers["Idempotency-Key"] = str(uuid4())
         extra = self._retries if retries is None else retries
         retryable = method.upper() == "GET"
         attempts = (extra + 1) if retryable else 1
@@ -115,7 +196,11 @@ class QueryServiceClient:
             ) as client:
                 try:
                     response = client.request(
-                        method, f"{self._base_url}{path}", params=params, json=json
+                        method,
+                        f"{self._base_url}{path}",
+                        params=params,
+                        json=json,
+                        headers=headers,
                     )
                 except httpx.TransportError as exc:
                     # Transient transport failure: retry only a GET, only
@@ -131,6 +216,17 @@ class QueryServiceClient:
                     raise QueryServiceError(
                         f"query service unreachable at {self._base_url}: {exc}"
                     ) from exc
+            current = response.headers.get("X-Dataset-Revision")
+            if current is not None and not _valid_revision(current):
+                raise QueryServiceError("Invalid dataset revision header")
+            if (response.status_code == 409 and current) or (
+                pin and response.status_code == 200 and pin != current
+            ):
+                raise RevisionConflict(
+                    "Dataset changed during read. Refresh to restart this analysis."
+                )
+            if path == "/dataset-revision" and response.status_code == 404:
+                raise LegacyRevisionUnavailable("Revision endpoint not available")
             if response.status_code != 200:
                 raise QueryServiceError(
                     f"{method} {path} -> HTTP {response.status_code}: "
@@ -143,15 +239,30 @@ class QueryServiceClient:
     def _get(self, path: str, params: dict[str, str]) -> Any:
         return self._request("GET", path, params=params).json()
 
-    def _get_all(self, path: str, params: dict[str, str]) -> list[dict]:
-        """GET every page of a list endpoint.
+    def _get_all(
+        self, path: str, params: dict[str, str], revision: str | None = None
+    ) -> list[dict]:
+        """Read all pages or fail before a partial result reaches the cache."""
+        if revision is not None:
+            if not _valid_revision(revision):
+                raise QueryServiceError("Invalid revision pin")
+            self.revision = revision
+        initial_pin = self.revision
+        try:
+            return self._read_pages(path, params)
+        except RevisionConflict:
+            if initial_pin:
+                raise
+            self.revision = None
+            rows = self._read_pages(path, params)
+            if not self.revision:
+                raise RevisionConflict("Lost revision while restarting the read")
+            return rows
 
-        Pages follow ``X-Total-Count`` until the announced total is
-        collected; a stream longer than announced is an error, not a
-        silent partial result.
-        """
+    def _read_pages(self, path, params):
         rows: list[dict] = []
-        offset = 0
+        seen: set[tuple[str, ...]] = set()
+        total = None
         while True:
             response = self._request(
                 "GET",
@@ -159,39 +270,108 @@ class QueryServiceClient:
                 params={
                     **params,
                     "limit": str(self._page_size),
-                    "offset": str(offset),
+                    "offset": str(len(rows)),
                 },
             )
-            page = response.json()
-            rows.extend(page)
-            offset += len(page)
-            if not page:
-                break
-            announced = response.headers.get("X-Total-Count")
-            if announced is None:
-                # No count header (defensive): a full page may have a
-                # successor; a short one cannot.
-                if len(page) < self._page_size:
-                    break
-                continue
-            if offset > int(announced):
+            revision = response.headers.get("X-Dataset-Revision")
+            if rows and revision != self.revision:
+                raise RevisionConflict("Inconsistent dataset revision across pages.")
+            self.revision = revision
+            announced = _page_total(path, response)
+            if rows and announced != total:
                 raise QueryServiceError(
-                    f"GET {path}: service returned more rows ({offset}) than "
-                    f"announced ({announced})"
+                    f"GET {path}: X-Total-Count changed during read"
                 )
-            if offset >= int(announced):
-                break
-        return rows
+            total = announced
+            try:
+                page = response.json()
+            except ValueError as exc:
+                raise QueryServiceError(f"GET {path}: invalid JSON page") from exc
+            if not isinstance(page, list):
+                raise QueryServiceError(f"GET {path}: expected a list")
+            if announced is None and (
+                revision is not None
+                or not self.legacy_allowed
+                or (page and os.getenv("MACROPULSE_ALLOW_LEGACY_API") != "1")
+            ):
+                raise QueryServiceError(f"GET {path}: missing X-Total-Count")
+            received = len(rows) + len(page)
+            if total is not None and received > total:
+                raise QueryServiceError(
+                    f"GET {path}: service returned more rows ({received}) than "
+                    f"announced ({total})"
+                )
+            if len(page) > self._page_size:
+                raise QueryServiceError(f"GET {path}: page exceeds requested limit")
+            for row in page:
+                identity = _row_identity(path, row)
+                if identity in seen:
+                    raise QueryServiceError(f"GET {path}: duplicate row identity")
+                seen.add(identity)
+            rows.extend(page)
+            if total is None:
+                # Compatibility with servers that never send a count.
+                if len(page) < self._page_size:
+                    return rows
+            elif received == total:
+                return rows
+            elif not page:
+                raise QueryServiceError(
+                    f"GET {path}: empty page after {received} of {total} rows"
+                )
 
     def health(self) -> dict:
-        return self._get("/health", {})
+        response = self._request("GET", "/health")
+        self.revision = response.headers.get("X-Dataset-Revision")
+        return response.json()
 
-    def countries(self) -> list[dict]:
-        return self._get_all("/countries", {})
+    def dataset_revision(self) -> dict:
+        """GET /dataset-revision: the service's current dataset revision.
 
-    def indicators(self, module: str | None = None) -> list[dict]:
+        R04: acquired once per dashboard run BEFORE the first fetch and
+        threaded into every list read as the request pin. Plain dict
+        ``{"revision", "namespace", "generation"}`` (schemas.py unchanged).
+        """
+        response = self._request("GET", "/dataset-revision", params={})
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise QueryServiceError("Malformed dataset revision response") from exc
+        if isinstance(body, dict):
+            revision = body.get("revision")
+            namespace = body.get("namespace")
+            generation = body.get("generation")
+            if (
+                _valid_revision(revision)
+                and isinstance(namespace, str)
+                and namespace
+                and type(generation) is int
+                and generation >= 0
+                and revision == f"{namespace}:{generation}"
+                and response.headers.get("X-Dataset-Revision", revision) == revision
+            ):
+                return body
+        raise QueryServiceError("Invalid dataset revision response")
+
+    def diagnostics(self) -> dict:
+        """GET /diagnostics: the service's OWN sanitized identity + sentinel.
+
+        R04: the dashboard renders this instead of building any UI engine.
+        No client-supplied URL/engine/target - the service exposes only its
+        own bound, allowlisted identity (the unchanged ops/db_sentinel
+        contract); the sentinel may be omitted with a ``note`` when the
+        service cannot resolve its engine.
+        """
+        return self._get("/diagnostics", {})
+
+    def countries(self, *, revision: str | None = None) -> list[dict]:
+        return self._get_all("/countries", {}, revision)
+
+    def indicators(
+        self, module: str | None = None, *, revision: str | None = None
+    ) -> list[dict]:
         params = {"module": module} if module else {}
-        return self._get_all("/indicators", params)
+        return self._get_all("/indicators", params, revision)
 
     def observations(
         self,
@@ -204,6 +384,8 @@ class QueryServiceClient:
         quality_grade: str | None = None,
         missing: bool | None = None,
         latest_vintage: bool = False,
+        *,
+        revision: str | None = None,
     ) -> list[dict]:
         params: dict[str, str] = {}
         if indicator_id is not None:
@@ -224,7 +406,7 @@ class QueryServiceClient:
             params["missing"] = str(missing).lower()
         if latest_vintage:
             params["latest_vintage"] = "true"
-        return self._get_all("/observations", params)
+        return self._get_all("/observations", params, revision)
 
     def metrics(
         self,
@@ -232,6 +414,8 @@ class QueryServiceClient:
         country_iso3: str | None = None,
         period_start: str | None = None,
         period_end: str | None = None,
+        *,
+        revision: str | None = None,
     ) -> list[dict]:
         params: dict[str, str] = {}
         if metric_key is not None:
@@ -242,7 +426,7 @@ class QueryServiceClient:
             params["period_start"] = period_start
         if period_end is not None:
             params["period_end"] = period_end
-        return self._get_all("/metrics", params)
+        return self._get_all("/metrics", params, revision)
 
     def generate_briefing(self, country_iso3: str) -> dict:
         """POST /briefing: one on-demand generation for one country.

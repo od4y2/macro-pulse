@@ -12,15 +12,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from macropulse.scope import EVIDENCE_LABELS
+from macropulse.scope import EVIDENCE_LABELS, QUALITY_GRADES
 
 EvidenceLabel = Literal["real", "synthetic", "mocked", "cached", "external"]
-
-_QUALITY_GRADES = ("ungraded", "official", "preliminary", "revised", "estimated", "flagged")
-# Public alias: the quality module (S07) imports the same tuple so the API
-# contract stays the single source of truth for the grade vocabulary.
-QUALITY_GRADES = _QUALITY_GRADES
-
 
 class CountryOut(BaseModel):
     iso3: str = Field(min_length=3, max_length=3)
@@ -140,4 +134,4 @@ def validate_evidence_label(label: str) -> bool:
 
 
 def validate_quality_grade(grade: str) -> bool:
-    return grade in _QUALITY_GRADES
+    return grade in QUALITY_GRADES

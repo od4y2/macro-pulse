@@ -1,4 +1,32 @@
-# MacroPulse InnovationLab upgrade — release candidate (RUN r20261215a)
+# MacroPulse 0.1.8 · Local candidate through U20
+
+Use the [review summary](../evidence/U20/summary.md), [operator guide](../evidence/U20/guide.md),
+[verified history](../evidence/U20/matrix.md) and [recovery measurements](../evidence/U20/measurements.md)
+for the current local candidate on `codex/macropulse-refactor-20261217`. The
+older U12 notes below describe a previous checkout. This candidate has no
+cloud deployment, publication approval or new remote tags.
+
+- **Overview** offers four offline reports with print layouts, sample JSON,
+  snapshot and report digests. Changing the case or parameters invalidates a
+  stale preview. Indexed GDP uses each economy's own common base. GDP releases
+  respect the selected date.
+- **Research lab** lets readers compare classical and calendar-aware HAC
+  uncertainty, inspect residuals, and compare lags on common dates. The US
+  Phillips study separates the joint 2008 break test from the slope interaction.
+  Its short 2020–2024 selection is descriptive.
+- **AI briefing** adds a local template with exact evidence downloads.
+  Unsupported claims, mismatched selections and stale observations cannot become
+  findings. Service audit counts and the count backed by real data are separate.
+  Live generation remains unverified and requires separate approval.
+- **Compatibility** requires the matching 0.1.8 package and dashboard.
+  This development sequence adds no database migration and no live market
+  integration. The read-only recovery exercise does not qualify older code to
+  handle paid requests or schema changes. Preserve main's editable-install fix
+  when planning any future integration.
+
+---
+
+## Archived U12 release notes (RUN r20261215a)
 
 **Status: reviewable RELEASE CANDIDATE, not a deployed release.** Branch
 `innovationlab-upgrade`, remote `origin`; permanent development directory

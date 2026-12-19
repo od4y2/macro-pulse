@@ -4,8 +4,8 @@ Pure module: NO streamlit / plotly / DB / session import at import (pinned by a
 fresh-subprocess test), mirroring ``features.research_cases`` and
 ``features.country_profile``. This boundary adds NO new data logic and never
 reimplements a statistic: every value, revision delta, confirmed-release index
-and three-cutoff comparison is shaped by REUSING the pinned pure engines
-UNCHANGED (``views.replay`` / ``views.revisions`` / ``views.vintage_archive`` /
+and three-cutoff comparison is shaped by reusing the pure engines
+(``views.replay`` / ``views.revisions`` / ``views.vintage_archive`` /
 ``views.overview`` / ``views.naming`` / ``views.annotations`` and the sourced
 ``case_study.macro_episodes`` registry) and enveloped in the shared
 ``FeatureResult``.
@@ -67,6 +67,7 @@ from datetime import UTC, date, datetime, time
 
 from macropulse.case_study.macro_episodes import MACRO_EPISODES, MacroEpisode
 from macropulse.catalog import CATALOG
+from macropulse.features._historical import cutoff_day, distinct_vintages, replay_period
 from macropulse.features.result import FeatureResult
 from macropulse.scope import COUNTRIES
 from macropulse.views import labels, replay, revisions, vintage_archive
@@ -231,47 +232,11 @@ def _group_key(o: dict) -> tuple[str, str, str, str]:
 
 
 def _parse_date(value: date | str | None) -> date | None:
-    """Normalize a date / ISO date (or instant) to a ``date``; None if absent/bad."""
-    if value is None:
-        return None
-    if isinstance(value, date) and not isinstance(value, datetime):
-        return value
-    text = str(value)
+    """Optional filters and session labels have their own unavailable states."""
     try:
-        return date.fromisoformat(text)
-    except ValueError:
-        pass
-    try:
-        return datetime.fromisoformat(text).date()
+        return cutoff_day(value)
     except ValueError:
         return None
-
-
-def _dedup_rows(rows: list[dict]) -> list[dict]:
-    """Display-level dedup of repeated ingestion: ``_release_key`` identity,
-    latest-wins by (release_time, retrieval_time) with deterministic tie-breaks.
-
-    The engines are then fed clean snapshots so a repeated ingestion never
-    inflates a vintage count or fabricates a revision. Order-independent.
-    """
-    by_key: dict[tuple, dict] = {}
-    for o in rows:
-        key = _release_key(o)
-        cur = by_key.get(key)
-        rank = (
-            o["release_time"],
-            o["retrieval_time"],
-            repr(o["value"]),
-            o["evidence_label"],
-        )
-        if cur is None or rank > (
-            cur["release_time"],
-            cur["retrieval_time"],
-            repr(cur["value"]),
-            cur["evidence_label"],
-        ):
-            by_key[key] = o
-    return [by_key[k] for k in sorted(by_key)]
 
 
 def _provenance(rows_by_indicator: dict[str, list[dict]]) -> list[dict]:
@@ -316,7 +281,7 @@ def _confirmed_event(
         indicator_id=o["indicator_id"],
         indicator_title=title,
         observation_period=o["period"],
-        confirmed_publication=release_dt.date().isoformat(),
+        confirmed_publication=replay._utc(release_dt).date().isoformat(),
         stored_vintage=o["vintage"],
         retrieval_time=o.get("retrieval_time") or None,
         source_system=o["source"]["system"],
@@ -377,7 +342,7 @@ def _revision_event(
         latest.vintage,
     )
     release_dt = index.get(key)
-    confirmed = release_dt.date().isoformat() if release_dt is not None else None
+    confirmed = replay._utc(release_dt).date().isoformat() if release_dt else None
     src = {"system": latest.source_system, "code": latest.source_code}
     return TimelineEvent(
         event_id=(
@@ -521,7 +486,7 @@ def build_timeline(
             f"{pair[0]}/{pair[1]}: filtered out by the economy/indicator filter request."
         )
 
-    deduped = _dedup_rows(kept_rows)
+    deduped = distinct_vintages(kept_rows)
     index = (
         confirmed_releases
         if confirmed_releases is not None
@@ -648,7 +613,7 @@ def build_timeline(
         t: sum(1 for e in events if e.event_type == t) for t in TIMELINE_EVENT_TYPES
     }
     rows_by_indicator: dict[str, list[dict]] = {}
-    for o in kept_rows:
+    for o in deduped:
         rows_by_indicator.setdefault(o["indicator_id"], []).append(o)
 
     selection_text = (
@@ -712,7 +677,7 @@ def build_latest_updates(
     / ``missing_confirmation``). Missing is named, never zero-filled.
     """
     catalog = catalog_by_id if catalog_by_id is not None else _CATALOG_BY_ID
-    deduped = _dedup_rows(observations)
+    deduped = distinct_vintages(observations)
     index = replay.confirmed_release_index(deduped)
     marks = vintage_archive.vintage_marks(deduped)
     marks_by_group = {
@@ -860,19 +825,22 @@ def build_replay_timeline(
     own cutoff) + the selected-cutoff selection (``replay_history_rows``).
     Excluded entries travel with reasons (``replay_exclusions_rows`` shape, in
     ``parameters['exclusions_report']``). The headline is gated at the selected
-    inclusive UTC day exactly like ``build_vintage_result`` (793-807): a value is
+    inclusive UTC day exactly like ``build_vintage_result``: a value is
     known only if its confirmed release is at/before the cutoff; the revision
     delta requires BOTH releases public. Retrieval-proxy series -> archive_state
     unavailable, never entering replay. The dashboard re-derives timeline + chart
     + export from the SAME obs + cutoff so history == chart == CSV.
+    Only a missing cutoff selects latest mode. Invalid dates raise ValueError.
     """
     warnings: list[str] = []
     exclusions: list[str] = []
-    rows = [
-        o
-        for o in observations
-        if _group_key(o) == (country_iso3, indicator_id, unit, period)
-    ]
+    rows = distinct_vintages(
+        [
+            o
+            for o in observations
+            if _group_key(o) == (country_iso3, indicator_id, unit, period)
+        ]
+    )
     if not rows:
         warnings.append(
             f"{indicator_id}: no served vintage for {country_iso3} {period}; nothing "
@@ -880,55 +848,25 @@ def build_replay_timeline(
         )
         exclusions.append(period)
 
-    cutoff_date = _parse_date(cutoff)
-    if cutoff is not None and cutoff_date is None:
-        warnings.append(
-            f"cutoff {cutoff!r} is not an ISO date; replay falls back to latest "
-            "mode (no historical restriction)."
-        )
-
-    index = (
-        confirmed_releases
-        if confirmed_releases is not None
-        else replay.confirmed_release_index(rows)
+    evidence = replay_period(
+        rows,
+        country_iso3,
+        indicator_id,
+        unit,
+        period,
+        name=_indicator_title(indicator_id, indicator_by_id),
+        cutoff=cutoff,
+        confirmed_releases=confirmed_releases,
     )
-    tp = vintage_archive.three_timepoints(
-        observations, country_iso3, indicator_id, unit, period
-    )
-    chains = revisions.build_revision_chains(rows)
-    chain = chains[0] if chains else None
-    n_vintages = chain.n_vintages if chain is not None else 0
-    if chain is not None and chain.status == "single_vintage":
-        warnings.append(labels.SINGLE_VINTAGE_NOTE)
-    if tp.first_release is None:
-        warnings.append(
-            labels.REPLAY_NO_RELEASE_NOTE
-            + " Recover: the Provenance archive view shows stored vintages "
-            "(archive visibility, never a claimed public release)."
-        )
-
-    result = replay.replay_at_cutoff(rows, cutoff_date, index)
-    selection = result.selections[0] if result.selections else None
-    for e in result.exclusions:
-        if e["reason"] == "after_cutoff":
-            warnings.append(f"{e['period']}: {e['detail']}")
+    warnings.extend(evidence.warnings)
+    result = evidence.history
+    tp = evidence.comparison
+    cutoff_date = result.cutoff
     if result.archive_state == "unavailable":
         warnings.append(
             f"{country_iso3}/{indicator_id} {period}: archive unavailable - no "
             "confirmed public release; retrieval-proxy rows never enter replay."
         )
-
-    # --- cutoff gate (never look ahead), mirroring build_vintage_result -------
-    first_public = tp.first_release is not None and (
-        cutoff_date is None or cutoff_date >= tp.first_release
-    )
-    revision_public = tp.revision_cutoff is not None and (
-        cutoff_date is None or cutoff_date >= tp.revision_cutoff
-    )
-    g_first_value = tp.first_value if first_public else None
-    g_revision_value = tp.revision_value if revision_public else None
-    g_verified = bool(tp.verified and first_public and revision_public)
-    g_delta = tp.delta if g_verified else None
 
     history_rows = replay.replay_history_rows(result)
     exclusion_rows = replay.replay_exclusions_rows(result)
@@ -936,49 +874,6 @@ def build_replay_timeline(
     for e in exclusion_rows:
         exclusions.append(f"{e['period']}: {e['reason']} - {e['detail']}")
 
-    v_name = _indicator_title(indicator_id, indicator_by_id)
-    cutoff_text = cutoff_date.isoformat() if cutoff_date is not None else "latest"
-    if not rows:
-        finding = (
-            f"No {v_name} vintage rows served for {country_iso3} {period}; no "
-            "first-release/revision comparison is possible."
-        )
-    elif g_verified:
-        finding = (
-            f"{country_iso3} {period}: {v_name} first confirmed release "
-            f"{tp.first_release.isoformat()} showed {g_first_value!r}, revised to "
-            f"{g_revision_value!r} by {tp.revision_cutoff.isoformat()} "
-            f"(delta {g_delta:+}); both releases are public at the cutoff."
-        )
-    elif first_public:
-        finding = (
-            f"{country_iso3} {period}: at cutoff {cutoff_text} only the first "
-            f"confirmed release ({tp.first_release.isoformat()}, value "
-            f"{g_first_value!r}) was public; the later revision is not yet "
-            "evidenced, so the revision delta is unavailable (None, never look-ahead)."
-        )
-    elif tp.first_release is not None:
-        finding = (
-            f"{country_iso3} {period}: cutoff {cutoff_text} is before the first "
-            f"confirmed release ({tp.first_release.isoformat()}); nothing was "
-            "demonstrably public yet, so no value or delta is reported (never look-ahead)."
-        )
-    else:
-        finding = (
-            f"{country_iso3} {period}: {v_name} has no confirmed public release "
-            "evidenced; first-release vs revision cannot be verified (archive-only)."
-        )
-    if selection is not None and cutoff_date is not None:
-        if selection.status == "ok":
-            finding += (
-                f" At cutoff {cutoff_text}, the replay shows "
-                f"{selection.selected_value!r} (released {selection.confirmed_release})."
-            )
-        else:
-            finding += (
-                f" At cutoff {cutoff_text}, nothing was demonstrably public yet "
-                f"({selection.status})."
-            )
     limitation = (
         "The three timepoint rows are the fixed archive comparison (each replayed "
         "at its own cutoff); the headline is gated at the selected inclusive UTC "
@@ -995,7 +890,7 @@ def build_replay_timeline(
     return FeatureResult(
         feature_id=REPLAY_TIMELINE_FEATURE_ID,
         values=values,
-        text_summary=f"{finding} {limitation}",
+        text_summary=f"{evidence.finding} {limitation}",
         units=sorted({o["unit"] for o in rows}),
         provenance=_provenance({indicator_id: rows}),
         dates=sorted({period, *cutoffs}),
@@ -1006,7 +901,7 @@ def build_replay_timeline(
             "indicator_id": indicator_id,
             "unit": unit,
             "period": period,
-            "cutoff": cutoff_date.isoformat() if cutoff_date is not None else None,
+            **evidence.headline,
             "before_cutoff": tp.before_cutoff.isoformat() if tp.before_cutoff else None,
             "first_release": tp.first_release.isoformat() if tp.first_release else None,
             "revision_cutoff": tp.revision_cutoff.isoformat()
@@ -1017,13 +912,9 @@ def build_replay_timeline(
             else None,
             "archive_state": result.archive_state,
             "mode": result.mode,
-            "n_vintages": n_vintages,
+            "n_vintages": result.n_rows,
             "n_ok": result.n_ok,
             "confirmed_release_count": result.confirmed_release_count,
-            "first_release_value": g_first_value,
-            "revision_value": g_revision_value,
-            "delta": g_delta,
-            "verified": g_verified,
             "exclusions_report": exclusion_rows,
         },
     )
@@ -1038,16 +929,14 @@ def build_replay_timeline(
 
 
 def _parse_utc_instant(stamp: str | None) -> datetime | None:
-    """ISO-8601 -> aware UTC datetime; None when missing/non-parseable (naive=UTC)."""
+    """An instant requires a time. A bare date has no known publication hour."""
     if stamp is None:
         return None
     try:
-        parsed = datetime.fromisoformat(str(stamp))
-    except (TypeError, ValueError):
-        return None
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC)
+        date.fromisoformat(stamp)
+    except ValueError:
+        return replay._parse_utc(stamp)
+    return None
 
 
 def _instant_iso(dt: datetime) -> str:
@@ -1074,8 +963,8 @@ def align_publication_to_session(
     no session is NON-TRADING, named never imputed). An UNKNOWN cutoff precision is REJECTED
     (status "unknown_precision"). A publication strictly AFTER the session close
     cannot join that close (status "after_close") and joins the NEXT session; a
-    publication at or before the close joins this session (status "ok"). A
-    missing/unparseable publication or cutoff is "unavailable". Nothing is
+    publication must also be public by the requested cutoff when precision is
+    "instant". A missing/unparseable publication or cutoff is "unavailable". Nothing is
     forward-filled or backfilled; no close is fabricated for a non-trading day.
     """
     cutoff_text = cutoff.isoformat() if isinstance(cutoff, date) else str(cutoff)
@@ -1093,7 +982,12 @@ def align_publication_to_session(
                 f"{sorted(KNOWN_CUTOFF_PRECISIONS)}. Rejected - never guessed."
             ),
         )
-    cutoff_date = _parse_date(cutoff)
+    cutoff_instant = None
+    if cutoff_precision == "instant":
+        cutoff_instant = _parse_utc_instant(cutoff_text)
+        cutoff_date = cutoff_instant.date() if cutoff_instant else None
+    else:
+        cutoff_date = _parse_date(cutoff)
     if cutoff_date is None:
         return AsOfAlignment(
             cutoff=cutoff_text,
@@ -1103,12 +997,15 @@ def align_publication_to_session(
             publication=publication,
             available=False,
             status="unavailable",
-            reason=f"cutoff {cutoff!r} is not a parseable UTC date; no session aligned.",
+            reason=f"cutoff {cutoff!r} is not a parseable UTC {cutoff_precision}.",
         )
+    cutoff_text = (
+        _instant_iso(cutoff_instant) if cutoff_instant else cutoff_date.isoformat()
+    )
     pub_dt = _parse_utc_instant(publication)
     if pub_dt is None:
         return AsOfAlignment(
-            cutoff=cutoff_date.isoformat(),
+            cutoff=cutoff_text,
             cutoff_precision=cutoff_precision,
             session_id="",
             session_close="",
@@ -1131,7 +1028,7 @@ def align_publication_to_session(
             else " No later trading session is served."
         )
         return AsOfAlignment(
-            cutoff=cutoff_date.isoformat(),
+            cutoff=cutoff_text,
             cutoff_precision=cutoff_precision,
             session_id="",
             session_close="",
@@ -1160,7 +1057,7 @@ def align_publication_to_session(
     )
     if close_dt is None:
         return AsOfAlignment(
-            cutoff=cutoff_date.isoformat(),
+            cutoff=cutoff_text,
             cutoff_precision=cutoff_precision,
             session_id=session_id,
             session_close="",
@@ -1177,7 +1074,7 @@ def align_publication_to_session(
         )
         reason += f" {next_date}." if next_date else " (no later session served)."
         return AsOfAlignment(
-            cutoff=cutoff_date.isoformat(),
+            cutoff=cutoff_text,
             cutoff_precision=cutoff_precision,
             session_id=session_id,
             session_close=close_iso,
@@ -1186,8 +1083,19 @@ def align_publication_to_session(
             status="after_close",
             reason=reason,
         )
+    if cutoff_instant is not None and pub_dt > cutoff_instant:
+        return AsOfAlignment(
+            cutoff=cutoff_text,
+            cutoff_precision=cutoff_precision,
+            session_id=session_id,
+            session_close=close_iso,
+            publication=pub_iso,
+            available=False,
+            status="unavailable",
+            reason=f"publication {pub_iso} is after the requested cutoff {cutoff_text}.",
+        )
     return AsOfAlignment(
-        cutoff=cutoff_date.isoformat(),
+        cutoff=cutoff_text,
         cutoff_precision=cutoff_precision,
         session_id=session_id,
         session_close=close_iso,

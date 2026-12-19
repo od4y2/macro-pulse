@@ -14,6 +14,7 @@ EXPECTED_ISO3 = {"USA", "CHN", "JPN", "DEU", "GBR", "IND", "BRA", "KOR", "ZAF", 
 
 # --- Normal cases -----------------------------------------------------------
 
+
 def test_scope_validates_cleanly() -> None:
     assert validate_scope() == []
 
@@ -28,7 +29,13 @@ def test_research_questions_locked() -> None:
 
 
 def test_evidence_labels_match_governance() -> None:
-    assert scope.EVIDENCE_LABELS == {"real", "synthetic", "mocked", "cached", "external"}
+    assert scope.EVIDENCE_LABELS == {
+        "real",
+        "synthetic",
+        "mocked",
+        "cached",
+        "external",
+    }
 
 
 def test_non_claims_boundary_present() -> None:
@@ -39,18 +46,27 @@ def test_non_claims_boundary_present() -> None:
 
 # --- Boundary cases ----------------------------------------------------------
 
+
 def test_country_panel_size_is_exactly_ten() -> None:
     assert len(scope.COUNTRIES) == 10
 
 
 def test_provenance_fields_match_architecture_contract() -> None:
     assert set(scope.PROVENANCE_FIELDS) == {
-        "period", "release_time", "retrieval_time", "vintage", "unit",
-        "frequency", "seasonal_adjustment", "source", "quality_grade",
+        "period",
+        "release_time",
+        "retrieval_time",
+        "vintage",
+        "unit",
+        "frequency",
+        "seasonal_adjustment",
+        "source",
+        "quality_grade",
     }
 
 
 # --- Missing cases -----------------------------------------------------------
+
 
 def test_empty_country_panel_rejected() -> None:
     original = scope.COUNTRIES
@@ -72,6 +88,7 @@ def test_country_missing_rationale_rejected() -> None:
 
 
 # --- Invalid cases -----------------------------------------------------------
+
 
 def test_duplicate_iso3_rejected() -> None:
     original = scope.COUNTRIES

@@ -1,0 +1,264 @@
+/* Keep the tighter hierarchy local to the overview. */
+.app[data-page=overview] .countryBar{min-height:60px;padding:8px 0}
+.app[data-page=overview] .catalogBar{margin:0 0 10px}
+.app[data-page=overview] .batchTools time{white-space:nowrap}
+.app[data-page=overview] .batchTools button{min-height:34px}
+@media(min-width:711px){
+  .app[data-page=overview] :is(header,aside>.brand){height:59px}
+}
+@container (min-width:761px) and (max-width:960px){
+  .app[data-page=overview] .metricStrip{width:clamp(518px,67cqw,604px)}
+  .app[data-page=overview] .metricStrip button{padding-inline:7px;gap:5px}
+}
+@container (min-width:621px) and (max-width:915px){
+  .app[data-page=overview] .batchTools button span{display:none}
+  .app[data-page=overview] .batchTools{gap:3px}
+}
+@container (min-width:621px) and (max-width:810px){
+  .app[data-page=overview] .batchTools>span{display:grid;justify-items:end;line-height:1.35}
+  .app[data-page=overview] .metricStrip{flex:1;min-width:0}
+  .app[data-page=overview] .metricStrip button{padding-inline:5px;gap:4px;overflow-wrap:anywhere}
+}
+@media(max-width:710px){
+  .app[data-page=overview] .countryBar{min-height:52px;padding:7px 0}
+  .app[data-page=overview] .catalogBar{gap:2px;margin-bottom:4px}
+  .app[data-page=overview] .batchTools{width:100%;justify-content:space-between;padding-left:5px}
+  .app[data-page=overview] .batchTools button{padding-block:5px}
+  .countryBar .actions{gap:4px}
+  .countryBar .copy{width:35px;height:35px}
+  .countryName h1 button{min-width:0;overflow-wrap:anywhere}
+  .countryName h1,.countryName{min-width:0}
+  .batchTools{flex-wrap:wrap}
+  .batchTools button{flex-shrink:0}
+  .catalogBar:has(.scope) .batchTools{margin-left:auto}
+}
+@media(max-width:375px){
+  .app[data-page=overview] header{height:50px}
+  .app[data-page=overview] .countryBar{min-height:49px;padding:6px 0}
+  .countryBar .actions{gap:2px}
+  h1 button{gap:6px}
+  h1 .flag{width:24px}
+  .countryName .star{width:31px}
+}
+
+/* Give vertical space to the series, keep the same grid for all four indicators. */
+.charts .leadTop{gap:var(--cluster-gap)}
+.charts .interval{margin-left:auto;flex:none}
+.charts .period{line-height:1.3}
+.charts .period span{flex:none;margin:0}
+.charts .lead{background:radial-gradient(ellipse at 92% -26%,color-mix(in srgb,var(--accent) 11%,#183449),transparent 68%),var(--chart-bg)}
+.charts .lead :focus-visible{outline-color:#91cfff}
+.charts .reading strong{letter-spacing:-.05em}
+.charts .reading.measured strong{max-width:100%;overflow-wrap:anywhere}
+.charts .leadFoot button:first-child{color:#d1dfed}
+.charts .leadFoot button:hover{color:var(--accent)}
+.charts .seriesTools small{color:inherit}
+.charts .lead .chartZoomDialog{height:fit-content}
+.chartZoomSurface:fullscreen .plot{min-height:180px}
+.chartZoomSurface .plot{flex:1 0 min(53dvh,555px)}
+.chartToolEntry .chartToolPanel button{padding-block:5px}
+@media(pointer:coarse){
+  .chartToolPanel button,.chartZoomActions button,.chartCompareActions button{min-height:40px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .batchTools button[aria-busy=true] svg{animation:refresh-spinning 1.2s linear infinite}
+  @keyframes refresh-spinning{to{transform:rotate(360deg)}}
+}
+.charts .tile,.comparison .gridTable{--metric-readable:color-mix(in oklab,var(--ink) 76%,#071c2c)}
+.tile{justify-content:center}
+.tileMeta,.gridTable .row[aria-current=true]{color:var(--metric-readable)}
+.tile .tileMeta{flex-wrap:wrap;gap:2px 9px}
+.tile .tileTop>svg{color:var(--muted)}
+.tile:focus-visible,.tile:enabled:hover{border-color:var(--ink)}
+.tile .spark{min-width:0}
+.gridTable .direction{font-size:14px;color:var(--green)}
+@media(min-width:901px){
+  .charts>.lead{min-height:clamp(492px,57vh,556px);padding-top:19px}
+  .charts>.lead .reading{margin-block:6px 10px}
+  .charts>.lead .leadFoot{margin-top:12px}
+  .charts .tile{gap:16px}
+  .charts .tile .spark{height:63px}
+  .charts .tileMeta{margin-top:7px}
+}
+@media(min-width:711px) and (max-width:900px){
+  .charts>.lead{min-height:448px}
+}
+@media(max-width:710px){
+  .charts .leadTop{gap:6px}
+  .charts .lead{padding-top:13px}
+  .charts .lead h2{margin-top:9px}
+  .charts .period{gap:4px}
+  .charts .reading{margin-block:6px 10px}
+  .charts .leadFoot{margin-top:9px}
+}
+@media(max-width:430px){
+  .charts .chartToolTrigger{width:34px;gap:0;padding:0}
+  .charts .chartToolTrigger span{display:none}
+  .charts .chartToolTrigger svg{width:16px}
+  .charts .period{flex-wrap:wrap;gap:1px 4px}
+  .charts .leadTop .interval button{padding-inline:4px}
+  .charts .leadTop .interval{padding:2px}
+  .charts .leadTop .interval button{min-height:28px}
+  .charts .seriesTools{gap:6px}
+}
+@media(max-width:359px){
+  .charts .leadTop{gap:4px}
+  .charts .interval button{padding-inline:3px}
+  .charts .period span{width:6px;height:6px}
+  .charts .leadFoot button{font-size:11px}
+}
+
+/* Indicator data and source notes share a single, always-visible context. */
+dialog:is(.table,.sources){width:min(586px,100%)}
+:is(.table,.sources)>.dialogContent{display:flex;flex-direction:column;overscroll-behavior:contain}
+:is(.table,.sources) .panelHead{flex:none;position:sticky;top:0;z-index:3;background:var(--surface);padding-bottom:12px}
+.details:has(.seriesScroll){min-height:0;display:flex;flex-direction:column;padding-bottom:14px}
+.details :is(.context,.tabs,.tableHead){flex:none}
+.details .context{font-weight:550}
+.details .tabs{margin-block:12px 15px;gap:18px}
+.seriesScroll{overflow:auto;overscroll-behavior:contain;min-height:128px;scrollbar-gutter:stable;
+  border:1px solid var(--border);border-radius:11px;background:var(--surface)}
+.seriesScroll table{min-width:443px;border-collapse:separate;border-spacing:0}
+.seriesScroll :is(td,th){font-size:var(--meta-size);padding:11px 10px}
+.seriesScroll :is(td,th):first-child{position:sticky;left:0;background:var(--surface);border-right:1px solid var(--border);width:24%}
+.seriesScroll :is(td,th):nth-child(2){text-align:right;width:41%}
+.seriesScroll td:nth-child(2){font-weight:620}
+.seriesScroll td small{font-weight:450;font-size:11.5px}
+.seriesScroll th,.seriesScroll th:first-child{position:sticky;top:0;background:var(--surface-muted);color:var(--text);z-index:1}
+.seriesScroll th:first-child{z-index:2}
+.seriesScroll tr:last-child td{border-bottom:0}
+.seriesScroll tr:hover td{background:var(--hover)}
+.seriesScroll .nullValue,.seriesScroll .nullValue small{color:var(--warning-text);background-color:var(--warning-surface)}
+.details dl{line-height:1.6;gap:9px 14px}
+.details h3{font-family:var(--title);color:var(--text)}
+.details .sourceLink{min-height:32px}
+.picker .input{padding-right:6px}
+.picker .results button[aria-current=true]{background:var(--selected);color:var(--green)}
+.picker .clearSearch{color:var(--muted)}
+.picker .results button:focus-visible{outline-offset:-2px}
+.toast{pointer-events:none;bottom:12px}
+:is(.table,.sources) .toast{position:absolute;bottom:16px}
+:is(.table,.sources) .actionError{margin-inline:17px}
+@media(max-height:490px){
+  .details:has(.seriesScroll){min-height:auto}
+  .seriesScroll{max-height:60dvh}
+}
+@media(max-width:540px){
+  .details .tabs{gap:14px}
+  .details .tabs button{font-size:13px}
+  .tableHead .secondary{padding-inline:9px}
+}
+
+/* The language control and palette apply to the entire workspace. */
+.preferences{display:inline-flex;gap:var(--cluster-gap);align-items:center;flex:none}
+.preferences .languageSwitch{height:var(--control-height);background:var(--surface-muted);border-radius:var(--control-radius)}
+.preferences .languageSwitch button[aria-pressed=true]{background:var(--surface);color:var(--green)}
+.preferences .themeSwitch{flex:none;border:1px solid var(--border);border-radius:var(--control-radius);
+  width:var(--control-height);height:var(--control-height);background:var(--surface);color:var(--muted)}
+.preferences .themeSwitch:hover{background:var(--hover);color:var(--text)}
+.preferences .themeSwitch[aria-pressed=true]{color:#ffdb88;background:var(--surface-muted)}
+header .headerTools{gap:12px}
+@media(max-width:1100px){
+  header .headerTools{gap:8px}
+}
+@media(max-width:710px){
+  header .headerTools,.preferences{gap:5px}
+  .preferences{--control-height:35px}
+  .heading .mobile.brand{flex-shrink:1;min-width:0}
+  .heading{min-width:0}
+}
+@media(max-width:540px){
+  header .headerTools .readerBack span{display:none}
+  header .headerTools .readerBack svg{display:block;width:18px;height:18px}
+  header .readerBack{width:32px}
+  header .headerTools button.search{flex:none}
+  .heading .mobile.brand img{width:115px}
+}
+@media(max-width:359px){
+  header .headerTools:has(.languageSwitch),.preferences{gap:3px}
+  .headerTools .languageSwitch button{padding-inline:4px}
+}
+
+/* Keep the workstation frame and controls aligned as the view changes. */
+.app main{font-variant-numeric:tabular-nums lining-nums}
+.app :is(.tile,.gridTable,.cmp section,.labBox,.brPanel,.idea,.bulletin,.newsPanel){
+  border-radius:var(--panel-radius)
+}
+.app aside>.brand{border-bottom:1px solid var(--border)}
+.app aside>.brand img{max-width:100%}
+.app nav h4{font-size:11.5px;font-weight:650;letter-spacing:.08em}
+.app nav>button{font-size:13.5px;letter-spacing:0;padding-inline:12px;gap:11px}
+.app nav>button[aria-current=page]{box-shadow:inset 3px 0 var(--green);font-weight:650}
+.app nav>button[aria-current=true]{background:var(--surface-muted)}
+.app nav .divider{border-color:var(--border)}
+.app header .crumb{font-weight:650;letter-spacing:0}
+.app .batchTools{gap:9px;max-width:100%}
+.app .batchTools .batchSummary{display:inline-flex;align-items:center;gap:9px;white-space:nowrap;line-height:1.5}
+.batchSummary [data-state]{display:inline-flex;align-items:center;gap:6px;font-weight:530}
+.batchSummary [data-state]::before{content:'';border-radius:50%;height:7px;width:7px;background:currentColor}
+.batchSummary [data-state=pinned]{color:var(--green)}
+.batchSummary [data-state=unpinned]::before{background:transparent;border:1.5px solid currentColor}
+.batchSummary [data-state=saved]{color:var(--warning-text)}
+.batchSummary time{border-left:1px solid var(--border);padding-left:9px}
+.app .catalogBar .scope{background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow)}
+.app .scope button{color:var(--muted);min-height:32px}
+.app .scope button[aria-pressed=true]{color:var(--green);background:var(--selected);box-shadow:none}
+.app .batchTools button{min-height:34px}
+.app .snapshotStamp{flex-wrap:wrap}
+.snapshotStamp .classicLink{margin-inline-start:auto;min-height:32px;color:var(--muted)}
+.snapshotStamp .classicLink:hover{text-decoration:underline;text-underline-offset:3px}
+.app :is(.cmp select,.mpLab select,.mpLab input:not([type=checkbox]),.brPanel select,.issuePicker){
+  border-radius:var(--control-radius);font-variant-numeric:tabular-nums
+}
+.app .labTable :is(th,td),.app .cmp-scroll :is(th,td){font-size:12.5px;line-height:1.48}
+.app .labTable th,.app .cmp-scroll th{background:var(--surface-muted);color:var(--muted);font-weight:620}
+.app .cmp-scroll tbody tr:hover td{background-color:var(--hover)}
+.app .cmp-bars>div{grid-template-columns:minmax(72px,28%) minmax(0,1fr) minmax(60px,max-content);gap:10px}
+.app .cmp-bars>div>span{white-space:normal;line-height:1.4;flex-wrap:nowrap}
+.app .cmp-bars>div>div{height:13px;background:var(--hover)}
+.app .cmp-bars b{border-radius:3px}
+.app .cmp-bars strong{font-size:14px;white-space:nowrap}
+.app .cmp-trend{color:#f8fbff}
+.app .countryLead .cmp-trend{background:radial-gradient(ellipse at 100% -25%,#224559,transparent 67%),var(--chart-bg)}
+.app .countryLead .cmp-bars>div{min-height:50px}
+.app .countryLead .cmp-row h3{font-size:17px}
+.app .countryLead .cmp-row+p{color:var(--muted)}
+.app .countryLead section:last-child>.secondary{color:var(--green)}
+@media(min-width:711px){
+  .app :is(header,aside>.brand){height:59px}
+  .app:not([data-page=overview]) .countryBar{min-height:72px;padding-block:13px}
+  .app:not([data-page=overview]) .catalogBar{margin:0 0 14px}
+  .app nav>button{min-height:39px;margin-bottom:2px}
+  .app .railFoot{margin-top:12px}
+}
+@media(max-width:710px){
+  .app:not([data-page=overview]) .countryBar{padding-block:10px;min-height:58px}
+  .app .catalogBar:has(.scope) .batchTools{flex:1 0 auto;justify-content:flex-end}
+  .app .catalogBar .batchTools{gap:5px}
+  .app .catalogBar .batchSummary{font-size:11.5px;gap:6px}
+  .app .catalogBar .batchSummary time{padding-left:6px}
+  .app .scope button{padding-inline:9px}
+}
+@container (min-width:621px) and (max-width:1030px){
+  .app .batchTools .batchSummary{display:grid;gap:0;justify-items:end;line-height:1.35}
+  .app .batchSummary time{padding-left:0;border:0}
+  .app .batchTools button span{display:none}
+}
+@container (min-width:825px) and (max-width:1180px){
+  .catalogBar:has(.scope) .metricStrip{flex:1;min-width:0;max-width:604px}
+  .catalogBar:has(.scope) .metricStrip button{padding-inline:6px;gap:4px}
+  .catalogBar:has(.scope) .batchTools .batchSummary{display:grid;gap:0;justify-items:end;line-height:1.35}
+  .catalogBar:has(.scope) .batchSummary time{padding-left:0;border:0}
+  .catalogBar:has(.scope) .batchTools button span{display:none}
+}
+@container (min-width:621px) and (max-width:824px){
+  .catalogBar:has(.scope) .metricStrip{width:100%}
+}
+@container (max-width:520px){
+  .app .catalogBar:has(.scope) .batchSummary{display:grid;gap:0;justify-items:end;line-height:1.35}
+  .app .catalogBar:has(.scope) .batchSummary time{padding-left:0;border:0}
+}
+@container (max-width:330px){
+  .app .scope button{padding-inline:7px}
+  .app .catalogBar:has(.scope) .batchTools{gap:2px}
+}

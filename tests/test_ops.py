@@ -552,6 +552,33 @@ def test_refresh_series_normalization_error_recorded(session) -> None:
 # --- run_refresh (live DB) --------------------------------------------------------
 
 
+def test_refresh_lease_across_commit_and_late_writer(postgres_engines):
+    from sqlalchemy import text
+    from sqlalchemy.orm import Session
+
+    from macropulse.ops.refresh_lease import OwnershipLost, RefreshBusy, refresh_lease
+
+    engine = postgres_engines["test_main"]
+    with (
+        engine.connect() as left,
+        engine.connect() as right,
+        Session(left) as a,
+        Session(right) as b,
+    ):
+        with refresh_lease(a):
+            a.execute(text("SELECT 1"))
+            a.commit()
+            with pytest.raises(RefreshBusy):
+                run_refresh(b, [])
+            # Deterministic expiry while the old worker is waiting for HTTP.
+            b.execute(text("UPDATE refresh_lease SET expires_at=clock_timestamp()"))
+            b.commit()
+            with refresh_lease(b), pytest.raises(OwnershipLost):
+                a.execute(text("UPDATE refresh_lease SET epoch=0"))
+        with refresh_lease(b):
+            assert b.scalar(text("SELECT epoch FROM refresh_lease WHERE id=1")) >= 3
+
+
 def test_run_refresh_persists_audit_row_and_data(session) -> None:
     targets = [GDP_USA]
     series = make_series({2015: 2.5, 2016: 3.0}, date(2026, 9, 10))

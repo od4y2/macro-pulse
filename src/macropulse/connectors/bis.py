@@ -49,6 +49,7 @@ from datetime import UTC, date, datetime
 
 import httpx
 
+from macropulse.catalog import ISO3_TO_REF_AREA
 from macropulse.connectors.base import (
     ConnectorError,
     FetchedPoint,
@@ -66,22 +67,6 @@ BIS_CODELIST_VERSION = "1.0"
 EURO_AREA_REF_AREA = "XM"  # non-panel reference; metadata accessor only
 
 BIS_MISSING_REASON = "bis_missing_value"
-
-# The locked S01 panel -> BIS REF_AREA (ISO2). Verified by scripts/u15_bis_probe.py
-# against the codelist names AND the serieskeysonly coverage (each D+M).
-# KR is named "Korea" in the BIS codelist (ISO2 KR = Republic of Korea).
-ISO3_TO_REF_AREA: dict[str, str] = {
-    "USA": "US",
-    "CHN": "CN",
-    "JPN": "JP",
-    "DEU": "DE",
-    "GBR": "GB",
-    "IND": "IN",
-    "BRA": "BR",
-    "KOR": "KR",
-    "ZAF": "ZA",
-    "MEX": "MX",
-}
 
 _FREQUENCIES = ("M", "D")
 _MONTH_RE = re.compile(r"^(\d{4})-(\d{2})(?:-(\d{2}))?$")

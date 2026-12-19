@@ -193,6 +193,11 @@ def _availability_text(facts: BriefingFacts, obs: MissingObservation) -> str:
     )
 
 
+def statement_ref(claim: Claim) -> str:
+    """Run-local selector. One level and at most one change per series."""
+    return f"[{claim.kind}:{claim.indicator_id}]"
+
+
 def build_claims(facts: BriefingFacts) -> list[Claim]:
     """Deterministic claims from validated facts (latest period per series).
 
@@ -338,12 +343,17 @@ def _adjudicate_level(claim: LevelClaim, indexes: _Indexes) -> Adjudication:
 
 def adjudicate(claim: Claim, facts: BriefingFacts) -> Adjudication:
     """Validate one claim against the facts, with a closed reason set."""
+    return _adjudicate(claim, _Indexes(facts))
+
+
+def _adjudicate(claim: Claim, indexes: _Indexes) -> Adjudication:
     if not claim.refs:
         return Adjudication(validated=False, reason="citation_missing")
-    indexes = _Indexes(facts)
     if not all(indexes.ref_resolves(r) for r in claim.refs):
         return Adjudication(validated=False, reason="citation_mismatch")
 
+    if len(claim.refs) != (2 if isinstance(claim, ChangeClaim) else 1):
+        return Adjudication(validated=False, reason="citation_mismatch")
     if isinstance(claim, LevelClaim):
         return _adjudicate_level(claim, indexes)
     if isinstance(claim, ChangeClaim):
@@ -371,6 +381,14 @@ def adjudicate(claim: Claim, facts: BriefingFacts) -> Adjudication:
             ),
             indexes,
         )
+        if prior.validated:
+            fact = indexes.fact_by_key[
+                (claim.indicator_id, claim.country_iso3, claim.period)
+            ]
+            if not consecutive_periods(
+                claim.prior_period, claim.period, fact.frequency
+            ):
+                return Adjudication(validated=False, reason="citation_mismatch")
         return prior
 
     # AvailabilityClaim: the period must be missing, with a matching reason.
@@ -393,4 +411,5 @@ def adjudicate_all(
     claims: list[Claim], facts: BriefingFacts
 ) -> list[tuple[Claim, Adjudication]]:
     """Adjudicate every claim; order preserved, pair per claim."""
-    return [(claim, adjudicate(claim, facts)) for claim in claims]
+    indexes = _Indexes(facts)
+    return [(claim, _adjudicate(claim, indexes)) for claim in claims]

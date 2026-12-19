@@ -84,3 +84,14 @@ def build_sentinel(engine: Engine, env: Mapping[str, str] | None = None) -> dict
             if preserved:
                 sentinel["preserved_md5"] = str(preserved)
     return sentinel
+
+
+def configured_sentinel() -> dict:
+    """Inspect only the local process configuration on an explicit operator action."""
+    from macropulse.db.base import make_engine
+
+    engine = make_engine()
+    try:
+        return build_sentinel(engine)
+    finally:
+        engine.dispose()

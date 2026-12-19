@@ -1,0 +1,88 @@
+.studyGuide{min-width:0;overflow-wrap:anywhere}
+.studyGuide a{color:var(--green);font-weight:610;font-size:13px}
+.studyGuide a:hover{text-decoration:underline;text-underline-offset:3px}
+.studyGuide.guideLinks,.studyGuide .guideGrid,.studyGuide .guideInputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.studyGuide.guideLinks{margin-bottom:16px}
+.studyGuide.guideLinks a{justify-content:flex-start;background:#e8f7f2;border:1px solid #cee9e0;padding:15px;border-radius:13px;line-height:1.55}
+.studyGuide.guideLinks a:last-child{background:white;border-color:var(--border);color:#304d63}
+.studyGuide.guideLinks a svg:last-child{margin-left:auto}
+.studyGuide .guideTitle,.studyGuide .guideAsk,.studyGuide .guideExamples{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.studyGuide .guideTitle{justify-content:space-between}
+.studyGuide .guideTitle h2{margin:0}
+.studyGuide .guideAsk input{flex:1 1 230px}
+.studyGuide .guideExamples{margin-top:16px;gap:8px}
+.studyGuide .secondary,.studyGuide .labPrimary{min-height:40px;max-width:100%;height:auto;padding:8px 13px}
+.studyGuide .guideTag{display:inline-block;margin-bottom:12px;font-weight:650;letter-spacing:.015em;background:#fff2dd;color:#855318;border-radius:6px;padding:5px 10px;font-size:12px}
+.studyGuide .guideAxis,.studyGuide .guideInputs>div,.studyGuide .guideIssues{
+  background:#f4f8fb;border-radius:12px;padding:15px;min-width:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)
+}
+.studyGuide .guideIssues{background:#fff6e7}
+.studyGuide .guideIssues .guideExamples{margin-top:0}
+.studyGuide .guideIssues :is(h3,p){margin:0}
+.studyGuide .guideGrid{margin-top:14px}
+.studyGuide .labInputs strong{line-height:38px}
+.studyGuide .guideResult{border-top:1px solid var(--border);padding-top:18px;margin-top:18px}
+.studyGuide .guideResult table{width:100%;max-width:625px;table-layout:fixed;border-collapse:collapse}
+.studyGuide .guideResult :is(th,td){position:static;white-space:normal;text-align:left;font-size:14px;border-bottom:1px solid var(--border);line-height:1.55}
+.studyGuide .guideResult td{font-weight:660}
+.studyGuide .guideInputs>div{font-size:12px;color:#51667a;justify-items:start}
+.studyGuide .guideInputs strong{color:#193447;font-size:14px}
+.studyGuide .guideInputs a{display:block;overflow-wrap:anywhere;max-width:100%}
+.studyGuide .guideResult .labActions{margin-bottom:0}
+.studyGuide .recoveryResult .labStats{color:var(--muted);font-size:13px}
+.studyGuide .recoveryResult .labStats strong{color:var(--text);letter-spacing:normal}
+.studyGuide .recoveryResult table{max-width:none;table-layout:auto;font-variant-numeric:tabular-nums}
+.studyGuide .recoveryResult :is(th,td){white-space:nowrap;text-align:right;font-size:13px}
+.studyGuide .recoveryResult thead th{position:sticky;top:0}
+.studyGuide .recoveryResult th:first-child{text-align:left}
+.studyGuide .recoveryResult tbody th{background:inherit;color:inherit}
+.studyGuide .recoveryResult tbody tr:first-child{color:var(--muted)}
+.studyGuide .recoveryResult tbody tr:last-child{background:var(--selected)}
+.studyGuide .recoveryResult tbody tr:last-child td{font-weight:700}
+.studyGuide .recoveryResult td{font-weight:500}
+.studyGuide .recoveryResult .labTable:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.studyGuide .indicatorChoice,.studyGuide .indicatorValues{align-content:start;line-height:1.6;font-size:13px}
+.studyGuide .indicatorChoice{cursor:pointer;font-weight:460;border:1px solid var(--border);background:var(--surface)}
+.studyGuide .indicatorChoice:has(:checked){border-color:var(--green);background:var(--selected)}
+.studyGuide .indicatorChoice .labCheck{color:var(--text);font-weight:700;font-size:15px;min-height:24px}
+.studyGuide .indicatorChoice input{flex-shrink:0}
+.studyGuide .indicatorValues a{justify-self:start}
+.studyGuide .indicatorValues h3{margin:0}
+.studyGuide .indicatorValues>strong{font:700 17px var(--title)}
+.studyGuide .indicatorValues :is(th,td){font-size:12px}
+.studyGuide .guideAsk+.guideIssues,.studyGuide .otherExamples{margin-top:15px}
+.studyGuide details.otherExamples{padding-bottom:0;font-size:13px;color:var(--muted)}
+.studyGuide .referencePlan .guideTag{margin:0;background:var(--selected);color:var(--green)}
+.studyGuide .referencePlan p{max-width:none}
+.studyGuide .referencePlan a{display:inline-flex;align-items:center;gap:4px;max-width:100%}
+.studyGuide .referenceSource{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:16px 0 0;font-size:12px}
+.studyGuide .referenceResult h3{margin-top:0}
+.studyGuide .referenceResult details{margin-top:16px;font-size:13px}
+.studyGuide .referenceResult a{margin-left:8px}
+.studyGuide .referenceRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
+.studyGuide .referenceRow:first-of-type{background:var(--selected);border:0;border-radius:10px}
+.studyGuide .referenceRow div{display:grid;gap:5px}
+.studyGuide .referenceRow strong{color:var(--muted);font-size:12px;font-weight:540}
+.studyGuide .referenceRow span{font:650 15px var(--title)}
+.studyGuide .referenceRow b{justify-self:end;font:730 18px var(--title)}
+@media(max-width:720px){
+  .studyGuide.guideLinks,.studyGuide .guideGrid,.studyGuide .guideInputs{grid-template-columns:minmax(0,1fr)}
+  .studyGuide .guideExamples button{width:100%;justify-content:flex-start;text-align:left}
+  .studyGuide .guideResult :is(th,td){font-size:13px;padding:9px 6px}
+}
+@media(max-width:500px){
+  .studyGuide .guideAsk .labPrimary{width:100%}
+  .studyGuide .guideAxis,.studyGuide .guideInputs>div{padding:12px}
+}
+@media(max-width:620px){
+  .studyGuide .referenceRow{grid-template-columns:minmax(0,1fr);padding:12px;gap:9px}
+  .studyGuide .referenceRow div{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:baseline;gap:4px}
+  .studyGuide .referenceRow span{font-size:14px}
+  .studyGuide .referenceRow b{justify-self:start;font-size:16px}
+  .studyGuide .recoveryResult .labStats{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
+  .studyGuide .recoveryResult .labStats>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px}
+  .studyGuide .recoveryResult .labStats strong{font-size:15px;margin:0}
+  .studyGuide .recoveryResult :is(th,td){font-size:11px;padding:8px 3px}
+  .studyGuide .recoveryResult thead th{white-space:normal;line-height:1.4;vertical-align:bottom}
+  .studyGuide .recoveryResult tbody span{display:block}
+}

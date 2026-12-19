@@ -30,6 +30,7 @@ from macropulse.briefing import (
     build_claims,
     build_prompt,
     build_system_prompt,
+    generate_briefing,
 )
 
 TEST_KEY = "sk-test-secret-key-do-not-leak"
@@ -256,8 +257,8 @@ def test_system_prompt_states_the_four_bans() -> None:
         assert fragment in system
 
 
-def test_prompt_version_is_v3() -> None:
-    assert LLM_PROMPT_VERSION == "llm-v3"
+def test_prompt_version_is_v4() -> None:
+    assert LLM_PROMPT_VERSION == "llm-v4"
 
 
 def test_system_prompt_requires_the_two_section_draft() -> None:
@@ -271,7 +272,7 @@ def test_system_prompt_requires_the_two_section_draft() -> None:
         assert name in system
 
 
-def test_prompt_first_line_names_the_v3_task() -> None:
+def test_prompt_first_line_names_the_task() -> None:
     facts = BriefingFacts.from_observations([obs()])
     validated = [
         c for c, a in adjudicate_all(build_claims(facts), facts) if a.validated
@@ -479,3 +480,63 @@ def test_from_env_resolves_at_call_time(monkeypatch) -> None:
     _clear_llm_env(monkeypatch)
     with pytest.raises(LLMConfigError):
         HttpLlmSource.from_env()
+
+
+@pytest.mark.parametrize(
+    ("failure", "diagnostic"),
+    [
+        ("status", "HTTP 429"),
+        ("json", "malformed JSON"),
+        ("transport", "unreachable"),
+        ("timeout", "timed out"),
+    ],
+)
+def test_provider_errors_do_not_echo_sensitive_details(llm_env, failure, diagnostic):
+    def handler(request: httpx.Request) -> httpx.Response:
+        private = (
+            f"private upstream text {request.url} {request.headers['Authorization']}"
+        )
+        if failure == "transport":
+            raise httpx.ConnectError(private)
+        if failure == "timeout":
+            raise httpx.ReadTimeout(private)
+        return httpx.Response(429 if failure == "status" else 200, text=private)
+
+    source = _source(handler, LLMSettings.from_env())
+    outcome = generate_briefing(
+        None, "BRA", [obs()], llm_source=source, record_run=False
+    )
+    assert outcome.status == "fallback"
+    assert diagnostic in outcome.warning
+    for private in (TEST_KEY, "private upstream text", llm_env["LLM_BASE_URL"]):
+        assert private not in outcome.model_dump_json()
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("LLM_PROVIDER", TEST_KEY), ("LLM_BASE_URL", f"https://[{TEST_KEY}")],
+)
+def test_invalid_configuration_never_echoes_values(monkeypatch, llm_env, name, value):
+    def unexpected_request(*args, **kwargs):
+        pytest.fail("Invalid configuration must fail before sending a request")
+
+    monkeypatch.setattr(httpx.Client, "send", unexpected_request)
+    monkeypatch.setenv(name, value)
+    outcome = generate_briefing(None, "BRA", [obs()], record_run=False)
+    assert outcome.status == "fallback"
+    assert outcome.warning.startswith("llm_not_configured:")
+    assert TEST_KEY not in outcome.model_dump_json()
+
+
+@pytest.mark.parametrize("error", [LLMConfigError, LLMResponseError, LLMTransportError])
+def test_injected_adapter_errors_are_private_by_default(error):
+    class Adapter:
+        def generate(self, prompt):
+            raise error(f"private adapter details {TEST_KEY}")
+
+    outcome = generate_briefing(
+        None, "BRA", [obs()], llm_source=Adapter(), record_run=False
+    )
+    assert outcome.status == "fallback"
+    assert "private adapter details" not in outcome.warning
+    assert TEST_KEY not in outcome.warning

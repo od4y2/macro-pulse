@@ -70,10 +70,7 @@ def test_bridge_key_stringifies_non_str(monkeypatch, clean_env) -> None:
 def test_bridge_key_timeout_lands_verbatim(monkeypatch, clean_env) -> None:
     import os
 
-    assert (
-        _bridge_key({"LLM_TIMEOUT_SECONDS": "120"}, "LLM_TIMEOUT_SECONDS")
-        is True
-    )
+    assert _bridge_key({"LLM_TIMEOUT_SECONDS": "120"}, "LLM_TIMEOUT_SECONDS") is True
     assert os.environ["LLM_TIMEOUT_SECONDS"] == "120"
 
 
@@ -100,3 +97,23 @@ def test_normalize_scheme_only_touches_bare_postgresql() -> None:
         == "postgresql+psycopg://u:p@host/db"
     )
     assert _normalize_scheme("sqlite:///local.db") == "sqlite:///local.db"
+
+
+@pytest.mark.parametrize(
+    ("body", "valid"),
+    [
+        ({"status": "ok"}, False),
+        ({"status": "ok", "data_mode": "unrelated"}, False),
+        ({"status": "ok", "data_mode": "database"}, True),
+        ({"status": "degraded", "data_mode": "database-unreachable"}, True),
+    ],
+)
+def test_only_accept_known_health_responses(monkeypatch, body, valid):
+    import httpx
+
+    from macropulse.cloud_runtime import _is_our_service
+
+    monkeypatch.setattr(
+        httpx, "get", lambda *args, **kwargs: httpx.Response(200, json=body)
+    )
+    assert _is_our_service(8000) is valid

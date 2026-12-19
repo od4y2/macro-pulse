@@ -60,10 +60,12 @@ from datetime import date, timedelta
 from decimal import Decimal
 from itertools import pairwise
 
+from macropulse.selection import validate_vintages
 from macropulse.views.assembly import MISSING, _fmt_value
 from macropulse.views.overview import _diff, source_label, source_url
 from macropulse.views.replay import (
     _release_key,
+    _utc,
     confirmed_release_index,
     replay_at_cutoff,
 )
@@ -318,6 +320,9 @@ def archive_at_cutoff(observations: list[dict], cutoff: date | None) -> ArchiveR
     {period, reason, detail, n_vintages}. Source dicts are only read,
     never mutated; missing values are never zero-filled or interpolated.
     """
+    validate_vintages(
+        o for o in observations if cutoff is None or o["vintage"] <= cutoff.isoformat()
+    )
     groups: dict[tuple[str, str, str, str], list[dict]] = {}
     for o in observations:
         groups.setdefault(_group_key(o), []).append(o)
@@ -425,6 +430,7 @@ def vintage_marks(observations: list[dict]) -> list[dict]:
     deterministic regardless of input order. Empty input -> []. Source
     dicts are only read, never mutated.
     """
+    validate_vintages(observations)
     index = confirmed_release_index(observations)
     groups: dict[tuple[str, str, str, str], list[dict]] = {}
     for o in observations:
@@ -477,12 +483,17 @@ def three_timepoints(
     indicator_id: str,
     unit: str,
     period: str,
+    *,
+    confirmed_releases: dict | None = None,
 ) -> ThreePointComparison:
     """One period's before-release / first-release / revision comparison.
 
     Implementation: the group's rows are replayed through the UNCHANGED
     U10 engine (views.replay.replay_at_cutoff) at each cutoff - the
-    verdicts are REUSED, never re-derived.
+    verdicts are REUSED, never re-derived. If supplied, the same confirmed
+    release index drives all three cutoffs and the caller's selected day.
+    Ignore entries from other groups. An explicitly empty index means
+    there is no confirmation.
 
     - before_cutoff = the day BEFORE the first confirmed release (None
       when no confirmed release exists);
@@ -518,7 +529,15 @@ def three_timepoints(
     """
     key = (country_iso3, indicator_id, unit, period)
     group_rows = [o for o in observations if _group_key(o) == key]
-    index = confirmed_release_index(group_rows)
+    validate_vintages(group_rows)
+    if confirmed_releases is None:
+        index = confirmed_release_index(group_rows)
+    else:
+        index = {
+            k: _utc(confirmed_releases[k])
+            for k in map(_release_key, group_rows)
+            if k in confirmed_releases
+        }
     release_dates = sorted({dt.date() for dt in index.values()})
 
     before_cutoff: date | None = None
@@ -608,6 +627,7 @@ def release_evidence_rows(observations: list[dict]) -> list[dict]:
     rows (release == retrieval) are archive-only and never appear here.
     Empty input -> []. Source dicts are only read, never mutated.
     """
+    validate_vintages(observations)
     index = confirmed_release_index(observations)
     rows: list[dict] = []
     for o in sorted(

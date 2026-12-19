@@ -14,8 +14,9 @@ from macropulse.pipeline.normalize import normalize_series, persist_normalized
 RETRIEVAL = datetime(2026, 10, 11, 12, 0, tzinfo=UTC)
 
 
-def make_series(points, country_iso3="USA", system="world_bank",
-                series_id="NY.GDP.MKTP.KD.ZG"):
+def make_series(
+    points, country_iso3="USA", system="world_bank", series_id="NY.GDP.MKTP.KD.ZG"
+):
     return FetchedSeries(
         system=system,
         series_id=series_id,
@@ -79,6 +80,24 @@ def test_published_series_derives_and_rerun_is_idempotent(session, seeded):
     assert rerun.series[0].derived_unchanged == 8
     assert rerun.series[0].derived_replaced == 0
     assert len(derived_rows(session)) == 8
+    from macropulse.db.models import MetricPublication
+    from macropulse.metrics.gates import GateThresholds
+
+    history = session.query(MetricPublication)
+    assert history.count() == 8
+    scope = {"indicator_ids": ["gdp_real_growth"], "country_iso3s": ["USA"]}
+    store(session, seeded, annual_points([10], start_year=2024, vintage_year=2027))
+    assert release_sweep(session, **scope).series[0].derived_replaced == 1
+    assert history.count() == 9
+    strict = GateThresholds(min_observed=11)
+    release_sweep(session, **scope, thresholds=strict, derive=False)
+    assert all(r.published for r in derived_rows(session))
+    release_sweep(session, **scope, thresholds=strict)
+    assert not any(r.published for r in derived_rows(session))
+    assert history.filter_by(status="held").count() == 8
+    release_sweep(session, **scope)
+    assert all(r.published for r in derived_rows(session))
+    assert history.count() == 25
 
 
 def test_revised_inputs_replace_stale_derived_rows(session, seeded):

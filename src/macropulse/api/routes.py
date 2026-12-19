@@ -17,7 +17,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import ColumnElement, and_, func
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.selectable import Subquery
@@ -32,6 +32,7 @@ from macropulse.api.schemas import (
     ObservationOut,
     SourceOut,
 )
+from macropulse.api.snapshot import guard
 from macropulse.db.models import (
     Country,
     DerivedMetric,
@@ -42,7 +43,7 @@ from macropulse.db.models import (
 )
 from macropulse.scope import MODULES
 
-router = APIRouter(tags=["data"])
+router = APIRouter(tags=["data"], dependencies=[Depends(guard)])
 
 # Pagination bounds: small enough to keep responses inspectable, large
 # enough that the panel (10 economies x annual series) fits one page.
@@ -261,7 +262,11 @@ def list_metrics(
     (``macropulse.metrics.engine.persist_derived``) always record one, so
     this only guards against out-of-contract rows.
     """
-    query = db.query(DerivedMetric)
+    # Filter before counting and paging. Skipping a versionless metric after
+    # OFFSET/LIMIT would leave a hole and advertise an unreachable total.
+    query = db.query(DerivedMetric).filter(
+        DerivedMetric.published.is_(True), DerivedMetric.versions.any()
+    )
     if metric_key is not None:
         query = query.filter(DerivedMetric.metric_key == metric_key)
     if country_iso3 is not None:

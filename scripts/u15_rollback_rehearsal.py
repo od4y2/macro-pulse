@@ -6,8 +6,8 @@ store, and that it REFUSES altered data (verification before any delete). Runs
 against a disposable database restored from the post-import dump; the dev
 database is never touched here.
 
-The disposable URL is derived from the local database_url() by swapping ONLY the
-database name; the host is asserted loopback and the URL is never printed.
+Use a local PostgreSQL URL with an explicit port and the exact copy name
+shown for each mode. Both modes commit changes to the copy.
 
   # successful rollback (restore the U14 accepted state):
   PYTHONPATH=src python scripts/u15_rollback_rehearsal.py \
@@ -33,14 +33,17 @@ if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
 from sqlalchemy import text
-from sqlalchemy.engine import make_url
 
 from macropulse.connectors.persist import PersistError
-from macropulse.db.base import database_url, make_engine, make_session_factory
+from macropulse.db.base import make_engine, make_session_factory
 from macropulse.db.models import NormalizedObservation, VintageImportBatch
-from macropulse.ops.alfred_history import rollback_import_batch
+from macropulse.ops.import_batches import rollback_import_batch
 
-_LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+if __package__:
+    from .rehearsal_target import rehearsal_url
+else:
+    from rehearsal_target import rehearsal_url
+
 _MD5 = (
     "SELECT md5(string_agg(id::text || ':' || coalesce(value::text,'NULL'), "
     "',' ORDER BY id)) FROM normalized_observations"
@@ -52,18 +55,6 @@ _PANEL_FILTER = "indicator_id <> 'gdp_real_level_usa'"
 _PANEL_ROWS = 8126
 _PANEL_MD5 = "3dfa76d23b54c559f3c30236b47c7472"
 _NEW_FILTER = "indicator_id IN ('gdp_real_level','policy_rate_international')"
-
-
-def _disposable_url(name: str) -> str:
-    u = make_url(database_url()).set(database=name)
-    if u.host is not None and u.host not in _LOOPBACK:
-        raise SystemExit(
-            f"REFUSED: non-local host {u.host!r} - rehearsal is local-only"
-        )
-    print(f"isolated rehearsal target: host={u.host or 'unix-socket'} db={u.database}")
-    # render_as_string(hide_password=False): str(URL) masks the password as '***',
-    # which would fail auth. The real URL is never printed (only host/db above).
-    return u.render_as_string(hide_password=False)
 
 
 def _store_state(session) -> dict:
@@ -105,7 +96,9 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     keys = [k.strip() for k in args.batch_keys.split(",") if k.strip()]
 
-    engine = make_engine(_disposable_url(args.database))
+    if not keys or (args.mode == "refuse" and len(keys) != 1):
+        p.error("provide at least one batch key for rollback or exactly one for refuse")
+    engine = make_engine(rehearsal_url("u15", args.mode, args.database))
     factory = make_session_factory(engine)
     try:
         with closing(factory()) as session:

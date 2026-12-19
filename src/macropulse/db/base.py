@@ -1,33 +1,26 @@
 """Database engine and session management (unit S03).
 
-The connection string comes from the ``DATABASE_URL`` environment variable
-(local default: the docker-compose PostgreSQL instance). Cloud deployments
-(e.g., Vercel with managed Postgres) supply their own URL with pooled
-connection parameters; nothing here may assume local-only semantics.
+The caller or environment supplies the target. Imports need no credentials.
 """
 
 from __future__ import annotations
 
 import os
+import re
 
 from sqlalchemy import create_engine
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import sessionmaker
-
-DEFAULT_DATABASE_URL = (
-    "postgresql+psycopg://macropulse:macropulse@localhost:5432/macropulse"
-)
 
 
 def database_url() -> str:
-    """Resolve the connection string: ``NEON_DATABASE_URL`` (managed-DB
-    ops runs) wins, then ``DATABASE_URL`` (what the cloud secrets bridge
-    and alembic use), then the local docker default."""
-    return (
-        os.environ.get("NEON_DATABASE_URL")
-        or os.environ.get("DATABASE_URL")
-        or DEFAULT_DATABASE_URL
-    )
+    """Prefer managed configuration, then the standard environment variable."""
+    for name in ("NEON_DATABASE_URL", "DATABASE_URL"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    raise RuntimeError("Set DATABASE_URL or NEON_DATABASE_URL before database access.")
 
 
 def make_engine(url: str | None = None) -> Engine:
@@ -39,8 +32,59 @@ def make_engine(url: str | None = None) -> Engine:
     recycles a dead connection instead of surfacing an operational
     error to the next request.
     """
-    return create_engine(url or database_url(), future=True, pool_pre_ping=True)
+    resolved = database_url() if url is None else url.strip()
+    if not resolved:
+        raise RuntimeError("Supply a nonblank database URL.")
+    return create_engine(resolved, future=True, pool_pre_ping=True)
 
 
 def make_session_factory(engine: Engine):
-    return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
+    return sessionmaker(
+        bind=engine, autoflush=False, expire_on_commit=False, future=True
+    )
+
+
+_LOCAL_TARGETS = {
+    "local": (5432, "macropulse"),
+    "restore": (5433, "restore"),
+    "staging": (5435, "staging"),
+}
+
+
+def audit_target(role: str, value: str | None) -> str:
+    """Pin U16 roles before driver creation, including libpq routing overrides."""
+    raw = (value or "").strip()
+    refused = f"REFUSED: missing or unsafe {role} database configuration"
+    if any(os.getenv(k) for k in ("PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE")):
+        raise SystemExit(refused)
+    try:
+        url = make_url(raw)
+    except (ValueError, TypeError, ArgumentError):
+        raise SystemExit(refused) from None
+    if url.drivername != "postgresql+psycopg" or set(url.query) - {
+        "sslmode",
+        "channel_binding",
+        "connect_timeout",
+    }:
+        raise SystemExit(refused)
+    if role in _LOCAL_TARGETS:
+        valid = (
+            url.host in ("localhost", "127.0.0.1", "::1")
+            and (url.port, url.database) == _LOCAL_TARGETS[role]
+        )
+    else:
+        host = url.host or ""
+        valid = (
+            role in ("managed", "unpooled")
+            and re.fullmatch(r"(?:[a-z0-9-]+\.)+neon\.tech", host)
+            and (role != "unpooled" or "-pooler" not in host)
+            and (
+                url.port == 5432
+                or (url.port is None and os.getenv("PGPORT", "") in ("", "5432"))
+            )
+            and url.database
+            and url.query.get("sslmode") in ("require", "verify-ca", "verify-full")
+        )
+    if not valid:
+        raise SystemExit(refused)
+    return raw

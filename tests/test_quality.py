@@ -24,8 +24,9 @@ from macropulse.quality.missingness import (
 class Row:
     """Duck-typed stand-in for NormalizedObservation / NormalizedRecord."""
 
-    def __init__(self, period, value, missing_reason=None,
-                 vintage=None, evidence_label="real"):
+    def __init__(
+        self, period, value, missing_reason=None, vintage=None, evidence_label="real"
+    ):
         self.period = period
         self.value = value
         self.missing_reason = missing_reason
@@ -46,15 +47,19 @@ def test_expected_periods_annual():
 def test_expected_periods_quarterly_crosses_year_boundary():
     periods = expected_periods("quarterly", date(2023, 10, 1), date(2024, 4, 1))
     assert periods == [
-        date(2023, 10, 1), date(2024, 1, 1), date(2024, 4, 1),
+        date(2023, 10, 1),
+        date(2024, 1, 1),
+        date(2024, 4, 1),
     ]
 
 
 def test_expected_periods_monthly():
     periods = expected_periods("monthly", date(2024, 11, 1), date(2025, 2, 1))
     assert periods == [
-        date(2024, 11, 1), date(2024, 12, 1),
-        date(2025, 1, 1), date(2025, 2, 1),
+        date(2024, 11, 1),
+        date(2024, 12, 1),
+        date(2025, 1, 1),
+        date(2025, 2, 1),
     ]
 
 
@@ -62,8 +67,11 @@ def test_expected_periods_anchored_on_first():
     # A quarterly series in a Q2-Q4-Q2 phase stays on that phase.
     periods = expected_periods("quarterly", date(2023, 4, 1), date(2024, 4, 1))
     assert periods == [
-        date(2023, 4, 1), date(2023, 7, 1),
-        date(2023, 10, 1), date(2024, 1, 1), date(2024, 4, 1),
+        date(2023, 4, 1),
+        date(2023, 7, 1),
+        date(2023, 10, 1),
+        date(2024, 1, 1),
+        date(2024, 4, 1),
     ]
 
 
@@ -96,7 +104,10 @@ def test_superseded_vintage_grades_revised():
         Row(date(2024, 1, 1), 2.9, vintage=date(2024, 6, 1)),
     ]
     assessment = assess_series(
-        rows, "gdp_real_growth", "USA", "annual",
+        rows,
+        "gdp_real_growth",
+        "USA",
+        "annual",
         superseded=frozenset({(date(2023, 1, 1), date(2023, 6, 1))}),
     )
     grades = {(r.period, r.vintage): r.grade for r in assessment.records}
@@ -107,11 +118,19 @@ def test_superseded_vintage_grades_revised():
 def test_flagged_outranks_other_grades():
     # A missing value on a mocked, superseded record still grades "flagged".
     rows = [
-        Row(date(2023, 1, 1), None, "not_available",
-            vintage=date(2023, 6, 1), evidence_label="mocked"),
+        Row(
+            date(2023, 1, 1),
+            None,
+            "not_available",
+            vintage=date(2023, 6, 1),
+            evidence_label="mocked",
+        ),
     ]
     assessment = assess_series(
-        rows, "gdp_real_growth", "USA", "annual",
+        rows,
+        "gdp_real_growth",
+        "USA",
+        "annual",
         superseded=frozenset({(date(2023, 1, 1), date(2023, 6, 1))}),
     )
     assert assessment.records[0].grade == "flagged"
@@ -125,7 +144,10 @@ def test_grades_by_period_hides_superseded():
         Row(date(2023, 1, 1), 2.4, vintage=date(2024, 6, 1)),
     ]
     assessment = assess_series(
-        rows, "gdp_real_growth", "USA", "annual",
+        rows,
+        "gdp_real_growth",
+        "USA",
+        "annual",
         superseded=frozenset({(date(2023, 1, 1), date(2023, 6, 1))}),
     )
     assert assessment.grades_by_period() == {date(2023, 1, 1): "official"}
@@ -188,7 +210,9 @@ def test_missing_plus_gap_both_flagged():
     assessment = assess_series(rows, "gdp_real_growth", "USA", "annual")
     by_period = {r.period: r for r in assessment.records}
     assert by_period[date(2022, 1, 1)].flags[0].flag_code == FLAG_SERIES_GAP
-    assert FLAG_MISSING_VALUE in {f.flag_code for f in by_period[date(2024, 1, 1)].flags}
+    assert FLAG_MISSING_VALUE in {
+        f.flag_code for f in by_period[date(2024, 1, 1)].flags
+    }
 
 
 def test_duplicate_identity_rejected():
@@ -212,8 +236,10 @@ def test_flag_code_vocabulary_is_closed():
 
 def test_record_assessment_is_immutable():
     ra = RecordAssessment(
-        period=date(2023, 1, 1), vintage=date(2023, 6, 1),
-        grade="official", flags=(),
+        period=date(2023, 1, 1),
+        vintage=date(2023, 6, 1),
+        grade="official",
+        flags=(),
     )
     with pytest.raises(AttributeError):
         ra.grade = "flagged"  # type: ignore[misc]
@@ -257,7 +283,8 @@ def test_missingness_aggregates_reasons():
     ]
     report = missingness_report(rows, "annual")
     assert report.missing_reasons == (
-        ("not_available", 2), ("fred_missing_value", 1),
+        ("not_available", 2),
+        ("fred_missing_value", 1),
     )
 
 
@@ -279,6 +306,12 @@ def test_missingness_never_fabricates():
     # The report has no fill/interpolate/ffill path: outputs are counts
     # and periods only. Sanity-check the surface.
     assert {f for f in MissingnessReport.__dataclass_fields__} == {
-        "frequency", "n_observed", "n_missing", "n_gaps",
-        "n_expected", "coverage", "missing_reasons", "gap_periods",
+        "frequency",
+        "n_observed",
+        "n_missing",
+        "n_gaps",
+        "n_expected",
+        "coverage",
+        "missing_reasons",
+        "gap_periods",
     }

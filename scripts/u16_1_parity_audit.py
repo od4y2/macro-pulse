@@ -9,8 +9,7 @@ printed or written to evidence — only booleans, counts, public series codes,
 periods, vintages and value fingerprints.
 
 Local target: the docker PostgreSQL dev DB (loopback asserted, db macropulse).
-Cloud target: the NEON_DATABASE_URL configured in .env.local (parsed manually;
-the venv has no python-dotenv). The value is never echoed.
+Cloud target: explicit process configuration only.
 
 Writes evidence/U16.1/parity.json + parity.md. Exit 0 on a completed comparison
 (the comparison itself is the deliverable; differences are FINDINGS, not errors).
@@ -32,10 +31,9 @@ if str(_SRC) not in sys.path:
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
-from macropulse.db.base import DEFAULT_DATABASE_URL
+from macropulse.db.base import audit_target
 
 _EVID = _REPO / "evidence" / "U16.1"
-_LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 _RDONLY = {"options": "-c default_transaction_read_only=on -c statement_timeout=120000"}
 _PRESERVED_FILTER = "indicator_id NOT IN ('gdp_real_level','policy_rate_international')"
 _MD5 = (
@@ -45,18 +43,14 @@ _MD5 = (
 
 
 def _env_values() -> dict[str, str]:
-    """Parse .env.local WITHOUT printing or logging any value."""
-    out: dict[str, str] = {}
-    p = _REPO / ".env.local"
-    if not p.exists():
-        return out
-    for line in p.read_text().splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        k, v = line.split("=", 1)
-        out[k.strip()] = v.strip().strip('"').strip("'")
-    return out
+    """Share only the explicit audit settings with the U16 consumers."""
+    names = (
+        "DATABASE_URL",
+        "NEON_DATABASE_URL",
+        "NEON_DATABASE_URL_UNPOOLED",
+        "NEON_BRANCH",
+    )
+    return {k: os.environ[k].strip() for k in names if os.environ.get(k, "").strip()}
 
 
 def _connect(url: str, label: str):
@@ -233,7 +227,7 @@ def collect(eng, label: str) -> dict:
         d["revision_delta"] = _rows(
             c,
             "WITH v AS (SELECT indicator_id, country_iso3, period, vintage, value,"
-            " lag(value) OVER (PARTITION BY indicator_id, country_iso3, period ORDER BY vintage) prev"
+            " lag(value) OVER (PARTITION BY indicator_id, country_iso3, period, source_id ORDER BY vintage) prev"
             " FROM normalized_observations)"
             " SELECT indicator_id, count(*) FILTER (WHERE prev IS NOT NULL) revised_points,"
             " count(*) FILTER (WHERE prev IS NOT NULL AND value IS DISTINCT FROM prev) value_changed,"
@@ -265,10 +259,15 @@ def collect(eng, label: str) -> dict:
                 r["country_iso3"],
                 r["period"].isoformat(),
                 r["vintage"].isoformat(),
+                r["system"],
+                r["code"],
+                r["role"],
             ): (None if r["value"] is None else str(r["value"]))
             for r in _rows(
                 c,
-                "SELECT indicator_id, country_iso3, period, vintage, value FROM normalized_observations",
+                "SELECT n.indicator_id, n.country_iso3, n.period, n.vintage, n.value, "
+                "s.system, s.code, s.role FROM normalized_observations n JOIN source_catalog s "
+                "ON s.id=n.source_id",
             )
         }
     return d
@@ -305,12 +304,8 @@ def _clean(o, path="$", seen=None, cycles=None):
 
 def main() -> int:
     env = _env_values()
-    neon_url = env.get("NEON_DATABASE_URL") or ""
-    print(
-        f"neon_url_configured={bool(neon_url)} neon_branch_var_present={'NEON_BRANCH' in env}"
-    )
-    if not neon_url:
-        raise SystemExit("REFUSED: no NEON_DATABASE_URL configured; cannot compare")
+    local_url = audit_target("local", env.get("DATABASE_URL"))
+    neon_url = audit_target("managed", env.get("NEON_DATABASE_URL"))
     nu = make_url(neon_url)
     print(
         f"neon scheme={nu.drivername} ssl={'sslmode' in (nu.query or {})} pooler_host_suffix_ok={str(nu.host).endswith('neon.tech')}"
@@ -321,7 +316,7 @@ def main() -> int:
     # database name + endpoint prefix, never by printing either URL.
     unpooled = env.get("NEON_DATABASE_URL_UNPOOLED") or ""
     if unpooled:
-        uu = make_url(unpooled)
+        uu = make_url(audit_target("unpooled", unpooled))
         same_db = uu.database == nu.database
         same_endpoint = str(uu.host).replace("-pooler", "") == str(nu.host).replace(
             "-pooler", ""
@@ -334,14 +329,7 @@ def main() -> int:
         neon_url = unpooled
     else:
         _RDONLY["options"] = "-c default_transaction_read_only=on"
-    for k in ("NEON_DATABASE_URL", "DATABASE_URL", "FRED_API_KEY"):
-        os.environ.pop(k, None)
-    lu = make_url(DEFAULT_DATABASE_URL)
-    if lu.host not in _LOOPBACK or lu.database != "macropulse":
-        raise SystemExit("REFUSED: local default is not the loopback dev DB")
-    print(f"local target confirmed loopback db={lu.database}")
-
-    local_eng = _connect(DEFAULT_DATABASE_URL, "LOCAL")
+    local_eng = _connect(local_url, "LOCAL")
     neon_eng = _connect(neon_url, "NEON")
     try:
         local = collect(local_eng, "LOCAL")

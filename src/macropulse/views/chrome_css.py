@@ -66,9 +66,7 @@ def dashboard_css() -> str:
     """Full chrome stylesheet for ``app/dashboard.py`` (one injection)."""
     return f"""
 /* --- typography ------------------------------------------------------- */
-/* Existing display face, kept for the page title ONLY (no new external
-   font dependency; degrades to Georgia offline). */
-@import url('https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&display=swap');
+/* Use the display font when installed and keep the preview fully local. */
 
 h1 {{
   font-family: Spectral, Georgia, 'Times New Roman', serif !important;

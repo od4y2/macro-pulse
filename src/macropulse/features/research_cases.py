@@ -31,18 +31,24 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from typing import Literal
 
+from macropulse.analysis.research import (
+    AGGREGATION_ANNUAL_MEAN,
+    ANNUAL_POLICY_COMPLETE,
+    PairResearch,
+    compute_pair_research,
+    frequencies_compatible,
+    indicator_frequency,
+    request_from_preset,
+)
 from macropulse.catalog import CATALOG
+from macropulse.features._historical import distinct_vintages, replay_period
 from macropulse.features.result import FeatureResult
 from macropulse.views import (
     annual_comparison,
     indexing,
     labels,
-    pairing,
-    regression,
-    replay,
-    revisions,
     vintage_archive,
 )
 from macropulse.views.gdp_levels import GDP_INDICATOR_ID
@@ -65,6 +71,22 @@ KNOWN_CASE_CAPABILITIES = frozenset(
 
 
 @dataclass(frozen=True)
+class CaseQuery:
+    """One served series request. The renderer supplies the service URL."""
+
+    indicator_id: str
+    country: str | None = None
+    vintage_mode: Literal["latest", "all"] = "latest"
+
+
+@dataclass(frozen=True, kw_only=True)
+class CaseResult(FeatureResult):
+    """Carry the exact calculation used in the finding through to the chart."""
+
+    verified_comparison: vintage_archive.ThreePointComparison | None = None
+
+
+@dataclass(frozen=True)
 class ResearchCaseDescriptor:
     """One registered research case: stable identity + how the shell renders it.
 
@@ -83,6 +105,7 @@ class ResearchCaseDescriptor:
     builder: Callable[..., FeatureResult]
     fallback: Callable[..., str]
     widget_namespace: str
+    queries: tuple[CaseQuery, ...] = ()
 
 
 class ResearchCaseRegistry:
@@ -256,7 +279,9 @@ def _assemble(
     warnings: list[str],
     exclusions: list[str],
     suppress_values: bool = False,
-) -> FeatureResult:
+    computation: PairResearch | None = None,
+    verified_comparison: vintage_archive.ThreePointComparison | None = None,
+) -> CaseResult:
     """Build the headline + the shared FeatureResult envelope (one place).
 
     ``suppress_values`` returns an EMPTY ``values`` list (the explicit
@@ -285,7 +310,9 @@ def _assemble(
         "source": source,
         "sample_size": sample_size,
     }
-    return FeatureResult(
+    return CaseResult(
+        computation=computation,
+        verified_comparison=verified_comparison,
         feature_id=case_id,
         values=[] if suppress_values else [headline],
         text_summary=f"{finding} {limitation}",
@@ -337,14 +364,20 @@ def build_phillips_result(
 ) -> FeatureResult:
     """USA unemployment (X) vs CPI inflation (Y), lag 0, OLS fit with 95% CI.
 
-    Reuses ``pairing.build_pair_sample`` (preset "phillips") +
-    ``regression.fit_sample``. The slope sign is whatever the data show -
-    never assumed negative; association is descriptive, not causal.
+    Reuses ``analysis.research.compute_pair_research`` (preset "phillips"):
+    ONE shared sample + fit, carried on the envelope so the dashboard chart
+    consumes the same computation. The slope sign is whatever the data show
+    - never assumed negative; association is descriptive, not causal.
     """
     merged = {**_PHILLIPS_DEFAULTS, **(params or {})}
-    preset = pairing.preset_for_key("phillips")
-    x_ind, y_ind = preset["x_indicator"], preset["y_indicator"]
     countries = list(dict.fromkeys(merged["country_order"]))
+    request = request_from_preset(
+        "phillips",
+        lag_steps=int(merged["lag_steps"]),
+        date_range=merged.get("date_range"),
+        country_order=countries,
+    )
+    x_ind, y_ind = request.x_indicator, request.y_indicator
     x_obs = _rows_for(observations, x_ind, countries)
     y_obs = _rows_for(observations, y_ind, countries)
     rows = x_obs + y_obs
@@ -363,20 +396,8 @@ def build_phillips_result(
             )
             exclusions.append(ind)
 
-    sample = pairing.build_pair_sample(
-        x_obs,
-        y_obs,
-        x_indicator=x_ind,
-        y_indicator=y_ind,
-        mode=preset["mode"],
-        lag_steps=int(merged["lag_steps"]),
-        x_transform=preset["x_transform"],
-        y_transform=preset["y_transform"],
-        date_range=merged.get("date_range"),
-        aggregation=preset["aggregation"],
-        country_order=countries,
-    )
-    fit = regression.fit_sample(sample)
+    comp = compute_pair_research(request, x_obs, y_obs)
+    sample, fit = comp.sample, comp.fit
     x_name = _name(x_ind, indicator_by_id)
     y_name = _name(y_ind, indicator_by_id)
     country_text = ", ".join(countries)
@@ -428,6 +449,7 @@ def build_phillips_result(
         dates=list(sample.matched_y_periods),
         warnings=warnings,
         exclusions=exclusions,
+        computation=comp,
     )
 
 
@@ -545,23 +567,32 @@ def build_rates_result(
 ) -> FeatureResult:
     """Monthly US policy rate (X) vs annual CPI inflation (Y), lag 1 default.
 
-    Reuses ``pairing.build_pair_sample`` (preset "policy_rate",
-    aggregation "annual_mean") on the COMPLETE calendar-year basis from
-    ``annual_comparison.complete_year_means`` / ``common_complete_years``
-    (all 12 months observed; never partial-averaged). Incompatible frequencies
-    are REJECTED, never silently resampled. Endogeneity is explained.
+    Reuses ``analysis.research.compute_pair_research`` (preset "policy_rate",
+    aggregation "annual_mean") with the EXPLICIT ``complete_12`` annual
+    policy - the shared kernel's complete calendar-year basis (all 12 months
+    observed; never partial-averaged), distinct from the Research lab
+    preset's documented partial-observed bridge. ONE shared sample + fit is
+    carried on the envelope. Incompatible frequencies are REJECTED, never
+    silently resampled. Endogeneity is explained.
     """
     merged = {**_RATES_DEFAULTS, **(params or {})}
-    preset = pairing.preset_for_key("policy_rate")
-    x_ind, y_ind = preset["x_indicator"], preset["y_indicator"]
     countries = list(dict.fromkeys(merged["country_order"]))
+    lag = int(merged["lag_steps"])
+    aggregation = merged.get("aggregation")
+    request = request_from_preset(
+        "policy_rate",
+        lag_steps=lag,
+        date_range=merged.get("date_range"),
+        country_order=countries,
+        aggregation=aggregation,
+        annual_policy=ANNUAL_POLICY_COMPLETE,
+    )
+    x_ind, y_ind = request.x_indicator, request.y_indicator
     x_rows = _rows_for(observations, x_ind, countries)
     y_rows = _rows_for(observations, y_ind, countries)
     rows = x_rows + y_rows
     inds = [x_ind, y_ind]
     variables = _variables_text(inds)
-    lag = int(merged["lag_steps"])
-    aggregation = merged.get("aggregation")
     warnings: list[str] = []
     exclusions: list[str] = []
     for ind, rws in ((x_ind, x_rows), (y_ind, y_rows)):
@@ -575,7 +606,6 @@ def build_rates_result(
             )
             exclusions.append(ind)
 
-    means = annual_comparison.complete_year_means(x_rows, countries)
     complete_years = annual_comparison.common_complete_years(x_rows, countries)
     coverage = annual_comparison.annual_incompatible_coverage(x_rows, countries)
     if coverage:
@@ -587,17 +617,18 @@ def build_rates_result(
             "Research lab policy-rate preset (documented observed-member annual mean)."
         )
 
-    x_freq = pairing.indicator_frequency(x_ind)
-    y_freq = pairing.indicator_frequency(y_ind)
-    compatible = pairing.frequencies_compatible(x_freq, y_freq)
+    x_freq = indicator_frequency(x_ind)
+    y_freq = indicator_frequency(y_ind)
+    compatible = frequencies_compatible(x_freq, y_freq)
     can_pair = compatible or (
-        aggregation == pairing.AGGREGATION_ANNUAL_MEAN and "annual" in (x_freq, y_freq)
+        aggregation == AGGREGATION_ANNUAL_MEAN and "annual" in (x_freq, y_freq)
     )
     country_text = ", ".join(countries)
     x_name = _name(x_ind, indicator_by_id)
     y_name = _name(y_ind, indicator_by_id)
     sample = None
     fit = None
+    comp = None
 
     if not can_pair:
         warnings.append(
@@ -610,29 +641,13 @@ def build_rates_result(
         )
         span = None
     else:
-        # Complete-year basis: keep only monthly rows whose calendar year is
-        # complete for their country (all 12 months observed). The pairing
-        # engine then aggregates those observed members; a partial year is
-        # excluded, never partial-averaged.
-        x_complete = [
-            o
-            for o in x_rows
-            if int(o["period"][:4]) in means.get(o["country_iso3"], {})
-        ]
-        sample = pairing.build_pair_sample(
-            x_complete,
-            y_rows,
-            x_indicator=x_ind,
-            y_indicator=y_ind,
-            mode=preset["mode"],
-            lag_steps=lag,
-            x_transform=preset["x_transform"],
-            y_transform=preset["y_transform"],
-            date_range=merged.get("date_range"),
-            aggregation=aggregation,
-            country_order=countries,
-        )
-        fit = regression.fit_sample(sample)
+        # Complete-year basis (explicit "complete_12" policy): the shared
+        # engine keeps only monthly rows whose calendar year is complete for
+        # their country (all 12 months observed), then aggregates those
+        # observed members; a partial year is excluded, never partial-
+        # averaged. ONE sample + ONE fit, shared with the dashboard chart.
+        comp = compute_pair_research(request, x_rows, y_rows)
+        sample, fit = comp.sample, comp.fit
         span = _year_span(list(sample.matched_y_periods))
         if fit.status == "ok" and fit.slope is not None:
             finding = (
@@ -684,6 +699,7 @@ def build_rates_result(
         warnings=warnings,
         exclusions=exclusions,
         suppress_values=not can_pair,
+        computation=comp,
     )
 
 
@@ -700,8 +716,8 @@ def build_vintage_result(
 
     ``observations`` are ALL-vintage raw rows for ``gdp_real_level_usa``.
     Reuses ``vintage_archive.three_timepoints`` (which replays through the
-    UNCHANGED U10 engine) + ``replay.replay_at_cutoff`` at a selectable cutoff,
-    and ``revisions.build_revision_chains`` for the stored-vintage count.
+    U10 engine) and the selected-day replay over the same confirmed releases.
+    Only a missing cutoff selects latest mode. Invalid dates raise ValueError.
     Unknown dates stay excluded (never look-ahead); a single vintage -> delta
     None. Default period = the latest revised quarter with a confirmed release.
     """
@@ -709,7 +725,7 @@ def build_vintage_result(
     ind = _VINTAGE_INDICATOR_ID
     country = merged["country_iso3"]
     countries = [country]
-    rows = _rows_for(observations, ind, countries)  # ALL vintages, never resolved
+    rows = distinct_vintages(_rows_for(observations, ind, countries))
     inds = [ind]
     variables = _variables_text(inds)
     warnings: list[str] = []
@@ -748,108 +764,17 @@ def build_vintage_result(
         exclusions.append(period)
     unit = group_rows[0]["unit"] if group_rows else _catalog_unit(ind)
 
-    cutoff_raw = merged.get("cutoff")
-    cutoff_date: date | None = None
-    if isinstance(cutoff_raw, date):
-        cutoff_date = cutoff_raw
-    elif cutoff_raw is not None:
-        try:
-            cutoff_date = date.fromisoformat(str(cutoff_raw))
-        except ValueError:
-            warnings.append(
-                f"cutoff {cutoff_raw!r} is not an ISO date; replay falls back to "
-                "latest mode (no historical restriction)."
-            )
-            cutoff_date = None
-
-    tp = (
-        vintage_archive.three_timepoints(rows, country, ind, unit, period)
-        if period is not None
-        else None
+    evidence = replay_period(
+        [o for o in group_rows if o["unit"] == unit],
+        country,
+        ind,
+        unit,
+        period or "",
+        name=_name(ind, indicator_by_id),
+        cutoff=merged.get("cutoff"),
     )
-    chains = revisions.build_revision_chains(group_rows)
-    chain = chains[0] if chains else None
-    n_vintages = chain.n_vintages if chain is not None else 0
-    if chain is not None and chain.status == "single_vintage":
-        warnings.append(labels.SINGLE_VINTAGE_NOTE)
-    if tp is not None and tp.first_release is None:
-        warnings.append(
-            labels.REPLAY_NO_RELEASE_NOTE
-            + " Recover: the Provenance archive view shows stored vintages "
-            "(archive visibility, never a claimed public release)."
-        )
-    replay_result = replay.replay_at_cutoff(group_rows, cutoff_date)
-    selection = replay_result.selections[0] if replay_result.selections else None
-    for e in replay_result.exclusions:
-        if e["reason"] == "after_cutoff":
-            warnings.append(f"{e['period']}: {e['detail']}")
-
-    # Cutoff gate (never look ahead): a value is only "known" at the cutoff if its
-    # confirmed release is at/before that inclusive UTC day. Before the first
-    # release nothing is public; between releases only the first estimate is
-    # public; the revision delta requires BOTH releases public. cutoff None =
-    # latest mode (no historical restriction). The historical three_timepoints
-    # comparison stays the archive evidence; the headline reports what was known.
-    if tp is not None:
-        first_public = tp.first_release is not None and (
-            cutoff_date is None or cutoff_date >= tp.first_release
-        )
-        revision_public = tp.revision_cutoff is not None and (
-            cutoff_date is None or cutoff_date >= tp.revision_cutoff
-        )
-        g_first_value = tp.first_value if first_public else None
-        g_revision_value = tp.revision_value if revision_public else None
-        g_verified = bool(tp.verified and first_public and revision_public)
-        g_delta = tp.delta if g_verified else None
-    else:
-        first_public = revision_public = False
-        g_first_value = g_revision_value = g_delta = None
-        g_verified = False
-
-    v_name = _name(ind, indicator_by_id)
-    cutoff_text = cutoff_date.isoformat() if cutoff_date is not None else "latest"
-    if tp is None or period is None:
-        finding = (
-            f"No {v_name} vintage rows served for {country}; no first-release/"
-            f"revision comparison is possible."
-        )
-    elif g_verified:
-        finding = (
-            f"{country} {period}: {v_name} first confirmed release "
-            f"{tp.first_release.isoformat()} showed {g_first_value!r}, revised to "
-            f"{g_revision_value!r} by {tp.revision_cutoff.isoformat()} "
-            f"(delta {g_delta:+}); both releases are public at the cutoff."
-        )
-    elif first_public:
-        finding = (
-            f"{country} {period}: at cutoff {cutoff_text} only the first confirmed "
-            f"release ({tp.first_release.isoformat()}, value {g_first_value!r}) was "
-            f"public; the later revision is not yet evidenced, so the revision delta "
-            f"is unavailable (None, never look-ahead)."
-        )
-    elif tp.first_release is not None:
-        finding = (
-            f"{country} {period}: cutoff {cutoff_text} is before the first confirmed "
-            f"release ({tp.first_release.isoformat()}); nothing was demonstrably "
-            f"public yet, so no value or delta is reported (never look-ahead)."
-        )
-    else:
-        finding = (
-            f"{country} {period}: {v_name} has no confirmed public release "
-            f"evidenced; first-release vs revision cannot be verified."
-        )
-    if selection is not None and cutoff_date is not None:
-        if selection.status == "ok":
-            finding += (
-                f" At cutoff {cutoff_text}, the replay shows {selection.selected_value!r} "
-                f"(released {selection.confirmed_release})."
-            )
-        else:
-            finding += (
-                f" At cutoff {cutoff_text}, nothing was demonstrably public yet "
-                f"({selection.status})."
-            )
-
+    warnings.extend(evidence.warnings)
+    merged["cutoff"] = evidence.headline["cutoff"]
     limitation = (
         "A stored vintage is not proof of public availability: a confirmed release "
         "requires release_time distinct from retrieval_time; unknown dates stay "
@@ -858,15 +783,11 @@ def build_vintage_result(
     return _assemble(
         case_id="policymakers_knew",
         kind="three_point",
-        stats={
-            "period": period,
-            "cutoff": cutoff_date.isoformat() if cutoff_date is not None else None,
-            "first_release_value": g_first_value,
-            "revision_value": g_revision_value,
-            "delta": g_delta,
-            "verified": g_verified,
-        },
-        finding=finding,
+        verified_comparison=evidence.comparison
+        if evidence.headline["verified"]
+        else None,
+        stats={"period": period, **evidence.headline},
+        finding=evidence.finding,
         limitation=limitation,
         evidence_ref=_evidence_ref("Provenance", group_rows or rows, inds),
         merged=merged,
@@ -875,7 +796,7 @@ def build_vintage_result(
         lag=0,
         source=_source_text(group_rows or rows, inds),
         sample_period=_year_span([period]) if period is not None else None,
-        sample_size=n_vintages,
+        sample_size=evidence.history.n_rows,
         units=_units(group_rows or rows, inds),
         provenance=_provenance({ind: rows}),
         dates=[period] if period is not None else [],
@@ -938,6 +859,7 @@ PHILLIPS_DESCRIPTOR = ResearchCaseDescriptor(
         {"scatter_fit", "descriptive_finding", "evidence_link", "editable_controls"}
     ),
     default_params=_PHILLIPS_DEFAULTS,
+    queries=(CaseQuery("unemployment_rate"), CaseQuery("cpi_inflation")),
     builder=build_phillips_result,
     fallback=phillips_fallback,
     widget_namespace="research-case-phillips_curve",
@@ -952,6 +874,7 @@ GDP_DESCRIPTOR = ResearchCaseDescriptor(
         {"indexed_paths", "descriptive_finding", "evidence_link", "editable_controls"}
     ),
     default_params=_GDP_DEFAULTS,
+    queries=(CaseQuery(GDP_INDICATOR_ID),),
     builder=build_gdp_result,
     fallback=gdp_fallback,
     widget_namespace="research-case-us_china_gdp",
@@ -972,6 +895,7 @@ RATES_DESCRIPTOR = ResearchCaseDescriptor(
         }
     ),
     default_params=_RATES_DEFAULTS,
+    queries=(CaseQuery("policy_rate"), CaseQuery("cpi_inflation")),
     builder=build_rates_result,
     fallback=rates_fallback,
     widget_namespace="research-case-rates_inflation",
@@ -986,6 +910,7 @@ VINTAGE_DESCRIPTOR = ResearchCaseDescriptor(
         {"vintage_replay", "descriptive_finding", "evidence_link", "editable_controls"}
     ),
     default_params=_VINTAGE_DEFAULTS,
+    queries=(CaseQuery(_VINTAGE_INDICATOR_ID, "USA", "all"),),
     builder=build_vintage_result,
     fallback=vintage_fallback,
     widget_namespace="research-case-policymakers_knew",
@@ -1013,6 +938,8 @@ __all__ = [
     "PHILLIPS_DESCRIPTOR",
     "RATES_DESCRIPTOR",
     "VINTAGE_DESCRIPTOR",
+    "CaseQuery",
+    "CaseResult",
     "ResearchCaseDescriptor",
     "ResearchCaseRegistry",
     "build_default_case_registry",

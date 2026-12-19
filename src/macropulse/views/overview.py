@@ -35,6 +35,7 @@ from decimal import Decimal
 
 from macropulse.briefing.claims import consecutive_periods
 from macropulse.briefing.prose import display_value
+from macropulse.selection import select_observations
 from macropulse.views.assembly import coverage_state, observed_span
 from macropulse.views.naming import display_name, unit_display
 
@@ -105,7 +106,11 @@ def latest_observed(rows: list[dict]) -> dict | None:
     vintage so the choice is deterministic. None when nothing is
     observed - the caller names that explicitly.
     """
-    valued = [r for r in rows if r.get("value") is not None]
+    valued = [
+        r
+        for r in select_observations(rows, require_source=False)
+        if r.get("value") is not None
+    ]
     if not valued:
         return None
     return max(valued, key=lambda r: (r["period"], r.get("vintage") or ""))
@@ -120,7 +125,7 @@ def consecutive_prior(latest: dict, rows: list[dict]) -> dict | None:
     """
     priors = [
         r
-        for r in rows
+        for r in select_observations(rows, require_source=False)
         if r.get("value") is not None
         and r["period"] < latest["period"]
         and consecutive_periods(r["period"], latest["period"], latest["frequency"])

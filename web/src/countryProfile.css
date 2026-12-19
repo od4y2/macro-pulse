@@ -1,0 +1,141 @@
+.cmp .countryProfile{
+  --gutter:clamp(16px,1.7vw,25px);
+  padding:0;container:profile / inline-size
+}
+.profileTable{border-collapse:separate;border-spacing:0;font-size:13px;table-layout:fixed}
+.profileTable :is(td,th){width:auto;padding:0;vertical-align:middle;color:var(--text)}
+.profileTable col:nth-child(2){width:21%}
+.profileTable col:nth-child(3){width:19%}
+.profileTable col:nth-child(4){width:16%}
+.profileTable col:last-child{width:78px}
+.profileTable thead{position:sticky;top:0;z-index:2}
+.profileTable .profileTop td{border-radius:16px 16px 0 0;background:var(--surface);width:auto}
+.profileIntro,.profileSummary,.countryTitle,.countrySource{
+  display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap
+}
+.profileIntro{padding:18px var(--gutter) 15px}
+.profileIntro h2{font-size:19px;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.profileIntro h2 span{font:530 13px/1.1 Inter,sans-serif;letter-spacing:0;color:var(--muted);border-left:1px solid var(--border);padding-left:10px}
+.cmp .profileIntro p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.profileIntro .historyMode{font-size:13px;color:var(--green);flex:none}
+.profileIntro .historyMode[aria-pressed=true]{background:var(--green);color:var(--surface);border-color:var(--green)}
+.profileTable .profileColumns th{height:38px;background:var(--surface-muted);font-weight:560;color:var(--muted);font-size:12px}
+.profileTable :is(.profileColumns,.profileRow)>:first-child{padding:0 6px 0 var(--gutter)}
+.profileTable :is(.profileColumns,.profileRow)>td,.profileTable .profileColumns th:not(:first-child){
+  text-align:right;padding:5px 10px
+}
+.profileTable :is(.profileColumns,.profileRow)>:last-child{padding:0 12px 0 0;text-align:center}
+.profileTable .profileRow{height:56px;scroll-margin-top:140px}
+.profileRow[aria-current=true],.profileRow[data-selected=true]{background:color-mix(in srgb,var(--selected) 63%,var(--surface))}
+.profileRow[aria-current=true]>th{box-shadow:inset 3px 0 var(--green)}
+.profileRow:not([aria-current=true]):not([data-selected=true]):hover{background:var(--surface-muted)}
+.profileTable .metricName{display:flex;justify-content:flex-start;gap:9px;min-height:42px;text-align:left;
+  width:100%;font-size:13.5px;font-weight:590;line-height:1.38;scroll-margin-top:160px}
+.metricName i{width:7px;height:7px;flex:none;border-radius:50%}
+.metricName span{overflow-wrap:anywhere}
+.metricName b,.ageBadge{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;line-height:1.45;
+  padding:2px 6px;border-radius:5px;font-size:11px;font-weight:600}
+.metricName b{background:var(--green);color:var(--surface)}
+.metricName:enabled:hover{color:var(--green);text-decoration:underline;text-underline-offset:4px}
+.profileValue,.profileDelta,.profilePeriod time{white-space:nowrap}
+.profileValue{font-size:15px;font-weight:660;letter-spacing:-.018em}
+.profileValue small{font-weight:500;font-size:12px;letter-spacing:0}
+.profileTable .profileDelta{font-weight:540;letter-spacing:-.01em}
+.profileTable .profileDelta small{font-size:11px;line-height:1.15;margin-top:2px}
+.profileTable .profilePeriod,.profileMissing{color:var(--muted);font-weight:450}
+.ageBadge{color:var(--warning-text);background:var(--warning-surface)}
+.profilePeriod .ageBadge{display:flex;width:fit-content;margin:2px 0 0 auto}
+.profileAction button,.profileAction label{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;
+  cursor:pointer;scroll-margin-top:160px;color:var(--muted);border-radius:9px}
+.profileAction button:hover,.profileAction label:hover{background:var(--hover);color:var(--green)}
+.profileAction button[aria-expanded=true]{color:var(--green)}
+.profileAction button[aria-expanded=true] svg{transform:rotate(180deg)}
+.profileAction input{margin:0}
+.profileAction .locked{color:var(--green);font-size:12px;font-weight:620}
+.profileTable .profileInfo td{background:var(--surface-muted)}
+.profileDetails{padding:18px var(--gutter) 16px}
+.profileDetails dl{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 24px}
+.profileDetails dt{font-weight:520;color:var(--muted);font-size:12px}
+.profileDetails dd{font-weight:550;color:var(--text);margin:3px 0 0}
+.profileDetails ul{margin:14px 0 0;border-top:1px solid var(--border);padding:10px 0 0 16px;
+  line-height:1.65;font-size:12.5px;color:var(--muted)}
+.profileDetails li+li{margin-top:3px}
+.cmp .profileSummary{margin:0;padding:8px var(--gutter);color:var(--muted);font-size:12.5px}
+.profileSummary button{color:var(--green);min-height:36px;font-weight:600}
+.profileSummary strong{color:var(--text);font-weight:600}
+.countryLead .countryTitle h2{font-size:20px;letter-spacing:-.018em}
+.countryTitle span,.countrySource{color:#c9d8e7;font-size:12.5px}
+.countryReading{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+.countryReading .profileValue{font-size:clamp(32px,3vw,48px);line-height:1.2;letter-spacing:-.04em;white-space:normal}
+.countryReading .profileValue small{font-size:15px}
+.countryReading div{display:grid;gap:1px}
+.countryReading strong{color:#e1f2ff;font-weight:620}
+.countryLead .plot{min-height:220px}
+.countrySource{border-top:1px solid #ffffff28;padding-top:11px;gap:8px}
+.countrySource .ageBadge{background:#473a2c;color:#ffda9c}
+.countryLead .cmp-bars strong{font-variant-numeric:tabular-nums}
+.countryLead .cmp-bars span{white-space:nowrap}
+.countryHistory .historyNames{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin-block:12px;list-style:none}
+.historyNames li{padding:4px 9px;border-radius:6px;font-size:12px;background:var(--surface-muted);color:var(--muted)}
+.countryHistory .cmp-scroll table{min-width:790px}
+.countryHistory .cmp-scroll :is(th,td){width:auto}
+.countryHistory .cmp-scroll :is(th,td):first-child{width:14%;white-space:nowrap}
+.countryHistory .cmp-scroll :is(th,td):nth-child(2){width:25%}
+.countryHistory .cmp-scroll :is(th,td):nth-child(3){width:27%;text-align:right}
+.countryHistory .historyRaw{white-space:nowrap;font-weight:590}
+.countryHistory td small{font-size:12px}
+#country-history{scroll-margin-top:20px}
+@container profile (max-width:820px){
+  .profileTable col:nth-child(3){width:21%}
+  .profileTable col:nth-child(4){width:18%}
+  .profileTable col:last-child{width:61px}
+  .profileTable :is(.profileColumns,.profileRow)>td,.profileTable .profileColumns th:not(:first-child){padding-inline:5px}
+  .profileTable .metricName{font-size:13px;gap:6px}
+  .profileValue{font-size:14px}
+  .profileValue small{font-size:11px}
+  .profileDetails dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container profile (max-width:705px){
+  .profileTable,.profileTable thead,.profileTable tbody,.profileTable .profileTop,.profileTable .profileTop td,
+  .profileTable .profileInfo,.profileTable .profileInfo td{display:block}
+  .profileTable colgroup{display:none}
+  .profileTable .profileColumns{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .profileTable .profileIntro{padding:13px 14px;gap:9px}
+  .profileIntro .historyMode{min-height:38px;padding-inline:10px}
+  .profileTable .profileRow{display:grid;height:auto;grid-template-columns:minmax(0,1fr) auto 42px;
+    grid-template-areas:"name when action" "value change action";align-items:center;gap:2px 5px;
+    padding:8px 5px 9px 14px;border-bottom:1px solid var(--border)}
+  .profileRow[aria-current=true]>th{box-shadow:none}
+  .profileRow[aria-current=true]{box-shadow:inset 3px 0 var(--green)}
+  .profileTable .profileRow>:nth-child(n){display:block;width:auto;padding:0;border:0}
+  .profileTable .profileRow th{grid-area:name}
+  .profileTable .profileLatest:nth-child(2){grid-area:value;text-align:left}
+  .profileTable .metricName{min-height:32px;flex-wrap:wrap;gap:4px 6px}
+  .metricName i{display:none}
+  .profileDelta{grid-area:change;font-size:12px}
+  .profilePeriod{grid-area:when;font-size:12px}
+  .profilePeriod .ageBadge{display:inline-flex;margin:0 0 0 5px;font-size:10px;vertical-align:middle}
+  .profileAction{grid-area:action}
+  .profileDetails dl{gap:10px}
+  .profileDetails{padding:14px}
+  .profileValue{white-space:normal}
+  .profileValue small{white-space:nowrap}
+  .profileDetails dd{font-size:12px}
+  .cmp .profileSummary{gap:2px 10px;padding-inline:14px}
+}
+@container profile (max-width:430px){
+  .profileIntro .historyMode{font-size:12px}
+  .profileTable .metricName{display:block;line-height:1.4}
+  .metricName b{margin-left:5px}
+  .profilePeriod .ageBadge{display:flex;margin:3px 0 0 auto;font-size:11px}
+  .profileTable .profileRow{padding-left:12px;gap:3px}
+  .profileDetails dl{grid-template-columns:1fr}
+  .profileDetails dl>div{display:grid;grid-template-columns:30% minmax(0,1fr);gap:10px}
+  .profileDetails dd{text-align:right;margin:0}
+}
+@media(pointer:coarse){
+  .profileTable .metricName,.profileIntro .historyMode,.profileSummary button{min-height:44px}
+}
+@media(max-height:480px){
+  .profileTable thead{position:static}
+}

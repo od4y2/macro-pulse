@@ -1,45 +1,4 @@
-# Streamlit Community Cloud installs from this file. `.` builds the
-# macropulse package (and every runtime dependency it declares) from
-# pyproject.toml - single source of truth, no PYTHONPATH needed.
-# U16.2-fix01: version bumped 0.1.0 -> 0.1.1 to invalidate the cached cloud
-# wheel so the installed package includes the new ops.db_sentinel module
-# (a stale cached wheel crashed the cloud app at import). dashboard.py also
-# guards that import so the sentinel degrades to a note instead of crashing.
-# U16.3: version bumped 0.1.1 -> 0.1.2 to invalidate the cached cloud wheel so
-# the installed package includes the new macropulse.features boundary package
-# (the Overview is now driven through it). Same stale-cache guard as fix01: a
-# new module shipped without a version bump would not reach the cached wheel.
-# U16.4-fix01: version bumped 0.1.2 -> 0.1.3 to invalidate the cached cloud wheel
-# so the MODIFIED runtime view modules (views/theme.py horizontal legend + margin
-# 76 + autosize + height token; views/charts.py CHART_HEIGHT + single-series ACCENT
-# path) and the new pure views/chart_spec.py reach the cloud test app. A post-push
-# read-only cloud probe proved the unchanged-0.1.2 wheel served the stale U16.3
-# layout (legend orientation null, margin.b 40, height 450, autosize null). Same
-# stale-cache guard as fix01/U16.3: a package change without a version bump would
-# not reach the cached wheel. No runtime import of chart_spec (test-only), so no
-# import guard is needed; the bump alone ships the modified modules.
-# U16.5: version bumped 0.1.3 -> 0.1.4 to invalidate the cached cloud wheel so the
-# NEW installed module features/research_cases.py (the four one-click research-case
-# builders + registry) and the additive features/__init__.py exports reach the cloud
-# test app. dashboard.py imports build_default_case_registry from macropulse.features
-# at runtime, so a stale 0.1.3 wheel would crash the Overview at import. Same
-# stale-cache guard as fix01/U16.3/U16.4-fix01: a new installed module without a
-# version bump would not reach the cached wheel. Packaging proven independently of
-# the editable install by building the 0.1.4 wheel (python -m pip wheel . --no-deps).
-# U16.6: version bumped 0.1.4 -> 0.1.5 to invalidate the cached cloud wheel so the
-# NEW installed module features/country_profile.py (the country-profile assembler +
-# adapter + entity-kind registry) and the additive features/__init__.py exports reach
-# the cloud test app. dashboard.py imports build_country_profile / build_peer_comparison
-# from macropulse.features at runtime, so a stale 0.1.4 wheel would crash the Country
-# profile at import. Same stale-cache guard as fix01/U16.3/U16.4-fix01/U16.5: a new
-# installed module without a version bump would not reach the cached wheel. Packaging
-# proven independently of the editable install by building the 0.1.5 wheel.
-# U16.7: version bumped 0.1.5 -> 0.1.6 to invalidate the cached cloud wheel so the
-# NEW installed module features/releases_timeline.py (the releases/timeline builders +
-# event-kind registry + pure as-of alignment policy) and the additive features/__init__.py
-# exports reach the cloud test app. dashboard.py imports build_timeline / build_latest_updates
-# / build_replay_timeline from macropulse.features at runtime, so a stale 0.1.5 wheel would
-# crash the Provenance timeline at import. Same stale-cache guard as fix01/U16.3/U16.4-fix01/
-# U16.5/U16.6: a new installed module without a version bump would not reach the cached wheel.
-# Packaging proven independently of the editable install by building the 0.1.6 wheel.
+# Streamlit Cloud builds this package from pyproject.toml.
+# Update the wheel cache key with each new packaged release.
+# macropulse 0.1.11
 .

@@ -17,14 +17,15 @@ by real served data through one existing real adapter.
 | Compact header status (pure) | `src/macropulse/views/header.py` (`overview_status_line`) |
 | Pinned pure assembler | `src/macropulse/views/overview.py` (`overview_cards`, `overview_text_summary`) |
 | Real adapter | `src/macropulse/views/fetch.py` (`fetch_observations`) → `src/macropulse/views/client.py` (`QueryServiceClient`) |
-| Shell wiring | `app/dashboard.py` (`FEATURE_REGISTRY = build_default_registry()`; the Overview tab calls `FEATURE_REGISTRY.get("overview").loader(...)`) |
+| Overview wiring | `src/macropulse/dashboard/overview.py` calls `FEATURE_REGISTRY.get("overview").loader(...)` |
 | Tests | `tests/test_u16_3_features.py`, `tests/test_u16_3_market_adapter.py`, `tests/test_u16_3_overview_layout.py`, `tests/test_u16_3_header.py` |
 
 ## Dependency direction (one-way)
 
 ```
-app/dashboard.py  ──imports──>  macropulse.features  ──>  macropulse.views  ──>  macropulse.briefing
-        (Streamlit)                     (PURE)                  (PURE)                 (PURE)
+app/dashboard.py -> dashboard/navigation.py -> page renderers
+page renderers -> features -> pure helpers in views
+page renderers -> views/fetch.py -> views/client.py -> query service
 ```
 
 - `macropulse.features` is a **pure import**: no Streamlit, no Plotly, no DB
@@ -48,9 +49,10 @@ or paid request is never cached.
 
 ## Registering a second feature (minimal example)
 
-A future market view registers through the **same** boundary — no edit to
-`build_default_registry`, the macro calculation, the navigation core or the
-schema is required:
+The example registers a feature in a **local registry instance**. For the
+application, register the descriptor in the registry returned by the default
+builder and bind it to a renderer. A new top-level page also needs an entry in
+`dashboard/navigation.py`. Registration alone creates no tab.
 
 ```python
 from macropulse.features import (
@@ -145,7 +147,7 @@ opens its configured result inline (DESIGN.md: when native routing cannot switch
 | Four real case builders | `build_phillips_result`, `build_gdp_result`, `build_rates_result`, `build_vintage_result` |
 | Default registration | `build_default_case_registry()` (exactly four, in order) |
 | Public re-exports | `src/macropulse/features/__init__.py` |
-| Shell wiring | `app/dashboard.py` (`CASE_REGISTRY = build_default_case_registry()`; the Overview renders four cards and `_render_research_case(case_id)` inline) |
+| Case wiring | `src/macropulse/dashboard/cases.py` builds `CASE_REGISTRY` and renders `_render_research_case(ctx, case_id)` inline on Overview |
 | Tests | `tests/test_u16_5_research_cases.py`; browser `u165-research-cases` session |
 
 - **Pure boundary, no new data logic.** `research_cases.py` imports no Streamlit,
@@ -155,9 +157,10 @@ opens its configured result inline (DESIGN.md: when native routing cannot switch
   `indexed_chart_traces` (GDP), `annual_comparison.complete_year_means` (rates
   complete-year basis), `vintage_archive.three_timepoints` / `vintage_marks` +
   `replay` (policymakers). The builder shapes the finding / metadata / evidence
-  envelope; the dashboard chart calls the **same** engines so the rendered sample
-  equals the finding (rates replicates the complete-year filter before pairing).
-- **Shared envelope.** Each builder returns the same `FeatureResult`
+  envelope. For scatter plots the chart consumes the builder's `CaseFit`
+  directly. The table, fitted line and finding share one sample and fit.
+- **Shared envelope.** The built-in cases extend `FeatureResult` with `CaseResult`,
+  which can carry `analysis` and `verified_comparison` alongside the usual fields
   (`values`, `units`, `provenance`, `dates`, `warnings`, `exclusions`,
   `parameters`). `parameters` always carries `sample_period`, `countries`,
   `variables`, `lag`, `source`, `sample_size`; `values[0]` is the headline with a
@@ -176,6 +179,7 @@ opens its configured result inline (DESIGN.md: when native routing cannot switch
 
 ```python
 from macropulse.features import ResearchCaseDescriptor, build_default_case_registry
+from macropulse.features.research_cases import CaseQuery
 
 def build_my_case(observations, indicator_by_id, *, params=None):
     ...  # reuse the pinned engines; return a FeatureResult
@@ -185,11 +189,15 @@ reg.register(ResearchCaseDescriptor(
     id="my_case", title="My question", question="...", order=4,
     capabilities=frozenset({"descriptive_finding", "evidence_link", "editable_controls"}),
     default_params={}, builder=build_my_case, fallback=lambda *a, **k: "unavailable",
+    widget_namespace="research-case-my_case",
+    queries=(CaseQuery("gdp_real_growth", "USA"),),
 ))
 ```
 
-  The Overview card grid is dynamic (`CASE_REGISTRY.ordered()`), so a registered
-  fifth case appears without a layout edit. A contract test proves the fifth case
+  To expose the card, add the same descriptor to `build_default_case_registry()`.
+  Overview renders `CASE_REGISTRY.ordered()`. Only the open case fetches its
+  declared queries. A missing query list displays an informational message.
+  A contract test proves the fifth case
   registers by calling `register` alone and leaves the four default results
   byte-unchanged.
 - **State isolation.** The active case is one `session_state` key
@@ -216,7 +224,7 @@ view (chart, full-history table, freshness table, methodology expander) is prese
 | Snapshot / coverage / peer-comparison builders | `build_profile_snapshot`, `build_profile_coverage`, `build_peer_comparison`, `build_country_profile` |
 | Default registration | `build_default_profile_registry()` (exactly the real `country` entity kind) |
 | Public re-exports | `src/macropulse/features/__init__.py` |
-| Shell wiring | `app/dashboard.py` (`PROFILE_REGISTRY = build_default_profile_registry()`; the Country view renders `_render_country_profile(selected_iso3)` + an inline `_render_profile_comparison(...)`) |
+| Profile wiring | `src/macropulse/dashboard/profile.py` provides `render_country_profile(ctx, economy)` for the Country view |
 | Tests | `tests/test_u16_6_country_profile.py`; browser `u166-country-profiles` session |
 
 - **Pure boundary, no new data logic.** `country_profile.py` imports no Streamlit,
@@ -279,9 +287,10 @@ reg.register(ProfileEntityKind(
 
 `src/macropulse/features/releases_timeline.py` is a PURE module (no I/O, no Streamlit, no
 engine imports) that answers "what changed, when it became public, and which observations were
-revised" from already-served observation rows. It is additive: the S03 schemas/API/briefing
-boundaries and the U10 replay engine are byte-unchanged; the dashboard wires it to the SAME
-cached rows (zero extra API requests).
+revised" from already-served observation rows. `dashboard/timeline.py` reuses cached rows.
+`features/_historical.py` shares replay selection with research cases. The observation
+cutoff uses the UTC calendar day of an ISO timestamp. Only `None` requests the latest
+data. An invalid explicit cutoff raises `ValueError`.
 
 - **Four date kinds, never conflated.** Every event keeps observation period, confirmed
   publication, stored vintage and retrieval time as DISTINCT fields. A release is CONFIRMED only

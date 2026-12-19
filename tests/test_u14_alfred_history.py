@@ -1,8 +1,7 @@
 """U14 ALFRED vintage-chain import tests (subagent B).
 
-Disposable macropulse_test DB via the shared ``session`` fixture (auto-skips
-when PostgreSQL is unreachable) + mocked httpx transports only - NO live API
-calls, NO dev/Neon writes. Reference Indicator/Country rows are seeded
+Use the disposable PostgreSQL fixture (--postgres) and mocked httpx transports.
+No live API calls or writes to application databases. Reference Indicator/Country rows are seeded
 EXPLICITLY from the contract's field values; an idempotent fixture ensures the
 catalog definition is present without depending on main's catalog timing.
 
@@ -760,7 +759,7 @@ _CLI_ARGS = [
     "--batch-key",
     "u14-cli",
     "--db-url",
-    "postgresql+psycopg://macropulse:macropulse@localhost:5432/macropulse_test",
+    "sqlite+pysqlite:///:memory:",
 ]
 
 

@@ -25,7 +25,6 @@ import inspect
 from datetime import date
 from types import SimpleNamespace
 
-import macropulse.views.labels as labels_mod
 import macropulse.views.summary as summary_mod
 from macropulse.views.labels import (
     REPLAY_INCOMPLETE_NOTE,
@@ -464,13 +463,6 @@ def test_latest_releases_caption_many_unavailable_counted() -> None:
 
 
 # --- independence / component-free ------------------------------------------------
-
-
-def test_summary_and_labels_modules_component_free() -> None:
-    for mod in (summary_mod, labels_mod):
-        src = inspect.getsource(mod)
-        assert "import streamlit" not in src
-        assert "import plotly" not in src
 
 
 def test_summary_does_not_import_replay_engine() -> None:

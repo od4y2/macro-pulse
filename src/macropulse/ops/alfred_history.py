@@ -53,10 +53,8 @@ from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 
-import httpx
 from sqlalchemy.exc import SQLAlchemyError
 
-from macropulse.connectors.base import ConnectorError
 from macropulse.connectors.fred import FredConnector
 from macropulse.connectors.persist import PersistError, persist_raw_series
 from macropulse.db.base import database_url, make_engine, make_session_factory
@@ -64,18 +62,20 @@ from macropulse.db.models import (
     Country,
     Indicator,
     NormalizedObservation,
-    RawObservation,
     ReleaseCalendarEntry,
     SourceCatalogEntry,
     VintageImportBatch,
 )
+from macropulse.ops import import_batches
 from macropulse.ops.retry import DEFAULT_RETRY_POLICY, SleepFn, fetch_with_retries
 from macropulse.ops.runs import FAILURE_REASONS
-from macropulse.pipeline.normalize import (
-    NormalizationError,
-    normalize_series,
-    persist_normalized,
-)
+from macropulse.pipeline.normalize import normalize_series, persist_normalized
+
+# Preserve the original import paths for historical scripts and callers.
+ImportResult = import_batches.ImportResult
+rollback_import_batch = import_batches.rollback_import_batch
+_failure_category = import_batches.failure_category
+_manifest_row = import_batches.manifest_row
 
 # Closed batch lifecycle (drift fails tests): running -> succeeded | failed.
 BATCH_STATUSES: tuple[str, ...] = ("running", "succeeded", "failed")
@@ -92,24 +92,6 @@ class VintageFetchPlan:
 
     vintage: date
     confirmed_release: date | None
-
-
-@dataclass(frozen=True)
-class ImportResult:
-    """The auditable outcome of one import (or dry run). Counts are sanitized
-    provenance; ``per_vintage`` carries the per-vintage manifest records."""
-
-    batch_key: str
-    dry_run: bool
-    planned_vintages: int
-    n_vintages_fetched: int = 0
-    n_points_fetched: int = 0
-    n_rows_inserted: int = 0
-    n_rows_skipped_duplicate: int = 0
-    n_raw_archived: int = 0
-    n_release_calendar_entries: int = 0
-    per_vintage: tuple[dict, ...] = ()
-    failed_vintage: date | None = None
 
 
 def plan_vintage_import(
@@ -156,32 +138,6 @@ def _calendar_notes(release_id: int, vintage: date) -> str:
         "one official calendar date per event; no separate announcement "
         "record is held."
     )
-
-
-def _failure_category(exc: BaseException) -> str:
-    """Classify a vintage failure into the closed S17 reason vocabulary."""
-    if isinstance(exc, ConnectorError) and str(exc).startswith("no_api_key"):
-        return "no_api_key"
-    if isinstance(exc, (ConnectorError, httpx.TransportError)):
-        return "fetch_failed"
-    if isinstance(exc, NormalizationError):
-        return "normalization_error"
-    if isinstance(exc, (PersistError, SQLAlchemyError)):
-        return "persist_error"
-    return "unknown"
-
-
-def _manifest_row(row: NormalizedObservation) -> dict:
-    """Exact per-row provenance recorded for the recovery-rehearsal rollback."""
-    return {
-        "id": row.id,
-        "period": row.period.isoformat(),
-        "vintage": row.vintage.isoformat(),
-        "value": None if row.value is None else float(row.value),
-        "missing_reason": row.missing_reason,
-        "release_time": row.release_time.isoformat(),
-        "retrieval_time": row.retrieval_time.isoformat(),
-    }
 
 
 def import_vintage_chain(
@@ -405,6 +361,11 @@ def import_vintage_chain(
                     ).hexdigest(),
                     "inserted_rows": [_manifest_row(r) for r in inserted_rows],
                     "raw_row_ids": [r.id for r in raw_rows],
+                    **(
+                        {"format_version": 2, "response_id": raw_rows[0].response_id}
+                        if raw_rows
+                        else {}
+                    ),
                     "calendar_entry_ids": [c.id for c in calendar_entries],
                 }
             )
@@ -463,86 +424,6 @@ def import_vintage_chain(
         per_vintage=tuple(entries),
         failed_vintage=None,
     )
-
-
-def rollback_import_batch(session, batch_key: str) -> dict:
-    """RECOVERY REHEARSAL ONLY (main runs it on an ISOLATED copy).
-
-    Remove EXACTLY the manifest-recorded inserted normalized rows + raw rows
-    + calendar entries + the batch row, in ONE transaction. REFUSES (raises,
-    deletes nothing) if the batch is missing/running, or if any recorded
-    normalized row's identity/value/vintage/release_time differs from the
-    manifest (altered data is never deleted). Verification happens BEFORE any
-    delete, so a refusal leaves the store untouched.
-    """
-    batch = (
-        session.query(VintageImportBatch).filter_by(batch_key=batch_key).one_or_none()
-    )
-    if batch is None:
-        raise PersistError(f"batch {batch_key!r} not found; nothing to roll back")
-    if batch.status == "running":
-        raise PersistError(f"batch {batch_key!r} is still running; refusing rollback")
-
-    source_id = (
-        session.query(SourceCatalogEntry)
-        .filter_by(system=batch.source_system, code=batch.source_code, role="primary")
-        .one_or_none()
-    )
-    expected_source_id = source_id.id if source_id is not None else None
-
-    # Verify EVERY recorded inserted row against the manifest before deleting.
-    recorded: list[dict] = []
-    for entry in batch.manifest:
-        recorded.extend(entry.get("inserted_rows", []))
-    for rec in recorded:
-        row = session.get(NormalizedObservation, rec["id"])
-        if row is None:
-            raise PersistError(
-                f"recorded observation {rec['id']} missing; manifest no longer "
-                "matches the store - refusing rollback"
-            )
-        if (
-            row.indicator_id != batch.indicator_id
-            or row.country_iso3 != batch.country_iso3
-            or row.source_id != expected_source_id
-            or row.period.isoformat() != rec["period"]
-            or row.vintage.isoformat() != rec["vintage"]
-            or row.release_time.isoformat() != rec["release_time"]
-            or row.missing_reason != rec["missing_reason"]
-            or (None if row.value is None else float(row.value)) != rec["value"]
-        ):
-            raise PersistError(
-                f"recorded observation {rec['id']} differs from the manifest "
-                "(altered data is never deleted) - refusing rollback"
-            )
-
-    # One transaction: delete exactly the recorded rows.
-    n_normalized = 0
-    for rec in recorded:
-        session.delete(session.get(NormalizedObservation, rec["id"]))
-        n_normalized += 1
-    n_raw = 0
-    n_calendar = 0
-    for entry in batch.manifest:
-        for raw_id in entry.get("raw_row_ids", []):
-            raw = session.get(RawObservation, raw_id)
-            if raw is not None:
-                session.delete(raw)
-                n_raw += 1
-        for cal_id in entry.get("calendar_entry_ids", []):
-            cal = session.get(ReleaseCalendarEntry, cal_id)
-            if cal is not None:
-                session.delete(cal)
-                n_calendar += 1
-    session.delete(batch)
-    session.commit()
-    return {
-        "batch_key": batch_key,
-        "status": "rolled_back",
-        "n_normalized_deleted": n_normalized,
-        "n_raw_deleted": n_raw,
-        "n_calendar_deleted": n_calendar,
-    }
 
 
 def build_parser() -> argparse.ArgumentParser:

@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {parseQuestion,presetPlan,studyHref,laborHref,laborRoute} from '../src/studyPlan.ts'
+
+test('Chinese prompts and manual presets send identical applied settings',()=>{
+  for(const [text,key,x,y,ty,mode,annual] of [
+    ['美国失业率与通胀是什么关系？','phillips','unemployment_rate','cpi_inflation','level','time_series',''],
+    ['美国增长放缓时失业率如何变化？','okun','gdp_real_growth','unemployment_rate','pp_change','time_series',''],
+    ['美国利率与通胀是否同向？','policy_rate','policy_rate','cpi_inflation','level','time_series','1'],
+    ['不同国家的上网率和账户拥有率有关吗？','financial_inclusion','internet_users_pct','account_ownership_pct','level','cross_section',''],
+  ]){
+    const parsed=parseQuestion(text)
+    assert.equal(parsed.topic,key)
+    const query = new URLSearchParams(studyHref(parsed.country||'USA',presetPlan(parsed.topic)))
+    assert.equal(query.get('country'),'USA')
+    assert.deepEqual(JSON.parse(query.get('opt_study')),{x,y,ty,mode,annual,lag:'0',tx:'level'})
+    assert.equal(query.has('range'),false)
+  }
+})
+test('missing country requires a selection and unsupported questions stay unresolved',()=>{
+  assert.equal(parseQuestion('失业率和通胀有关吗？').country,'')
+  for(const text of ['预测明天的利率','证明加息导致失业','美国和中国失业率与通胀','美国国债利率与通胀','美国失业率与核心通胀','中国利率与通胀','中国青年失业率与通胀和总体失业率','美国青年失业率与核心通胀','不同国家失业率与通胀','中国2020至2023年青年与总体失业率'])assert.ok(parseQuestion(text).error,text)
+})
+test('labor never routes to a regression and never runs a saved draft or malformed URL',()=>{
+  assert.deepEqual(parseQuestion('中国2022至2023年总体失业率下降，青年也下降了吗？'),{topic:'labor',country:'CHN',year:'2023'})
+  const restore=url=>laborRoute(new URLSearchParams(url),['CHN','USA'])
+  const applied=laborHref('CHN','2023',true)
+  assert.equal(restore(applied).confirmed,true)
+  assert.equal(restore(laborHref('CHN','2023',false)).confirmed,false)
+  for(const url of [applied+'&country=USA',applied+'&draftYear=2024',applied.replace('CHN','ZZZ'),applied.replace('2023','20'),applied.replace('Method=1','Method=2')])assert.equal(restore(url).confirmed,false)
+})
+
+test('spoken recovery questions suggest an editable comparison, not a regression',()=>{
+  for(const text of ['美国在2020年后经济恢复的好吗?','美国经济在 ２０２０ 年之后恢复得咋样？','美国疫情后缓过劲来了吗','美国走出低谷了吗，2020年以后？']){
+    assert.deepEqual(parseQuestion(text),{topic:'recovery',country:'USA',period:{from:'2021'}},text)
+  }
+  assert.deepEqual(parseQuestion('中国自2020年以来经济复苏情况如何？'),{topic:'recovery',country:'CHN',period:{from:'2020'}})
+  assert.equal(parseQuestion('经济有没有好转？').country,'')
+})
+
+test('everyday questions map to measures even without the names of indicators',()=>{
+  for(const [text,metrics] of [
+    ['美国上班容易了吗，东西还涨得快吗？',['unemployment_rate','cpi_inflation']],
+    ['这几年大家的饭碗还保得住吗',['unemployment_rate']],
+    ['现在刚毕业的人工作好找吗？',['youth_unemployment_rate']],
+    ['同样100块钱去超市买到的东西是不是少了？',['cpi_inflation']],
+    ['大家的日子比以前好过了吗',['unemployment_rate','cpi_inflation','gdp_real_growth']],
+    ['越来越多的人能上网和用手机付款了吗',['internet_users_pct','digital_payments_made_pct']],
+    ['现在还有多少人不上学也不工作',['neet_rate']],
+    ['韩国最近读大学的人多不多？',['tertiary_enrollment']],
+    ['日本经济是不是踩了刹车？',['gdp_real_growth']],
+    ['美国现在借钱便宜吗？',['policy_rate']],
+  ]){
+    const plan=parseQuestion(text,2026)
+    assert.equal(plan.topic,'indicators',text)
+    assert.deepEqual(plan.metrics,metrics,text)
+  }
+})
+
+test('time expressions preserve both boundaries for draft and applied studies',()=>{
+  for(const [text,period] of [
+    ['自2020年起',{from:'2020'}],['2020年后',{from:'2021'}],
+    ['2020 年至 2024 年',{from:'2020',through:'2024'}],['2020–2024',{from:'2020',through:'2024'}],
+    ['过去五年',{from:'2021',through:'2025'}],['最近3年',{from:'2024'}],
+  ]){
+    const result=parseQuestion('美国'+text+'GDP增长和失业率有什么关系？',2026)
+    assert.equal(result.topic,'okun')
+    assert.deepEqual(result.period,period)
+    const applied=presetPlan(result.topic,result.period)
+    assert.equal(applied.start,period.from+'-01-01')
+    assert.equal(applied.end,period.through?period.through+'-12-31':undefined)
+  }
+  assert.deepEqual(parseQuestion('去年美国工作机会多了吗',2026).period,{from:'2025',through:'2025'})
+})
+
+test('unknowns, unavailable data, dates and scope cannot silently become a different study',()=>{
+  for(const [text,reason] of [
+    ['美国2024年到2020年工作难找吗','period'],['美国2020年后2023年经济恢复了吗','period'],
+    ['2200年后经济恢复了吗','period'],['美国房价恢复了吗','coverage'],['美国工资涨了没','coverage'],
+    ['美国和中国谁走出了低谷','country'],['预测未来工作好找吗','scope'],['美国的手机怎么恢复出厂设置','unsupported'],
+    ['美国2020年后工作好找是降息导致的吗','scope'],['加拿大经济恢复了吗','country'],
+  ])assert.equal(parseQuestion(text).error,reason,text)
+  assert.deepEqual(parseQuestion('日本2020年后这个情况怎么样？').clarify,{country:'JPN',period:{from:'2021'}})
+  const partial=parseQuestion('中国人这几年涨的工资赶得上物价吗？')
+  assert.equal(partial.missingIncome,true)
+  assert.deepEqual(partial.metrics,['cpi_inflation'])
+})

@@ -1214,8 +1214,7 @@ BRIEFING_CONFLICT_NOTE = (
 BRIEFING_PREVIEW_NOTE = (
     "The Overview preview shows an existing matching verified briefing only. "
     "It is read-only and makes no generation request. To create one, press "
-    "Generate briefing on the AI briefing tab - each press is one paid "
-    "generation."
+    "Generate briefing on the AI briefing tab. The default template uses no paid calls."
 )
 BRIEFING_STALE_NOTE = (
     "The stored briefing was invalidated: its context (economy / as-of date / "

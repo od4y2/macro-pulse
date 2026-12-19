@@ -75,9 +75,7 @@ def revision_history(
     return history
 
 
-def revision_deltas(
-    history: dict[date, list[RevisionStep]]
-) -> list[Revision]:
+def revision_deltas(history: dict[date, list[RevisionStep]]) -> list[Revision]:
     """Changes between consecutive vintages of each period, in period order.
 
     Pure computation over the history mapping; no DB access, so it is
@@ -155,9 +153,7 @@ def apply_assessment(
     session.flush()
 
 
-def assess_and_apply(
-    session, indicator_id: str, country_iso3: str
-) -> SeriesAssessment:
+def assess_and_apply(session, indicator_id: str, country_iso3: str) -> SeriesAssessment:
     """Load a stored series, assess it (with superseded detection), persist
     grades + flags, and return the assessment."""
     rows = (
@@ -171,9 +167,7 @@ def assess_and_apply(
     # Frequency is a series-level property; the stored rows all share it.
     frequency = rows[0].frequency
     superseded = superseded_identities(session, indicator_id, country_iso3)
-    assessment = assess_series(
-        rows, indicator_id, country_iso3, frequency, superseded
-    )
+    assessment = assess_series(rows, indicator_id, country_iso3, frequency, superseded)
     apply_assessment(session, rows, assessment)
     return assessment
 

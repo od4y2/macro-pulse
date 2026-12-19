@@ -45,6 +45,7 @@ from macropulse.briefing.prose import (
     frame_head_lines,
     limitation_lines,
     render_briefing,
+    render_selection,
 )
 from macropulse.briefing.run import (
     DETERMINISTIC_MODEL,
@@ -60,11 +61,12 @@ FALLBACK_WARNINGS = (
     "banned_phrase",
     "fabricated_number",
     "frame_conflict",
+    "unverified_statement",
     "empty_llm_prose",
     "no_validated_statements",
 )
 
-# How many fabricated tokens / error chars a warning may quote.
+# Bound even explicitly public diagnostics in the response.
 _MAX_WARNING_DETAIL = 200
 
 
@@ -93,9 +95,8 @@ def compose_document(
     the facts, exactly as ``render_briefing`` builds them); only the
     Overview/Statements sections carry LLM prose, which reached this
     point having passed adjudication-derived prompting, ``check_prose``,
-    and ``check_numeric_fidelity``. The draft is inserted as-is (it
-    carries its own ``## Overview`` / ``## Statements`` headers under
-    llm-v3); the frame never parses or rewrites it.
+    numeric fidelity and the v4 statement-reference check. Only
+    deterministic text rendered from verified claims enters this frame.
     """
     validated = [c for c, a in adjudicated if a.validated]
     rejected = [(c, a) for c, a in adjudicated if not a.validated]
@@ -112,10 +113,14 @@ def compose_document(
 
 
 def _detail(exc: LLMError) -> str:
-    text = str(exc)
-    if len(text) > _MAX_WARNING_DETAIL:
-        text = text[:_MAX_WARNING_DETAIL] + "..."
-    return text
+    """Never surface arbitrary exception text from an injected adapter."""
+    if exc.public_detail is not None:
+        return exc.public_detail[:_MAX_WARNING_DETAIL]
+    if isinstance(exc, LLMTransportError) and "connection reset" in str(exc).lower():
+        return "connection reset"
+    return "provider details omitted" + (
+        "..." if len(str(exc)) > _MAX_WARNING_DETAIL else ""
+    )
 
 
 def generate_briefing(
@@ -125,6 +130,7 @@ def generate_briefing(
     *,
     indicator_names: dict[str, str] | None = None,
     llm_source: LlmSource | None = None,
+    template_only: bool = False,
     record_run: bool = True,
 ) -> BriefingOutcome:
     """Generate one country's briefing; always returns a document.
@@ -158,13 +164,18 @@ def generate_briefing(
     used_llm = False
     warning: str | None = None
 
-    if not validated:
+    if not any(c.kind != "availability" for c in validated):
         # Nothing a statement may be derived from - the LLM is not even
         # called; the deterministic document names the empty scope.
         prose = render_briefing(facts, adjudicated, country_iso3)
         model, prompt_version = DETERMINISTIC_MODEL, DETERMINISTIC_PROMPT_VERSION
         status = "fallback"
         warning = "no_validated_statements"
+    elif template_only:
+        prose = render_briefing(facts, adjudicated, country_iso3)
+        model, prompt_version = DETERMINISTIC_MODEL, DETERMINISTIC_PROMPT_VERSION
+        status = "fallback"
+        warning = "llm_not_configured: template mode"
     else:
         prose, model, prompt_version, status, used_llm, warning = _try_llm(
             facts, validated, adjudicated, llm_source, country_iso3
@@ -202,7 +213,7 @@ def _try_llm(
     """The LLM path with every gate; returns the outcome fields.
 
     Gate order: configuration -> transport -> response shape ->
-    banned phrases -> numeric fidelity -> frame structure (llm-v3: the
+    banned phrases -> numeric fidelity -> frame structure and references (llm-v4: the
     draft must carry its own Overview/Statements headings and must not
     echo a machine-frame heading). The first failure wins and produces
     the deterministic fallback plus the reason; integrity reasons win
@@ -250,8 +261,11 @@ def _try_llm(
         suffix = ", ..." if len(frame_issues) > 5 else ""
         return fallback(f"frame_conflict: {quoted}{suffix}")
 
+    statements = render_selection(llm_prose, validated)
+    if statements is None:
+        return fallback("unverified_statement")
     return (
-        compose_document(llm_prose, facts, adjudicated, country_iso3),
+        compose_document(statements, facts, adjudicated, country_iso3),
         llm_source.model,
         llm_source.prompt_version,
         "completed",

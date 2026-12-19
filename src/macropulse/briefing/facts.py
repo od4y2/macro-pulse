@@ -31,6 +31,9 @@ from typing import Any
 from pydantic import BaseModel, field_validator
 
 from macropulse.scope import EVIDENCE_LABELS
+from macropulse.selection import (
+    validate_series,
+)
 
 
 class BriefingFact(BaseModel):
@@ -103,6 +106,7 @@ class BriefingFacts(BaseModel):
         the briefing needs the latest-vintage view, and a duplicate would
         make the fact ambiguous.
         """
+        validate_series(observations)
         seen: dict[tuple[str, str, str], str] = {}
         facts: list[BriefingFact] = []
         missing: list[MissingObservation] = []
