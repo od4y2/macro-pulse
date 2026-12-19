@@ -17,6 +17,7 @@ from macropulse.analysis.lag_comparison import (
     export_inference,
     inference_record,
 )
+from macropulse.analysis.policy import demonstration
 from macropulse.analysis.vintage import VintageConflictError, latest_by_indicator
 from macropulse.features import TIMELINE_EVENT_TYPES, build_timeline, stability
 from macropulse.features.research_cases import build_default_case_registry
@@ -510,6 +511,10 @@ def _study(data, p):
 
 
 def handle(data, params: dict[str, str]) -> dict:
+    if "policy" in params:
+        if params.get("view") != "research" or set(params) != {"view", "policy"}:
+            raise ValueError("Only a named synthetic policy demonstration is allowed")
+        return demonstration(params["policy"])
     if not params.get("country") or params["country"] not in data.countries:
         raise ValueError("Unknown country")
     result = {"retrieved": data.retrieved, "revision": data.revision}

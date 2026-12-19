@@ -1,3 +1,4 @@
+import {policyLink,PolicyStudy} from './PolicyStudy.tsx'
 import {factorLink,FactorStudy} from './FactorStudy.tsx'
 import {LaborFigure} from './LaborFigure.tsx'
 import {laborGap} from './MeasureNote.tsx'
@@ -448,7 +449,9 @@ function GuideForm({snapshot,filter}:Props){
 
 export function StudyGuide(props:Props){
   const {zh}=useLanguage()
-  if(new URLSearchParams(location.search).get('guide')==='1'&&new URLSearchParams(location.search).has('factors'))return <FactorStudy snapshot={props.snapshot}/>
+  const route=new URLSearchParams(location.search)
+  if(route.get('guide')==='1'&&route.has('policy'))return <PolicyStudy snapshot={props.snapshot}/>
+  if(route.get('guide')==='1'&&route.has('factors'))return <FactorStudy snapshot={props.snapshot}/>
   if(new URLSearchParams(location.search).get('guide')==='1')return <GuideForm {...props}/>
   return <><div className="factorEntrance">
     <a href={factorLink}>{zh?'多因素研究 · 经济增长，就业机会也增加了吗？':'Multiple factors · When output grows, do jobs follow?'}<ArrowRight size={16}/></a>
@@ -456,5 +459,7 @@ export function StudyGuide(props:Props){
   </div><div className="studyGuide guideLinks">
     <a href="?page=research&guide=1&topic=labor&country=CHN"><UsersRound size={19}/>{topics.labor[zh?0:1]}<ArrowRight size={16}/></a>
     <a href={'?page=research&guide=1&country='+props.filter.country}><ListChecks size={19}/>{zh?'用中文提问或手动配置方案':'Ask in Chinese or build a study'}<ArrowRight size={16}/></a>
-  </div></>
+  </div>
+  <a className="policyLink" href={policyLink}>{zh?'方法演示 · 地区就业政策的双重差分（合成数据）':'Methods · Regional employment policy with synthetic data'}<ArrowRight size={16}/></a>
+  </>
 }

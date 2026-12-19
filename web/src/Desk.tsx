@@ -1,3 +1,4 @@
+import {PolicyShelf,savedPolicy} from './PolicyStudy.tsx'
 import {factorList,FactorShelf,FactorBackup} from './FactorStudy.tsx'
 import {JournalLink} from './JudgmentCard.tsx'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
@@ -251,7 +252,7 @@ export function Desk({snapshot,filter,refresh}:Props){
     }
   }
   const factors=factorList()
-  const hasResearch=Boolean(data.research.length||factors.length)
+  const hasResearch=Boolean(data.research.length||factors.length||savedPolicy())
   return <div className="deskBody">
     <nav className="deskNav" aria-label={l('工作台栏目','Workspace sections')}>
       {panels.map(({key,zh:cn,en,icon:Icon})=><button type="button" key={key} aria-current={panel===key?'page':undefined}
@@ -309,7 +310,7 @@ export function Desk({snapshot,filter,refresh}:Props){
     </section>}
     {panel==='research' && <section className="deskSection" aria-label={l('我的研究','My research')}>
       <header><h3>{l('我的研究','My research')}</h3><p>{l('展开查看原问题、参数与已有版本。','Expand a study to see its original question, settings, and version references.')}</p></header>
-      <FactorShelf records={factors}/>
+      <FactorShelf records={factors}/><PolicyShelf/>
       {removed && <div className="deskNotice deskUndo" role="status">
         <span>{l('已移除本机研究记录。','Removed the local study record.')}</span>
         <button type="button" className="deskButton" onClick={()=>{

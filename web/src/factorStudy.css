@@ -55,3 +55,7 @@
 }
 .factorStudy .factorSetup button:not(:disabled),.factorStudy .factorActions button:first-child:not(:disabled),.factorStudy .weeklyActions button:last-child:not(:disabled) {background:var(--green);color:var(--canvas)}
 .factorHead h2 {text-wrap:balance}
+.policyLink {margin-bottom:18px;color:var(--green);font-weight:600}
+.policyStudy .factorSetup a {color:var(--green);min-height:40px;text-decoration:underline;text-underline-offset:4px}
+.policySpec {padding-block:12px;border-bottom:1px solid var(--border)}
+.policyStudy .factorActions {margin:24px 0}

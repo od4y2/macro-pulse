@@ -1,3 +1,4 @@
+import {download} from './studyDownload.ts'
 import {useLayoutEffect,useState} from 'react'
 import {ArrowUpRight,Download,RefreshCw} from 'lucide-react'
 import {useLanguage} from './Language.tsx'
@@ -14,14 +15,6 @@ import './factorStudy.css'
 
 export const factorLink='?page=research&guide=1&factors=1&country=USA&start=1992&end=2025'
 const title=(zh:boolean)=>zh?'经济增长，就业机会也增加了吗？':'When output grows, do jobs follow?'
-const download=(name:string,raw:string)=>{
-  const link=document.createElement('a')
-  link.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}))
-  link.download=name+'.json'
-  link.click()
-  setTimeout(()=>URL.revokeObjectURL(link.href),1500)
-}
-
 export function factorList(){
   try{return listHistory()}catch{return []}
 }
