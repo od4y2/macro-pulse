@@ -26,7 +26,7 @@ async function check(browser) {
     await press('Enter')
     await page.waitForURL('**country='+code+'&**')
   }
-  await page.goto(url)
+  await page.goto(url+'?page=overview')
   await page.getByRole('button',{name:'English',exact:true}).click()
   await wait('.plot svg')
   await page.evaluate(()=>document.fonts.ready)

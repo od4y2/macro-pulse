@@ -67,7 +67,7 @@ async function journey(browser, width, height) {
     }
 
     await measure('coldOverviewChart', async () => {
-      await page.goto(origin + '/', {waitUntil:'domcontentloaded'})
+      await page.goto(origin + '/?page=overview', {waitUntil:'domcontentloaded'})
       await chart.waitFor()
       await at('.batchSummary time').waitFor()
     })

@@ -1,0 +1,249 @@
+// Run from web against the supplied loopback-only workspace port.
+const assert = require('node:assert/strict')
+const {mkdir, readFile} = require('node:fs/promises')
+const {resolve} = require('node:path')
+const {chromium} = require('playwright-core')
+
+const port = Number(process.argv[2])
+assert.ok(Number.isInteger(port) && port >= 1 && port <= 65535, 'Supply the workspace port')
+const origin = 'http://127.0.0.1:' + port
+const story = '/?story=jobs&country=CHN&year=2023'
+const direct = '/?page=research&guide=1&country=CHN&laborYear=2023&laborMethod=1'
+const output = resolve('../logs/mp3')
+const desktop = {width:1440,height:900}
+const exposures = 'macropulse.seen.v1.CHN.2022–2023'
+const sourceCodes = ['SL.UEM.TOTL.ZS','SL.UEM.1524.ZS']
+
+async function localPage(browser, options) {
+  const context = await browser.newContext({serviceWorkers:'block',acceptDownloads:true,...options})
+  const errors = []
+  await context.route('**/*', route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if ((url.origin === origin && request.method() === 'GET') ||
+        ['about:','blob:','data:'].includes(url.protocol)) return route.continue()
+    errors.push(request.method() + ' ' + url.href)
+    return route.abort()
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(14000)
+  page.on('pageerror', error => errors.push(error.message))
+  return {context,page,errors}
+}
+
+async function settled(page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+  })
+}
+
+async function noOverflow(page, label) {
+  await settled(page)
+  const widths = await page.evaluate(() => {
+    const viewport = document.documentElement.clientWidth
+    return {
+      viewport,
+      page:document.documentElement.scrollWidth,
+      clipped:[...document.querySelectorAll('.storyCopy h1,.storyEvidence table,.laborFigureControl,.guideResult table')]
+        .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 3)
+        .map(el => el.className || el.tagName),
+    }
+  })
+  assert.ok(widths.page <= widths.viewport + 1, label + ': ' + JSON.stringify(widths))
+  assert.deepEqual(widths.clipped, [], label + ' clipped content')
+}
+
+async function screenshot(page, name) {
+  await noOverflow(page, name)
+  await page.screenshot({path:resolve(output, name),animations:'disabled'})
+}
+
+function labor(page, country, year) {
+  return page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.origin === origin && url.pathname === '/api/labor' &&
+      url.searchParams.get('country') === country && url.searchParams.get('year') === String(year)
+  }).then(response => {
+    assert.ok(response.ok(), 'Labor response: ' + response.status())
+    return response.json()
+  })
+}
+
+async function evidence(page, expected) {
+  const box = page.locator('.storyEvidence')
+  const expectedValues = expected.inputs.map(row => Number(row.value.toPrecision(8)) + '%')
+  await page.waitForFunction(values => {
+    const cells = [...document.querySelectorAll('.storyEvidence tbody td')]
+    return cells.length === values.length && cells.every((cell,index) => cell.textContent === values[index])
+  },expectedValues)
+  assert.equal(await box.locator('tbody td').count(), 4)
+  assert.deepEqual(await box.locator('a').evaluateAll(links => links.map(link => link.href)),
+    sourceCodes.map(code => 'https://data.worldbank.org/indicator/' + code))
+  assert.ok((await page.locator('.storyStamp').innerText()).includes(expected.inputs[0].vintage))
+}
+
+async function desktopJourney(browser) {
+  const {context,page,errors} = await localPage(browser,{viewport:desktop,colorScheme:'light'})
+  try {
+    const initial = labor(page,'CHN',2023)
+    await page.goto(origin + story)
+    const first = await initial
+    assert.deepEqual(first.issues, [])
+    await evidence(page, first)
+    assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN')
+    assert.equal(await page.locator('.themeSwitch').getAttribute('aria-pressed'),'false')
+    await screenshot(page,'A-desktop.png')
+
+    const range = page.getByRole('slider',{name:'选择结束年份'})
+    const earlier = labor(page,'CHN',2022)
+    await range.focus()
+    await range.press('ArrowLeft')
+    const previous = await earlier
+    await evidence(page, previous)
+    assert.equal(await range.inputValue(),'2022')
+    assert.equal(await range.getAttribute('aria-valuetext'),'2021 至 2022 年')
+    assert.equal(new URL(page.url()).searchParams.get('year'),'2022')
+
+    const country = page.getByRole('combobox',{name:'选择经济体'})
+    const us = labor(page,'USA',2022)
+    await country.selectOption('USA')
+    await evidence(page, await us)
+    assert.equal(new URL(page.url()).searchParams.get('country'),'USA')
+    const china = labor(page,'CHN',2022)
+    await country.selectOption('CHN')
+    await evidence(page, await china)
+    const defaultYear = labor(page,'CHN',2023)
+    await range.press('ArrowRight')
+    await evidence(page, await defaultYear)
+
+    const cta = page.getByRole('link',{name:'换个年份验证'})
+    assert.equal(await cta.getAttribute('href'),direct.slice(1) + '&fromStory=jobs')
+    const viaStory = labor(page,'CHN',2023)
+    await cta.click()
+    const checked = await viaStory
+    await page.locator('.guideResult table').waitFor()
+    const baseline = await context.newPage()
+    const viaDirect = labor(baseline,'CHN',2023)
+    await baseline.goto(origin + direct)
+    await baseline.locator('.guideResult table').waitFor()
+    const control = await viaDirect
+    for (const key of ['country','year','batch_id','method','inputs','changes','gaps','direction']) {
+      assert.deepEqual(checked[key],control[key],key)
+      assert.deepEqual(checked[key],first[key],key)
+    }
+    assert.equal(await page.locator('.guideResult table').innerText(),
+      await baseline.locator('.guideResult table').innerText())
+    await baseline.close()
+    await page.locator('.guideResult summary').click()
+    assert.equal(await page.locator('.guideInputs > div').count(),4)
+    const saved = page.waitForEvent('download')
+    await page.locator('.guideResult button').filter({hasText:'JSON'}).click()
+    const downloaded = await saved
+    assert.equal(downloaded.suggestedFilename(),'macropulse-labor-CHN-2023.json')
+    const contents = JSON.parse(await readFile(await downloaded.path(),'utf8'))
+    assert.deepEqual(contents.inputs,first.inputs)
+    assert.deepEqual(contents.changes,first.changes)
+    await page.getByRole('button',{name:'保存研究方案',exact:true}).click()
+    await page.locator('.guideResult [role=status]').filter({hasText:'已保存'}).waitFor()
+    const labYear = page.getByRole('spinbutton',{name:'结束年份'})
+    await labYear.fill('2022')
+    assert.equal(await page.locator('.guideResult table').count(),0)
+    const changed = labor(page,'CHN',2022)
+    await page.getByRole('button',{name:'确认并核对'}).click()
+    await changed
+    await page.locator('.guideResult table').waitFor()
+    assert.equal(new URL(page.url()).searchParams.get('fromStory'),'jobs')
+    await page.getByRole('link',{name:'返回就业专题'}).click()
+    await page.locator('.storyEvidence').waitFor()
+    assert.equal(new URL(page.url()).searchParams.get('year'),'2022')
+    await noOverflow(page,'desktop return')
+
+    // Force a missing youth cell with the same local API contract.
+    await page.route(url => url.origin === origin && url.pathname === '/api/labor' &&
+      url.searchParams.get('country') === 'CHN' && url.searchParams.get('year') === '2025',
+    route => route.fulfill({json:{...first,year:2025,inputs:[],issues:[
+      {indicator_id:'youth_unemployment_rate',period:'2025-01-01',reason:'missing'},
+    ]}}))
+    await range.press('End')
+    await page.locator('.storyPlot [role=alert]').waitFor()
+    assert.match(await page.locator('.storyPlot [role=alert]').innerText(),/没有用其他年份补齐/)
+    assert.equal(await page.locator('.storyEvidence,.laborFigureBand').count(),0)
+    assert.equal(await page.locator('.storyPlot [role=alert] a').getAttribute('href'),story.slice(1))
+    await noOverflow(page,'desktop missing observation')
+    await page.goto(origin+'/')
+    await page.locator('.storySearch').click()
+    await page.locator('.picker input').fill('就业专题')
+    await page.locator('.picker input').press('Enter')
+    await page.locator('.storyEvidence').waitFor()
+    await page.locator('.startPref input').check()
+    await page.goto(origin+'/')
+    await page.locator('[data-page=research] .startPref input').uncheck()
+    await page.goto(origin+'/?daily=1')
+    await page.locator('.dailyStudy').click()
+    await page.locator('.storyEvidence').waitFor()
+    assert.deepEqual(errors,[])
+  } finally {
+    await context.close()
+  }
+}
+
+async function mobileShot(browser) {
+  const {context,page,errors} = await localPage(browser,{
+    viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'en-US',
+    colorScheme:'dark',reducedMotion:'reduce',
+  })
+  try {
+    await context.addInitScript(() => {
+      localStorage.setItem('macropulse.locale.v1','en')
+      localStorage.setItem('macropulse.theme.v1','dark')
+    })
+    await page.goto(origin + story)
+    await page.getByRole('heading',{name:'Values and sources'}).waitFor()
+    assert.equal(await page.locator('html').getAttribute('lang'),'en')
+    assert.equal(await page.locator('.themeSwitch').getAttribute('aria-pressed'),'true')
+    assert.ok(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches))
+    await screenshot(page,'A-mobile.png')
+    const previous=labor(page,'CHN',2022)
+    const range=page.getByRole('slider')
+    const rect=await range.boundingBox()
+    await page.touchscreen.tap(rect.x+rect.width*.78,rect.y+rect.height/2)
+    await evidence(page,await previous)
+    assert.deepEqual(errors,[])
+  } finally {
+    await context.close()
+  }
+}
+
+async function partialShot(browser) {
+  const {context,page,errors} = await localPage(browser,{viewport:desktop,colorScheme:'light'})
+  try {
+    await page.goto(origin + story + '&layout=partial')
+    const reveal = page.getByRole('button',{name:'展开青年数据'})
+    await reveal.waitFor()
+    assert.equal(await page.locator('[data-series="headline"] .laborFigureValue').count(),2)
+    assert.equal(await page.locator('[data-series="youth"] .laborFigureValue,.storyEvidence').count(),0)
+    assert.equal(await page.evaluate(key => localStorage.getItem(key),exposures),null)
+    await screenshot(page,'A-partial.png')
+    await reveal.click()
+    await page.locator('.storyEvidence').waitFor()
+    assert.equal(await page.locator('[data-series="youth"] .laborFigureValue').count(),2)
+    await page.waitForFunction(key => localStorage.getItem(key),exposures)
+    await noOverflow(page,'partial reveal')
+    assert.deepEqual(errors,[])
+  } finally {
+    await context.close()
+  }
+}
+
+;(async () => {
+  await mkdir(output,{recursive:true})
+  const browser = await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking']})
+  try {
+    await Promise.all([desktopJourney(browser),mobileShot(browser),partialShot(browser)])
+    console.log('Jobs story: keyboard, economy, official inputs, lab parity, download, return, gap, overflow')
+    console.log('Screenshots: A-desktop.png, A-mobile.png, A-partial.png')
+  } finally {
+    await browser.close()
+  }
+})().catch(error => {console.error(error);process.exitCode=1})

@@ -8,6 +8,7 @@ import {fromLabor} from './judgmentEvidence.ts'
 import {ruleAdvice} from './judgmentAdvisor.ts'
 import {exportJournal, recordExposure, saveVersion, snapshot, useJournal, type Version} from './journal.ts'
 import type {Snapshot} from './model.ts'
+import {markRead, readTime} from './storyRoute.ts'
 
 export const journalRoute='?page=research&journal=1'
 export const laborExercise='?page=research&guide=1&topic=labor&country=CHN&draftYear=2023'
@@ -49,26 +50,31 @@ export const exposures:Record<Exposure,Words>={
 // Only store the earliest local display time, never an answer or user text.
 // A different batch or language does not make the same exercise new again.
 function displayTime(p:Packet,mark=false):string|null|undefined{
-  const key='macropulse.seen.v1.'+(p.kind==='labor'?p.metadata.country+'.'+p.metadata.period:p.packet_id)
+  if(p.kind==='labor'){
+    const {country,period}=p.metadata
+    const year=Number(period?.slice(-4))
+    if(period!==`${year-1}–${year}`)return undefined
+    if(mark)return markRead(country,year)
+    const first=readTime(country,year)
+    if(first!==null)return first
+    // A restored journal may contain prior exposure even on a new origin.
+    const saved=snapshot()
+    if(saved.temporary)return undefined
+    for(const entry of saved.entries){
+      for(const v of entry.versions){
+        if(v.packet.kind!=='labor'||v.packet.metadata.country!==country||v.packet.metadata.period!==period)continue
+        const exposed=v.note.firstSeen??v.note.advice?.shownAt??entry.exposures.find(x=>x.versionId===v.id)?.advice.shownAt
+        if(exposed)return exposed
+        if(v.note.status==='confirmed')return undefined
+      }
+    }
+    return null
+  }
+  const key='macropulse.seen.v1.'+p.packet_id
   try{
     const first=localStorage.getItem(key)
     if(first!==null)return Number.isFinite(Date.parse(first))?first:undefined
-    if(!mark){
-      // A restored journal may contain prior exposure even on a new origin.
-      if(p.kind==='labor'){
-        const saved=snapshot()
-        if(saved.temporary)return undefined
-        for(const entry of saved.entries){
-          for(const v of entry.versions){
-            if(v.packet.kind!=='labor'||v.packet.metadata.country!==p.metadata.country||v.packet.metadata.period!==p.metadata.period)continue
-            const exposed=v.note.firstSeen??v.note.advice?.shownAt??entry.exposures.find(x=>x.versionId===v.id)?.advice.shownAt
-            if(exposed)return exposed
-            if(v.note.status==='confirmed')return undefined
-          }
-        }
-      }
-      return null
-    }
+    if(!mark)return null
     const now=new Date().toISOString()
     localStorage.setItem(key,now)
     return now
@@ -196,7 +202,7 @@ function Composer({packet:p,data,mode}:{packet:Packet,data?:Labor,mode:Mode}){
     <div className="jRow"><LanguageSwitch/><JournalLink/></div>
     <LocalNotice/>
     <div ref={panel} tabIndex={-1} className="jFocus">
-      {original&&<div className="jOriginal"><small>{zh?'已保存的初判':'Saved first response'} · {label(exposures[original.version.note.exposure],zh)}</small>
+      {original&&<div className="jOriginal"><small>{original.version.note.exposure==='first'?(zh?'已保存的初判':'Saved first response'):(zh?'已保存的回顾':'Saved review')} · {label(exposures[original.version.note.exposure],zh)}</small>
         <blockquote>{original.version.note.text}</blockquote>{original.version.note.reason}</div>}
       {!revealed&&data?<><RawLabor data={data}/>
         <p>{label(exposures[prior],zh)} · {label(p.use,zh)}</p></>:
@@ -231,7 +237,7 @@ function Composer({packet:p,data,mode}:{packet:Packet,data?:Labor,mode:Mode}){
         (zh?'只核对原刊证据，不计个人对错。':'Checks published evidence only. No personal score.'):
         (zh?'手动回看。':'Manual review.')}</small>
       <div className="jRow">
-        <button className="jPrimary" disabled={busy||(!attached&&!text.trim())}>{original?(zh?'另存新版':'Save new version'):revealed?(zh?'确认保存':'Confirm and save'):(zh?'保存初判并看分析':'Save first and reveal')}</button>
+        <button className="jPrimary" disabled={busy||(!attached&&!text.trim())}>{original?(zh?'另存新版':'Save new version'):revealed?(zh?'确认保存':'Confirm and save'):(prior==='first'?(zh?'保存初判并看分析':'Save first and reveal'):(zh?'保存回顾并看分析':'Save review and reveal'))}</button>
         {!original&&<button type="button" disabled={busy||(!attached&&!text.trim())} onClick={()=>void save(true)}>{zh?'只存草稿':'Save draft only'}</button>}
         {!revealed&&<button type="button" disabled={busy} onClick={show}>{zh?'保留输入，先看分析':'Keep my text and reveal'}</button>}
         {original&&<JournalLink/>}
@@ -242,7 +248,9 @@ function Composer({packet:p,data,mode}:{packet:Packet,data?:Labor,mode:Mode}){
 
 function Sheet({mode,close,packet,data}:{mode:Mode,close:()=>void,packet:Packet,data?:Labor}){
   const {zh}=useLanguage()
-  return createPortal(<Dialog kind="judgment" title={mode==='first'?(zh?'我先判断':'Write first'):(zh?'形成判断':'Build a judgment')} close={close}>
+  const first=mode==='first' && displayTime(packet)===null
+  const title=first?(zh?'我先判断':'Write first'):mode==='first'?(zh?'回顾判断':'Review a judgment'):(zh?'形成判断':'Build a judgment')
+  return createPortal(<Dialog kind="judgment" title={title} close={close}>
     {packet.blocked&&mode!=='result'?<p role="alert" className="jWarning">{label(packet.blocked,zh)}</p>:
       <Composer mode={mode} packet={packet} data={data}/>}
   </Dialog>,document.body)

@@ -9,7 +9,7 @@ async function check(browser){
   p.on('pageerror',err=>issues.push(err.message))
   const at=s=>p.locator(s)
   const data=await (await p.request.get(base+'/api/overview')).json()
-  await p.goto(base)
+  await p.goto(base+'/?page=overview')
   await p.getByRole('button',{name:'English',exact:true}).click()
   await at('.plot svg').waitFor()
   await p.evaluate(()=>document.fonts.ready)

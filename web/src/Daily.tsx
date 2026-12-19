@@ -215,6 +215,10 @@ function Reader({data:d,choose,visit,economies,actions,onResearch}:Props & {data
         <button className="newsAll" onClick={()=>show('全部资料')}>{tr("查看全部")} {d.entries.length} {tr("条资料")}<ArrowRight size={15}/></button>
       </section>
     </div>
+    <a className="dailyStudy" href="?story=jobs&country=CHN&year=2023">
+      <span>{zh?'延伸阅读 · 独立专题':'Related study · Independent of this edition'}</span>
+      {zh?'总体失业率下降，青年也一样吗？':'Unemployment fell. What about young people?'}<ArrowRight size={16}/>
+    </a>
     <div className="dailyContent" ref={content}>
       <div className="dailyTabs" role="group" aria-label={tr("日报栏目")}>
         {sections.map((s,i)=><button key={s} aria-pressed={section===s} onClick={()=>show(s)}>{tr(s)}<span>{counts[i]}</span></button>)}

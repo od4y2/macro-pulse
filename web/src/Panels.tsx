@@ -29,11 +29,12 @@ export function Dialog({title,close,children,kind}:{title:string,close:()=>void,
 }
 
 export function Picker({economies,economy,select,search,metric}:{metric:Filter['metric'],economies:Economy[],economy:Economy,select:(f:Partial<Filter>)=>void,search:boolean}) {
-  const {tr}=useLanguage()
+  const {tr,zh}=useLanguage()
   const [query,setQuery] = useState('')
   const input=useRef<HTMLInputElement>(null)
   const results = useRef<HTMLDivElement>(null)
   const includes = (s:string) => s.toLowerCase().includes(query.trim().toLowerCase())
+  const article=search && !!query.trim() && includes('就业专题 总体失业率下降，青年也一样吗？ 就业 青年失业率 youth unemployment labour study jobs Unemployment fell. What about young people?')
   const found = economies.filter(e=>includes(bilingual(e.name)+' '+e.iso))
   const choices = search ? economy.cards.filter(c=>includes(bilingual(c.title)+' '+bilingual(metrics[c.indicator_id].label)+' '+c.indicator_id)) : []
   return <div className="picker" onKeyDown={e=>{
@@ -63,7 +64,8 @@ export function Picker({economies,economy,select,search,metric}:{metric:Filter['
       {found.length>0 && <h4>{tr("Economies")}</h4>}
       {found.map(e=><button key={e.iso} aria-current={e.iso===economy.iso} onClick={()=>select({country:e.iso})}><Flag iso={e.iso}/>{tr(e.name)}
         {e.iso===economy.iso && <Check size={16}/>}<small>{e.iso}</small></button>)}
-      {!found.length && !choices.length && <p role="status">{tr("No matches. Try a name or a three-letter code.")}</p>}
+      {article&&<button onClick={()=>location.assign('?story=jobs&country=CHN&year=2023')}>{zh?'就业专题 · 总体失业率下降，青年也一样吗？':'Study · Unemployment fell. What about young people?'}</button>}
+      {!article && !found.length && !choices.length && <p role="status">{tr("No matches. Try a name or a three-letter code.")}</p>}
     </div>
   </div>
 }

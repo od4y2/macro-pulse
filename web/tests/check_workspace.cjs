@@ -53,7 +53,7 @@ async function journey(browser){
     await page.setViewportSize({width:1440,height:900})
     console.log(name,'4 widths')
   }
-  await page.goto(origin+'/')
+  await page.goto(origin+'/?page=overview')
   await wait('.plot svg')
   assert.equal(await at('.metricQuick button[data-metric]').count(),4)
   assert.equal(await active(),'gdp_real_growth')

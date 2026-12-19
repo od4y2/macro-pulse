@@ -1,8 +1,9 @@
+import {LaborFigure} from './LaborFigure.tsx'
 import {laborGap} from './MeasureNote.tsx'
 import {Exercise, JudgmentButton, JournalLink} from './JudgmentCard.tsx'
 import type {Labor} from './judgment.ts'
 import {fromLabor} from './judgmentEvidence.ts'
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {ArrowRight, Download, ListChecks, UsersRound} from 'lucide-react'
 import {useLanguage} from './Language.tsx'
 import {useQuery} from './api.ts'
@@ -16,6 +17,7 @@ import {comparisonPlan,comparisonHref,comparisonRoute} from './studyPlan.ts'
 import {Country} from './StudyFields.tsx'
 import {metrics, queryId, type Filter, type Snapshot} from './model.ts'
 import {laborHref, laborRoute, parseQuestion, presetPlan, studyHref, validYear, type Draft, type Preset, type Topic} from './studyPlan.ts'
+import {markRead, readBefore, storyHref, verifyHref} from './storyRoute.ts'
 import './studyGuide.css'
 
 type Props = {snapshot:Snapshot, filter:Filter}
@@ -49,6 +51,8 @@ function points(n:number) {
 }
 function LaborResult({data:d,snapshot}:{data:Labor,snapshot:Snapshot}){
   const {zh,tr}=useLanguage()
+  const hasAnswer=d.issues.length===0
+  useLayoutEffect(()=>{if(hasAnswer)markRead(d.country,d.year)},[hasAnswer,d.country,d.year])
   if(d.issues.length)return <div className="guideIssues" role="status">
     <h3>{zh?'数据不足，无法判断方向或差距':'Insufficient data to compare direction or gaps'}</h3>
     {d.issues.map(issue=><p key={issue.indicator_id+issue.period}>
@@ -112,7 +116,7 @@ function LaborResult({data:d,snapshot}:{data:Labor,snapshot:Snapshot}){
   </div>
 }
 
-function LaborPlan({snapshot,draft,confirmed}:{snapshot:Snapshot,draft:Extract<Draft,{topic:'labor'}>,confirmed:boolean}){
+function LaborPlan({snapshot,draft,confirmed,fromStory}:{snapshot:Snapshot,draft:Extract<Draft,{topic:'labor'}>,confirmed:boolean,fromStory:boolean}){
   const {zh,tr}=useLanguage()
   const [country,choose]=useState(draft.country)
   const [year,edit]=useState(draft.year??'2023')
@@ -120,11 +124,12 @@ function LaborPlan({snapshot,draft,confirmed}:{snapshot:Snapshot,draft:Extract<D
   const [mode,setMode]=useState<'first'|'analysis'|null>(null)
   const ready=validYear(year) && snapshot.economies.some(e=>e.iso===country)
   const running=confirmed && !changed && ready
+  const previouslyRead=ready && readBefore(country,+year)
   const {data,error,loading}=useQuery<Labor>(running||mode?'/api/labor?'+new URLSearchParams({country,year}):null,queryId(snapshot))
   return <>
     <h3>{topics.labor[zh?0:1]}</h3>
     <p>{zh?'按年度比较总体和 15–24 岁青年失业率（%），只计算变化与差距。中国 2022–2023 年是事后选取的历史示例。':'Compare annual headline and youth (ages 15–24) unemployment rates (%) and their gap. China in 2022–2023 is a retrospective example.'}</p>
-    <form className="labInputs" onSubmit={e=>{e.preventDefault();if(ready)location.assign(laborHref(country,year,true))}}>
+    <form className="labInputs" onSubmit={e=>{e.preventDefault();if(ready)location.assign(fromStory?verifyHref(country,+year):laborHref(country,year,true))}}>
       <Country snapshot={snapshot} value={country} select={v=>{choose(v);setMode(null);mark(true)}}/>
       <label>{zh?'结束年份':'End year'}
         <input type="number" required min="1801" max="2200" value={year} onChange={e=>{edit(e.target.value);setMode(null);mark(true)}}/>
@@ -132,16 +137,22 @@ function LaborPlan({snapshot,draft,confirmed}:{snapshot:Snapshot,draft:Extract<D
       <strong>{validYear(year)?(+year-1)+' → '+year:'—'}</strong>
       <button className="labPrimary" disabled={!ready || loading}>{error?tr('Retry'):running?(zh?'重新核对':'Recheck'):(zh?'确认并核对':'Confirm comparison')}</button>
     </form>
+    {fromStory&&<a href={storyHref(ready?country:draft.country,+(ready?year:draft.year??'2023'))}>
+      {zh?'返回就业专题':'Back to the jobs story'}
+    </a>}
     {!running&&<div className="jChoice"><div className="labActions">
       <button className="secondary" disabled={!ready} onClick={()=>setMode('first')}>{zh?'我先判断':'Write first'}</button>
       <button className="secondary" disabled={!ready} onClick={()=>setMode('analysis')}>{zh?'先看辅助分析':'See analysis first'}</button>
       <JournalLink/>
-    </div><p>{zh?'先写只显示四个原值。辅助分析来自本地规则，可随时质疑。':'Write first to see only four inputs. You can challenge the local analysis.'}</p></div>}
+    </div><p>{previouslyRead?(zh?'可用四个原值回顾判断。独立先写需要本机确认此前未看过答案。':'Review your judgment using the four inputs. An independent first response requires a confirmed unread history.'):
+      (zh?'先写只显示四个原值。辅助分析来自本地规则，可随时质疑。':'Write first to see only four inputs. You can challenge the local analysis.')}</p></div>}
     {mode&&data&&!data.issues.length&&<Exercise data={data} snapshot={snapshot} mode={mode} close={()=>setMode(null)}/>}
     {confirmed && changed && <p role="status">{zh?'方案已修改，待重新确认。链接仍指向上次核对。':'Changes await confirmation. The link still refers to the previous comparison.'}</p>}
     {!country && <p role="status">{zh?'请补选一个经济体。':'Choose an economy to continue.'}</p>}
     {loading && <p role="status">{zh?'正在核对四个输入…':'Checking four inputs…'}</p>}
     {error && <p role="alert">{tr(error)}</p>}
+    {running&&data&&!data.issues.length&&+year>=2011&&+year<=2025&&
+      <div className="labFigure"><LaborFigure data={data} year={data.year} loading={loading}/></div>}
     {data && (running || (mode && data.issues.length>0)) && <LaborResult data={data} snapshot={snapshot} key={queryId(snapshot)}/>}
   </>
 }
@@ -357,6 +368,7 @@ function GuideForm({snapshot,filter}:Props){
   const {clarify,missing}=problem??{}
   const economy=missing && snapshot.economies.find(e=>e.iso===missing.country)
   const confirmed=original && launch && route.confirmed
+  const fromStory=original && launch && params.getAll('fromStory').length===1 && params.get('fromStory')==='jobs'
   function choose(value:Draft|null){
     if(new URLSearchParams(location.search).has('pair')){
       history.replaceState(history.state,'','?page=research&guide=1&country='+filter.country)
@@ -427,7 +439,7 @@ function GuideForm({snapshot,filter}:Props){
         draft.topic==='comparison'?<PairPlan key={queryId(snapshot)} snapshot={snapshot} draft={draft}/>:
         draft.topic==='indicators'?<IndicatorPlan key={queryId(snapshot)} snapshot={snapshot} draft={draft} compare={choose}/>:
         draft.topic==='recovery'?<RecoveryPlan key={queryId(snapshot)} snapshot={snapshot} draft={draft}/>:
-        draft.topic==='labor'?<LaborPlan snapshot={snapshot} draft={draft} confirmed={confirmed}/>:
+        draft.topic==='labor'?<LaborPlan snapshot={snapshot} draft={draft} confirmed={confirmed} fromStory={fromStory}/>:
         <PairPlan snapshot={snapshot} draft={{...draft,topic:draft.topic}}/>}
     </section>}
   </div>
