@@ -1,0 +1,58 @@
+.factorResults{display:grid;gap:clamp(22px,4vw,44px);min-width:0;color:var(--text);line-height:1.56}
+.factorResultsSection{display:grid;gap:12px;min-width:0;border-top:1px solid var(--border);padding-top:20px;overflow-wrap:anywhere}
+.factorResultsSection h3{margin:0;color:var(--ink);font:700 clamp(20px,3vw,27px)/1.3 var(--reading)}
+.factorResultsSection p{margin:0}
+.factorResultsHint,.factorResultsSection small{color:var(--muted);font-size:12px}
+.factorResultsFacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.factorResultsFacts div{min-width:0;border-block-start:1px solid var(--green);padding:8px 0}
+.factorResultsFacts small{display:block;line-height:1.35}
+.factorResultsFacts strong{display:block;margin-top:5px;color:var(--green);font:700 clamp(15px,2.6vw,25px)/1.25 var(--digits)}
+.factorResultsPlot{
+  margin:0;min-width:0;padding:clamp(12px,3vw,24px);border:1px solid #37536b;border-radius:var(--panel-radius);
+  color:#ecf4f1;background:
+    repeating-linear-gradient(0deg,#f0f8f304 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 100% 0%,#27516a80,transparent 67%),#102742;
+}
+.factorResultsPlot figcaption{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.factorResultsPlot figcaption strong{display:block;font:700 clamp(16px,2.6vw,22px)/1.3 var(--reading)}
+.factorResultsPlot figcaption span,.factorResultsPlot :is(.factorResultsYAxis,.factorResultsXAxis){color:#c9dce2;font-size:12px}
+.factorResultsPlot figcaption label{display:grid;gap:3px}
+.factorResultsPlot select{
+  min-height:34px;max-width:100%;color:#f0f8f5;background:#173650;border:1px solid #719796;
+  border-radius:var(--control-radius);font:650 13px var(--digits);padding:4px;cursor:pointer;color-scheme:dark;
+}
+.factorResultsPlot svg{display:block;width:100%;max-height:330px;margin-top:4px}
+.factorResultsPlot svg text{fill:#c9dce2;font:14px var(--digits)}
+.factorResultsGrid line,.factorResultsOrigin line{stroke:#537080;stroke-width:1;vector-effect:non-scaling-stroke}
+.factorResultsGrid line{stroke-opacity:.55;stroke-dasharray:3 4}
+.factorResultsOrigin line{stroke:#9ab5b8}
+.factorResultsDot{fill:#82d9c2;stroke:#102742;stroke-width:1;cursor:pointer}
+.factorResultsDotSelected{fill:#e5fbf4;stroke:#61d8b9;stroke-width:2;pointer-events:none}
+.factorResultsPlot .factorResultsYAxis{margin-top:10px}
+.factorResultsXAxis{text-align:center}
+.factorResultsPoint{
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin-top:12px;padding-top:9px;border-top:1px solid #537080;
+  color:#d5e6e6;font-size:12px;font-variant-numeric:tabular-nums;
+}
+.factorResultsPoint :is(b,strong){color:#a6f2de;font-family:var(--digits)}
+.factorResultsGroups{max-width:640px}
+.factorResultsModels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.factorResultsModel{min-width:0;padding:14px;border:1px solid var(--border);border-radius:var(--panel-radius);background:var(--surface)}
+.factorResultsModel h4{margin:0 0 6px;color:var(--ink);font:700 16px/1.4 var(--title)}
+.factorResultsModel table{margin-top:7px}
+.factorResults table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.factorResults :is(th,td){
+  width:auto;padding:8px 5px;border-bottom:1px solid var(--border);font-size:12px;text-align:start;vertical-align:top;
+}
+.factorResults th{font-weight:650}
+.factorResultsModel td,.factorResultsGroups td{font-family:var(--digits)}
+.factorResults details{min-width:0;border-top:1px solid var(--border)}
+.factorResults details summary{cursor:pointer;padding-block:9px;font-size:13px;font-weight:650}
+.factorResultsDiagnostics{margin-top:8px;color:var(--muted)}
+.factorResultsDiagnostics ul{margin:0 0 8px;padding-inline-start:18px;font-size:12px}
+.factorResultsSources{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--green);font-size:13px}
+.factorResultsSources a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.factorResultsScroll{max-width:100%;overflow:auto;border-bottom:1px solid var(--border)}
+.factorResultsScroll table{min-width:650px;table-layout:auto}
+.factorResultsScroll small{display:block;line-height:1.35}
+.factorResultsSection#factor-evidence{scroll-margin-top:14px}

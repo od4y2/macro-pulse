@@ -1,3 +1,4 @@
+import {WeeklyLink} from './WeeklyReview.tsx'
 import {useLayoutEffect, useState} from 'react'
 import {ArrowRight, ArrowUpRight, Check, Link2} from 'lucide-react'
 import {useLanguage} from './Language.tsx'
@@ -139,6 +140,7 @@ export function Story({snapshot}:{snapshot:Snapshot}){
       <DefaultPage/>
     </div>
     {ready&&revealed&&<StoryReading d={d} snapshot={snapshot}/>}
+    <WeeklyLink/>
     <div className="storyEnd"><a href="?page=overview">{zh?'直接查数':'Browse indicators'}<ArrowRight size={15}/></a>
       <a className="classicLink" href="/classic/">{zh?'经典界面':'Classic dashboard'}</a></div>
   </article>

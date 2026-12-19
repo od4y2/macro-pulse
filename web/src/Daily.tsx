@@ -1,3 +1,4 @@
+import {WeeklyLink} from './WeeklyReview.tsx'
 import { bilingual } from './messages.ts'
 import { useLanguage } from './Language.tsx'
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
@@ -215,6 +216,7 @@ function Reader({data:d,choose,visit,economies,actions,onResearch}:Props & {data
         <button className="newsAll" onClick={()=>show('全部资料')}>{tr("查看全部")} {d.entries.length} {tr("条资料")}<ArrowRight size={15}/></button>
       </section>
     </div>
+    <WeeklyLink/>
     <a className="dailyStudy" href="?story=jobs&country=CHN&year=2023">
       <span>{zh?'延伸阅读 · 独立专题':'Related study · Independent of this edition'}</span>
       {zh?'总体失业率下降，青年也一样吗？':'Unemployment fell. What about young people?'}<ArrowRight size={16}/>

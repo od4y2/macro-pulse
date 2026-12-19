@@ -26,6 +26,7 @@ from macropulse.views.assembly import provenance_rows
 from macropulse.views.naming import unit_display
 from macropulse.views.overview import PERCENT_UNITS
 from web.admission import CAT, audit_rows
+from web.factors import study as factor_study
 
 CASES = build_default_case_registry()
 ADMISSION_BLOCK_NOTICE = "Observation admission failed. Calculations and exports are unavailable for this selection."
@@ -516,6 +517,8 @@ def handle(data, params: dict[str, str]) -> dict:
         return {**result, **_provenance(data, params)}
     if params["view"] != "research":
         raise ValueError("Unknown view")
+    if "factors" in params:
+        return {**result, **factor_study(data, params)}
     if params.get("case"):
         return {**result, **_case(data, params)}
     return {

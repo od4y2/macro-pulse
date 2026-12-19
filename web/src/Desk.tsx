@@ -1,3 +1,4 @@
+import {factorList,FactorShelf,FactorBackup} from './FactorStudy.tsx'
 import {JournalLink} from './JudgmentCard.tsx'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { ArrowUpRight, Bell, Bookmark, ChartNoAxesCombined, Database, Download, FlaskConical, RefreshCw, Upload } from 'lucide-react'
@@ -249,7 +250,8 @@ export function Desk({snapshot,filter,refresh}:Props){
       if(ticket===seq.current)setMessage(l('无法读取备份。请检查 JSON 内容或备份版本。','The backup could not be read. Check the JSON or the backup version.'))
     }
   }
-  const hasResearch=Boolean(data.research.length)
+  const factors=factorList()
+  const hasResearch=Boolean(data.research.length||factors.length)
   return <div className="deskBody">
     <nav className="deskNav" aria-label={l('工作台栏目','Workspace sections')}>
       {panels.map(({key,zh:cn,en,icon:Icon})=><button type="button" key={key} aria-current={panel===key?'page':undefined}
@@ -307,6 +309,7 @@ export function Desk({snapshot,filter,refresh}:Props){
     </section>}
     {panel==='research' && <section className="deskSection" aria-label={l('我的研究','My research')}>
       <header><h3>{l('我的研究','My research')}</h3><p>{l('展开查看原问题、参数与已有版本。','Expand a study to see its original question, settings, and version references.')}</p></header>
+      <FactorShelf records={factors}/>
       {removed && <div className="deskNotice deskUndo" role="status">
         <span>{l('已移除本机研究记录。','Removed the local study record.')}</span>
         <button type="button" className="deskButton" onClick={()=>{
@@ -357,6 +360,7 @@ export function Desk({snapshot,filter,refresh}:Props){
     </section>}
     {panel==='backup' && <section className="deskSection" aria-label={l('本机备份','Local backup')}>
       <header><h3>{l('本机备份','Local backup')}</h3><p>{l('备份包含个人偏好、跟踪引用与研究方案。请妥善保存。','The backup contains personal preferences, tracked references, and study configurations. Store it privately.')}</p></header>
+      <FactorBackup/>
       <div className="deskActions">
         <button className="deskPrimary" type="button" onClick={download}><Download size={15}/>{l('导出 JSON','Export JSON')}</button>
         <button className="deskButton" type="button" onClick={()=>file.current?.click()}><Upload size={15}/>{l('选择备份','Choose backup')}</button>

@@ -165,7 +165,7 @@ async function journey(browser){
   assert.equal(data.pins.length,1)
   assert.equal(data.research.length,2)
   assert.ok(!backup.includes('pairs.csv')&&!backup.includes('<html'))
-  await at('.deskSection input[type=file]').setInputFiles(payload('backup.json',backup,'application/json'))
+  await at('.deskSection .deskActions input[type=file]').setInputFiles(payload('backup.json',backup,'application/json'))
   await show('.deskCounters')
   assert.ok(await button('确认恢复').isDisabled())
   await widths('Import preview')

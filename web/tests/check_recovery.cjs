@@ -48,7 +48,7 @@ async function run(browser){
   const close=async()=>{await page.keyboard.press('Escape');await at('dialog').waitFor({state:'hidden'})}
   const open=async q=>{await page.goto(base+q);await show('.app')}
   const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
-  await open('')
+  await open('?page=overview')
   await page.evaluate(()=>localStorage.setItem('macropulse.watchlist.v1','["CHN"]'))
   await open('?daily=1')
   await show('.bulletin')
@@ -91,10 +91,10 @@ async function run(browser){
   const backup=Buffer.from(JSON.stringify({format:'macropulse-personal-workspace',version:1,...saved}))
   await close()
   await page.evaluate(()=>localStorage.clear())
-  await open('')
+  await open('?page=overview')
   await desk()
   await at('.deskNav button').last().tap()
-  const file=at('.deskSection input[type=file]')
+  const file=at('.deskSection .deskActions input[type=file]')
   await file.setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{')})
   await page.getByText(/无法读取备份/).waitFor()
   assert.equal(await read(),null)
