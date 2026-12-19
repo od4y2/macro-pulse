@@ -15,7 +15,7 @@ from web.tests.audit_workspace import check
 
 SCENARIOS = {
     "core": "check daily language workspace catalog guide abc recovery",
-    "study": "profile comparisons pairs reference",
+    "study": "profile comparisons pairs reference definitions",
     "journal": "judgment judgment_daily journey",
     "design": "visual",
     "classic": "combined classic",

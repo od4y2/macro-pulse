@@ -24,7 +24,7 @@ def test_source_failure_is_local(monkeypatch):
     monkeypatch.setattr(intake.sources, "collect", fixture)
     monkeypatch.setattr(intake.cross, "collect", fixture)
     info, rows = intake.collect(
-        datetime(2026, 12, 19, tzinfo=UTC), lambda _: b"invalid html"
+        datetime(2026, 12, 19, 6, tzinfo=UTC), lambda _: b"invalid html"
     )
     assert {s["key"] for s in info if s["status"] == "失败"} == {"fed", "nbs"}
     assert len(rows) == len(info) - 2 and "redact me" not in repr(info)

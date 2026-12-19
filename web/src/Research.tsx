@@ -1,3 +1,4 @@
+import {MeasureNote} from './MeasureNote.tsx'
 import { useLanguage } from './Language.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, Download } from 'lucide-react'
@@ -22,8 +23,11 @@ type Pair = Row & {x_value:number, y_value:number, country_iso3:string, x_period
 type XY = [number,number]
 type Preset = {key:string,label:string,description:string,mode:string,x_indicator:string,y_indicator:string,x_transform:string,y_transform:string,lag_steps:number,aggregation:string|null}
 type Case = {id:string,title:string,question:string}
-type Report = {id:string,html:string,json:string}
-export type Study = {
+type Audit = {publicationDayNotice?:string,notice?:string,admission?:{
+  admitted:boolean,indicator_id:string,period:string,subject:string,reasons:string[],publication_eligible:boolean
+}[]}
+type Report = Audit & {id:string,html:string,json:string}
+export type Study = Audit & {
   notice?:string, sampleId:string, fit:Row, points:Pair[], axes:string[], frequency:string, line:[XY,XY]|null,
   excluded:Row[], windows:PeriodEstimate[], spans:number[][], warning:string, downloads:Settings,
   presets:Preset[], cases:Case[], transforms:Settings, request:{x_indicator:Metric,y_indicator:Metric,lag_steps:number,aggregation:string|null,
@@ -31,7 +35,7 @@ export type Study = {
   inference?:{notice?:string,table:LagEstimate[],warnings:string[],residuals:Row[],common:boolean},
   stability?:{split:Row, windows:Row[], summary:string,warnings:string[],exploratory:boolean},
 }
-type HistoryData = {
+type HistoryData = Audit & {
   notice?:string, full:Row[], state:string, groups:number,confirmed:number,nReplay:number,nStored:number,
   history:Row[], exclusions:Row[], stored:Row[], revisions:Row[],evidence:Row[],marks:Row[],
   changes:Row[], deltaUnit:string, released:Row[], unit:string,
@@ -177,6 +181,26 @@ function CalendarPlot({label,rows,field}:{label:string,rows:Row[],field:string})
   </div>
 }
 
+function SourceAudit({data}:{data:Audit}){
+  const {zh}=useLanguage()
+  const records=data.admission
+  if(!records?.length)return null
+  const denied=records.filter(r=>!r.admitted)
+  const limited=records.filter(r=>r.admitted&&!r.publication_eligible).length
+  return <div className="sourceAudit">
+    {data.publicationDayNotice && <p>{zh?'按官方发布日期对照，不能确定日内时点。存档版本日和本地首次收录日分别列示。':'Official release days do not establish intraday timing. Stored vintages and first collection are listed separately.'}</p>}
+    {!!limited && <p>{zh?('有 '+limited+' 条来源记录缺少确切发布时间，仅按观测期描述，无法证明当时已知。'):
+      limited+' source records lack verified release timing. Use them for historical description only.'}</p>}
+    <details>
+      <summary>{zh?'核对所选序列的来源与版本':'Inspect source and version records'} · {records.length}</summary>
+      <p>{zh?'含缺值和旧版本。实际样本以计算结果为准。':'Includes gaps and prior versions. See results for the actual sample.'}</p>
+      {denied.slice(0,5).map((r,i)=><code key={i}>{r.subject} · {r.indicator_id} · {r.period} · {r.reasons.join(', ')}</code>)}
+      <button className="secondary" type="button" onClick={()=>save('admission.json',JSON.stringify(records,null,2))}>
+        <Download size={14}/>{zh?'下载资料记录':'Download source records'}</button>
+    </details>
+  </div>
+}
+
 function Cases({cases,country,snapshot}:{cases:Case[],country:string,snapshot:Snapshot}){
   const {tr}=useLanguage()
   const batch_id=queryId(snapshot)
@@ -199,7 +223,9 @@ function Cases({cases,country,snapshot}:{cases:Case[],country:string,snapshot:Sn
         <button className="secondary">{tr("Update report")}</button>
       </form>
       <Status loading={loading} error={error}/>
-      {d && !loading && !error && <>
+      {d && <SourceAudit data={d}/>}
+      {d?.notice && <p role="status">{tr(d.notice)}</p>}
+      {d && !d.notice && !loading && !error && <>
         <p>{tr("Report ·")} {tr("· Uses the economies named in the case")}</p>
         <code>report_id · {d.id}</code>
         <div className="labActions">
@@ -433,6 +459,7 @@ function Lab({snapshot,filter}:Props) {
             <label>{tr("Y from")}<input type="date" {...field('start')}/></label>
             <label>{tr("Y through")}<input type="date" {...field('end')}/></label>
           </div>
+          <MeasureNote economy={snapshot.economies.find(e=>e.iso===filter.country)} axes={[draft.x,draft.y]}/>
           {cross && <fieldset><legend>{tr("Economies at a common period")}</legend>
             <div className="labActions">{snapshot.economies.map(e=><label className="labCheck" key={e.iso}>
               <input type="checkbox" checked={peers.includes(e.iso)} onChange={event=>edit({...draft,peers:
@@ -450,6 +477,7 @@ function Lab({snapshot,filter}:Props) {
     </>}
     <Status loading={loading} error={error}/>
     {error && <button className="secondary" onClick={()=>{run({retry:String(Date.now())});if(registry)edit(setup(registry.presets[0]))}}>{tr("Reset study")}</button>}
+    {d && <SourceAudit data={d}/>}
     {d && (d.notice?<p className="notice" role="status">{tr(d.notice)}</p>:
       <Result study={d} settings={settings} country={filter.country} snapshot={snapshot} pending={!!pending} guided={guided} apply={updatePanel}/>)}
   </div>
@@ -482,6 +510,7 @@ function History({snapshot,filter,select}:Props){
     </section>
     <Status loading={loading} error={error}/>
     {error && <button className="secondary" onClick={()=>set({})}>{tr("Reset all replay filters")}</button>}
+    {d && <SourceAudit data={d}/>}
     {d?.notice && <section className="labBox"><p role="status">{tr(d.notice)}</p>
       {d.full && <Grid rows={d.full} label="Conflicting vintages"/>}</section>}
     {d && !d.notice && <>

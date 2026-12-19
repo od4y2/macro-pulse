@@ -5,9 +5,8 @@ import json
 from datetime import date, datetime, timedelta
 from math import isfinite
 
-from macropulse.daily import archive
+from macropulse.daily import archive, ledger
 from macropulse.daily.china import SH
-from macropulse.daily.edition import _public
 
 CARD = [
     "id",
@@ -138,7 +137,16 @@ def indexed(entries, dt):
             if (
                 day(r.get("day"))
                 and day(r["day"]) <= dt.date()
-                and _public(r, dt)
+                and ledger.source_role(r) in ledger.EVIDENCE
+                # Legacy period-only checks use the frozen issue as the proof
+                # of inclusion. They do not claim an intraday publication.
+                and (
+                    not any(
+                        r.get(k)
+                        for k in ("published", "first_seen", "version_first_seen")
+                    )
+                    or ledger.exclusion(r, dt) is None
+                )
                 and r.get("urls")
                 and str(r["urls"][0]).startswith("https://")
                 and type(r.get("stale")) is bool

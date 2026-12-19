@@ -29,7 +29,11 @@ def row(key, year, value, vintage="2025-02-01", release=None):
         "unit": CAT[key].unit,
         "frequency": CAT[key].frequency,
         "missing_reason": "absent" if value is None else None,
-        "source": {"system": "world_bank", "code": "synthetic", "role": "primary"},
+        "source": {
+            "system": "world_bank",
+            "code": CAT[key].primary_source.code,
+            "role": "primary",
+        },
     }
 
 

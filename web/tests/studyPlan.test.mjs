@@ -85,3 +85,9 @@ test('unknowns, unavailable data, dates and scope cannot silently become a diffe
   assert.equal(partial.missingIncome,true)
   assert.deepEqual(partial.metrics,['cpi_inflation'])
 })
+
+test('unavailable employment and participation denominators cannot pick unemployment',()=>{
+  for(const q of ['中国就业人口占比','日本劳动参与率和失业率','美国就业率','青年劳动力参与率']) {
+    assert.deepEqual(parseQuestion(q),{error:'denominator'})
+  }
+})

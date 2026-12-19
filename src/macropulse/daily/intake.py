@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from urllib.parse import urlsplit
@@ -10,7 +11,7 @@ from xml.etree.ElementTree import ParseError
 
 import httpx
 
-from . import china, cross, sources
+from . import china, cross, ledger, sources
 
 NAMES = {"nbs": "国家统计局", **sources.SOURCES, **cross.SOURCES}
 HOSTS = {
@@ -86,11 +87,9 @@ def one(key, get, cutoff):
         elif key in cross.SOURCES:
             rows, notes = cross.collect(key, limited, cutoff), []
         else:
-            rows = sources.collect(key, limited, cutoff)
-            notes = list(dict.fromkeys(r["warning"] for r in rows if r.get("warning")))
-        if not rows:
-            raise ValueError("no usable entries")
+            rows, notes = sources.collect(key, limited, cutoff), []
         by_id = {}
+        excluded = Counter()
         for row in rows:
             if row["source"] != key or row["kind"] not in (
                 "library",
@@ -99,10 +98,23 @@ def one(key, get, cutoff):
             ):
                 raise ValueError("source mismatch")
             date.fromisoformat(row["day"])
+            reason = ledger.exclusion(row, cutoff)
+            if reason:
+                excluded[reason] += 1
+                continue
             if row["id"] in by_id and by_id[row["id"]] != row:
                 raise ValueError("unresolved conflicting entries")
             by_id[row["id"]] = row
-        rows = list(by_id.values())
+        if excluded:
+            info["excluded"] = dict(excluded)
+        if not by_id:
+            raise ValueError("no usable entries")
+        rows = [
+            dict(row, source_role=ledger.source_role(row)) for row in by_id.values()
+        ]
+        notes = list(
+            dict.fromkeys([*notes, *(r["warning"] for r in rows if r.get("warning"))])
+        )
         newest = max(row["day"] for row in rows)
         days = (cutoff.astimezone(china.SH).date() - date.fromisoformat(newest)).days
         if days > {"nyfed": 6, "fx": 6, "ust": 6, "bls": 55, "nbs": 16}.get(key, 21):

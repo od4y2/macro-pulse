@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from base64 import b64encode
 from dataclasses import asdict, replace
-from datetime import date
+from datetime import date, datetime
 
 from macropulse.analysis import research as lab
 from macropulse.analysis.inference import infer
@@ -17,8 +17,7 @@ from macropulse.analysis.lag_comparison import (
     export_inference,
     inference_record,
 )
-from macropulse.analysis.vintage import latest_by_indicator
-from macropulse.catalog import CATALOG
+from macropulse.analysis.vintage import VintageConflictError, latest_by_indicator
 from macropulse.features import TIMELINE_EVENT_TYPES, build_timeline, stability
 from macropulse.features.research_cases import build_default_case_registry
 from macropulse.report.case_export import build_report
@@ -26,9 +25,13 @@ from macropulse.views import pairing, regression, replay, revisions, vintage_arc
 from macropulse.views.assembly import provenance_rows
 from macropulse.views.naming import unit_display
 from macropulse.views.overview import PERCENT_UNITS
+from web.admission import CAT, audit_rows
 
-CAT = {x.indicator_id: x for x in CATALOG}
 CASES = build_default_case_registry()
+ADMISSION_BLOCK_NOTICE = "Observation admission failed. Calculations and exports are unavailable for this selection."
+PUBLICATION_DESCRIPTION_NOTICE = "Observations with unknown publication timing support descriptive analysis by observation period only."
+PUBLICATION_DAY_NOTICE = "Replay uses the official publication day and does not establish an intraday release time or local collection."
+STORED_VINTAGE_NOTICE = "Stored history is indexed by vintage. Local collection dates are recorded separately."
 
 
 def _day(params, name):
@@ -46,6 +49,40 @@ def _int(value, low=0, high=120):
     return int(value)
 
 
+def _admission(data, rows):
+    records = audit_rows(rows, data.batch_id)
+    result = {"admission": records}
+    if any(not record["admitted"] for record in records):
+        result["notice"] = ADMISSION_BLOCK_NOTICE
+    elif any(not record["publication_eligible"] for record in records):
+        result["publicationNotice"] = PUBLICATION_DESCRIPTION_NOTICE
+    return result
+
+
+def _publication_rows(rows, records):
+    return [
+        row
+        if record["publication_eligible"]
+        else {**row, "release_time": row["retrieval_time"]}
+        for row, record in zip(rows, records, strict=True)
+    ]
+
+
+def _at_day(records, cutoff):
+    for record in records:
+        published, collected = record["publication"], record["first_collected"]
+        record["published_by_cutoff"] = (
+            datetime.fromisoformat(published).date() <= cutoff
+            if cutoff and published and record["publication_eligible"]
+            else None
+        )
+        record["collected_by_cutoff"] = (
+            datetime.fromisoformat(collected).date() <= cutoff
+            if cutoff and collected
+            else None
+        )
+
+
 def _provenance(data, p):
     country, key = p["country"], p.get("metric")
     if key not in data.meta or key not in CAT:
@@ -55,6 +92,10 @@ def _provenance(data, p):
         for r in data.rows
         if r["indicator_id"] == key and r["country_iso3"] == country
     ]
+    admission = _admission(data, obs)
+    if "notice" in admission:
+        return admission
+    obs = [{**r, "release_time": r.get("release_time")} for r in obs]
     full = provenance_rows(obs)
     if not full:
         return {"notice": "No stored observations for this economy and indicator."}
@@ -65,17 +106,19 @@ def _provenance(data, p):
         }
 
     cutoff = _day(p, "cutoff")
+    _at_day(admission["admission"], cutoff)
     first, last = _day(p, "from"), _day(p, "to")
     event = p.get("event")
     if (first and last and first > last) or (
         event and event not in TIMELINE_EVENT_TYPES
     ):
         raise ValueError("Invalid timeline filter")
-    result = replay.replay_at_cutoff(obs, cutoff)
+    public_obs = _publication_rows(obs, admission["admission"])
+    result = replay.replay_at_cutoff(public_obs, cutoff)
     archive = vintage_archive.archive_at_cutoff(obs, cutoff)
     chains = revisions.build_revision_chains(obs)
     timeline = build_timeline(
-        obs,
+        public_obs,
         data.meta,
         CAT,
         economy=country,
@@ -96,10 +139,13 @@ def _provenance(data, p):
         period = p.get("period") or (changed or multi)[0]["period"]
         unit = next(r["unit"] for r in obs if r["period"] == period)
         comparison = vintage_archive.three_timepoints(
-            obs, country, key, unit, period
+            public_obs, country, key, unit, period
         ).rows
     return {
+        **admission,
         "full": full,
+        "publicationDayNotice": PUBLICATION_DAY_NOTICE,
+        "storedVintageNotice": STORED_VINTAGE_NOTICE,
         "state": result.archive_state,
         "groups": result.n_groups,
         "confirmed": result.confirmed_release_count,
@@ -121,7 +167,7 @@ def _provenance(data, p):
             for s in result.selections
         ],
         "unit": unit_display(obs[0]["unit"]),
-        "evidence": vintage_archive.release_evidence_rows(obs),
+        "evidence": vintage_archive.release_evidence_rows(public_obs),
         "marks": marks,
         "periods": choices,
         "period": period,
@@ -147,7 +193,7 @@ def _case(data, p):
             params["cutoff"] = cutoff.isoformat()
         if period := _day(p, "period"):
             params["period"] = period.isoformat()
-        obs = [r for r in data.rows if r["indicator_id"] == "gdp_real_level_usa"]
+        keys = {"gdp_real_level_usa"}
     else:
         if descriptor.id == "us_china_gdp":
             if base := _day(p, "base"):
@@ -162,7 +208,27 @@ def _case(data, p):
                 if descriptor.id == "rates_inflation"
                 else "unemployment_rate",
             }
-        obs = latest_by_indicator([r for r in data.rows if r["indicator_id"] in keys])
+    countries = descriptor.default_params.get("country_order", ["USA"])
+    rows = [
+        r
+        for r in data.rows
+        if r["indicator_id"] in keys and r["country_iso3"] in countries
+    ]
+    admission = _admission(data, rows)
+    if "notice" in admission:
+        return admission
+    if descriptor.id == "policymakers_knew":
+        _at_day(admission["admission"], cutoff)
+        admission["publicationDayNotice"] = PUBLICATION_DAY_NOTICE
+        admission["storedVintageNotice"] = STORED_VINTAGE_NOTICE
+    try:
+        obs = (
+            _publication_rows(rows, admission["admission"])
+            if descriptor.id == "policymakers_knew"
+            else latest_by_indicator(rows)
+        )
+    except VintageConflictError:
+        return {**admission, "notice": "Stored observations conflict."}
     result = descriptor.builder(obs, data.meta, params=params)
     report = build_report(
         descriptor,
@@ -172,6 +238,7 @@ def _case(data, p):
         observations=obs,
     )
     return {
+        **admission,
         "id": report.report_id,
         "html": report.html,
         "json": report.sample_json,
@@ -298,16 +365,29 @@ def _study(data, p):
             return {
                 "notice": "Constant local currency levels cannot be pooled across economies. Select a comparable growth series."
             }
+    rows = [
+        r
+        for r in data.rows
+        if r["indicator_id"] in (x, y) and r["country_iso3"] in countries
+    ]
+    admission = _admission(data, rows)
+    if "notice" in admission:
+        return admission
     xf, yf = lab.indicator_frequency(x), lab.indicator_frequency(y)
     bridge = None
     if not lab.frequencies_compatible(xf, yf):
         if "annual" not in (xf, yf) or p.get("annual") != "1":
             return {
-                "notice": f"Cannot pair {xf} and {yf} directly. Use an annual mean when one leg is annual, or select the same frequency."
+                **admission,
+                "notice": f"Cannot pair {xf} and {yf} directly. Use an annual mean when one leg is annual, or select the same frequency.",
             }
         bridge = lab.AGGREGATION_ANNUAL_MEAN
-    xs = latest_by_indicator([r for r in data.rows if r["indicator_id"] == x])
-    ys = latest_by_indicator([r for r in data.rows if r["indicator_id"] == y])
+    try:
+        latest = latest_by_indicator(rows)
+    except VintageConflictError:
+        return {**admission, "notice": "Stored observations conflict."}
+    xs = [r for r in latest if r["indicator_id"] == x]
+    ys = [r for r in latest if r["indicator_id"] == y]
     start, end = _day(p, "start"), _day(p, "end")
     period_range = None
     if start or end:
@@ -361,6 +441,7 @@ def _study(data, p):
         "manifest.json": manifest,
     }
     answer = {
+        **admission,
         "sampleId": lab.sample_identity(sample),
         "fit": asdict(fit),
         "spans": spans,

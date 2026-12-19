@@ -1,5 +1,7 @@
 // English interface labels and their Chinese equivalents.
 export const toChinese: Record<string,string> = {
+  "Observation admission failed. Calculations and exports are unavailable for this selection.": "资料口径或版本未通过核对，已暂停本次计算和结果导出。请查看资料记录。",
+  "Stored observations conflict.": "存档中存在冲突观测，请核对原始版本。",
   "Clear search": "清除搜索",
   "CSV download requested": "已请求下载 CSV",
   "Could not start the download. Try again.": "无法发起下载，请重试。",

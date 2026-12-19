@@ -1,3 +1,4 @@
+import {laborGap} from './MeasureNote.tsx'
 import {Exercise, JudgmentButton, JournalLink} from './JudgmentCard.tsx'
 import type {Labor} from './judgment.ts'
 import {fromLabor} from './judgmentEvidence.ts'
@@ -28,6 +29,7 @@ const topics:Record<Topic,[string,string]> = {
   financial_inclusion:['不同国家的上网率和账户拥有率有关吗？','Are internet use and account ownership related across economies?'],
 }
 const hints={
+  denominator:laborGap,
   combined:['当前只能分开查看这些指标，暂时无法判断它们之间的关系。请先问其中一项的变化。','These measures are only available separately. Ask about one trend at a time.'],
   scope:['仅能描述历史变化与关联，无法预测、证明因果或保证显著性。','Historical comparisons cannot predict outcomes, prove causation or guarantee significance.'],
   country:['请选择数据范围内的一个经济体。跨国方案可使用下方示例。','Choose one supported economy or select the cross-country example.'],

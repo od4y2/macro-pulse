@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import UTC, date, datetime, timedelta
+from collections import Counter
+from copy import deepcopy
+from datetime import date, datetime, timedelta
 
-from . import cross
+from . import cross, ledger
 from .china import SH
 from .links import connect
 
@@ -24,38 +26,43 @@ def _version(row):
         fields,
         row.get("provisional"),
     ]
+    source_fields = {
+        key: row[key]
+        for key in ("quote", "subject", "observation_period", "disagreement")
+        if key in row
+    }
+    if not row["metric"] or row.get("fact_is_source"):
+        source_fields["fact"] = row.get("fact")
+    if source_fields:
+        payload.append(source_fields)
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, allow_nan=False).encode()
     ).hexdigest()
 
 
-def _public(row, cutoff):
-    if not row["published"]:
-        return date.fromisoformat(row["day"]) <= cutoff.date()
-    dt = datetime.fromisoformat(row["published"])
-    if dt.tzinfo is None:
-        # Publication with date precision only, source-local upper bound.
-        dt = dt.replace(tzinfo=SH if row["source"] == "nbs" else UTC) + timedelta(
-            days=1
-        )
-    return dt <= cutoff
-
-
-def merge(incoming, old, info, cutoff):
+def merge(incoming, old, info, cutoff, *, excluded=None):
     today = cutoff.date()
     seen = {s["key"]: s["status"] for s in info}
     previous = {r["id"]: r for r in old.get("entries", [])}
     records = {}
     for original in incoming:
-        if not _public(original, cutoff):
+        reason = ledger.exclusion(original, cutoff)
+        if reason:
+            if excluded is not None:
+                excluded[original["source"], reason] += 1
             continue
-        row = original.copy()
+        row = deepcopy(original)
         key = row["id"]
         before = previous.get(key)
         version = _version(row)
+        if before and _version(before) == version:
+            # Preserve archived identifiers when the version schema gains source fields.
+            version = before["version"]
         prior = old.get("success", {}).get(row["source"])
         if before:
             if row.get("warning") and not before.get("warning") and before["values"]:
+                if excluded is not None:
+                    excluded[row["source"], "unidentified"] += 1
                 continue
             badge = (
                 "留档"
@@ -64,19 +71,40 @@ def merge(incoming, old, info, cutoff):
             )
         elif not prior:
             badge = "基线"
-        elif row["published"] and _public(row, datetime.fromisoformat(prior)):
+        elif ledger.publication(row)[1] <= datetime.fromisoformat(prior):
             badge = "补收"
         else:
             badge = "新增"
         first = before["first"] if before else cutoff.strftime("%Y-%m-%d %H:%M")
+        first_seen = (
+            before.get("first_seen", old["cutoff"]) if before else cutoff.isoformat()
+        )
+        changed = before and before["version"] != version
+        version_first_seen = (
+            before.get("version_first_seen", old["cutoff"])
+            if before and not changed
+            else cutoff.isoformat()
+        )
+        revisions = list(before.get("revisions", [])) if before else []
+        if changed:
+            revisions.append(
+                {
+                    "version": version,
+                    "prior_version": before["version"],
+                    "first_seen": version_first_seen,
+                }
+            )
         row.update(
             first=first,
+            first_seen=first_seen,
             version=version,
+            version_first_seen=version_first_seen,
+            revisions=revisions,
             badge=badge,
-            stale=seen[row["source"]] == "滞后",
+            stale=seen.get(row["source"]) not in ("正常", "部分"),
         )
-        if badge == "修订":
-            row["prior_version"] = before["version"]
+        if revisions:
+            row["prior_version"] = revisions[-1]["prior_version"]
         # Keep derived windows frozen unless the observed record itself changed.
         if (
             before
@@ -84,13 +112,18 @@ def merge(incoming, old, info, cutoff):
             and row["metric"] == "sofr"
             and "threshold" not in row["values"]
         ):
-            row.update({k: before[k] for k in ("values", "trend", "why", "kind")})
+            row.update(
+                {k: deepcopy(before[k]) for k in ("values", "trend", "why", "kind")}
+            )
         records[key] = row
     for key, row in previous.items():
         age = (today - date.fromisoformat(row["day"])).days
         keep = {"jobs": 75, "policy": 125, "wages": 125}.get(row["metric"], 45)
         if key not in records and 0 <= age <= keep:
-            records[key] = dict(row, badge="留档", stale=True)
+            archived = deepcopy(row)
+            archived.setdefault("first_seen", old["cutoff"])
+            archived.setdefault("version_first_seen", old["cutoff"])
+            records[key] = dict(archived, badge="留档", stale=True)
     return sorted(
         records.values(),
         key=lambda r: (r["day"], r["published"], r["id"]),
@@ -190,23 +223,43 @@ def _intro(picks, signals, new, revised, baseline, rows):
 
 
 def build(incoming, info, old, now: datetime, mode: str) -> dict:
-    if now.tzinfo is None:
+    if now.utcoffset() is None:
         raise ValueError("timezone required")
     now = now.astimezone(SH)
     if old and datetime.fromisoformat(old["cutoff"]) > now:
         raise ValueError("cannot rewrite past observations")
     stamp = now.strftime("%Y-%m-%d %H:%M")
-    rows = merge(incoming, old, info, now)
-    _labor(rows)
+    excluded = Counter(
+        {
+            (source["key"], reason): count
+            for source in info
+            for reason, count in source.get("excluded", {}).items()
+        }
+    )
+    rows = merge(incoming, old, info, now, excluded=excluded)
+    groups = list(ledger.group(rows, ledger.latest_events(old)))
+    evidence = []
+    for _, primary, _, _, prior in groups:
+        role = ledger.source_role(primary)
+        if not primary.get("warning") and role in ledger.EVIDENCE:
+            if (
+                prior
+                and prior["revision_chain"]
+                and role == "correction"
+                and prior["primary_id"] != primary["id"]
+                and not primary["stale"]
+            ):
+                primary["badge"] = "修订"
+            evidence.append(primary)
+    _labor(evidence)
     first = not old
-    major = select(rows, "major", now.date(), first)
-    signals = select(rows, "signal", now.date(), first)
+    major = select(evidence, "major", now.date(), first)
+    signals = select(evidence, "signal", now.date(), first)
     memory = {
         c["id"]: c
         for c in old.get("questions", [])
         if (now.date() - date.fromisoformat(c["as_of"])).days <= 120
     }
-    evidence = [r for r in rows if not r.get("warning")]
     args = (evidence, list(memory.values()), now.date().isoformat())
     links = connect(*args) + cross.connect(*args)
     by_id = {r["id"]: r for r in rows}
@@ -253,24 +306,24 @@ def build(incoming, info, old, now: datetime, mode: str) -> dict:
                     "detail": "本期缺少可比的新证据。" + link["next"],
                 }
             )
-    for r in rows:
+    for r in evidence:
         if r["badge"] == "修订" and not r["stale"]:
             track.append(
                 {"title": r["title"], "state": "资料修订", "detail": r["fact"]}
             )
-    new = sum(r["badge"] == "新增" for r in rows)
-    revised = sum(r["badge"] == "修订" for r in rows)
+    new = sum(r["badge"] == "新增" for r in evidence)
+    revised = sum(r["badge"] == "修订" for r in evidence)
     passed = {r["key"]: now.isoformat() for r in info if r["status"] == "正常"}
     success = {**old.get("success", {}), **passed}
     coverage = "已核对" if len(passed) == len(info) else "部分来源有缺口"
-    return {
+    issue = {
         "stamp": stamp,
         "made": stamp,
         "cutoff": now.isoformat(),
         "mode": mode,
         "status": f"{mode} · {coverage}",
         "baseline": first,
-        "lead": _intro(major, signals, new, revised, first, rows),
+        "lead": _intro(major, signals, new, revised, first, evidence),
         "major": [r["id"] for r in major],
         "signals": [r["id"] for r in signals],
         "entries": rows,
@@ -283,3 +336,5 @@ def build(incoming, info, old, now: datetime, mode: str) -> dict:
         "success": success,
         "rule_version": 1,
     }
+    issue["ledger"] = ledger.freeze(issue, old, groups, excluded)
+    return issue

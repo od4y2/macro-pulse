@@ -80,7 +80,7 @@ export function laborRoute(params:URLSearchParams, countries:string[]) {
   return {country,year,invalid,confirmed:applied && !invalid && params.get('guide')==='1' && params.get('page')==='research'}
 }
 
-type Parsed = Draft | {error:'scope'|'country'|'unsupported'|'rate'|'period'|'coverage'|'combined',clarify?:Common,missing?:Common & {subject:Subject}}
+type Parsed = Draft | {error:'denominator'|'scope'|'country'|'unsupported'|'rate'|'period'|'coverage'|'combined',clarify?:Common,missing?:Common & {subject:Subject}}
 const countries:Record<string,string> = {
   美国:'USA',中国:'CHN',日本:'JPN',巴西:'BRA',德国:'DEU',英国:'GBR',
   印度:'IND',韩国:'KOR',墨西哥:'MEX',南非:'ZAF',
@@ -159,6 +159,7 @@ function suggest(text:string,context:Common):Parsed {
 
 export function parseQuestion(text:string,asOf=new Date().getFullYear()):Parsed {
   let q = text.normalize('NFKC').replace(/\s/g,'').toUpperCase().replace(/COVID-?19|新冠(?:肺炎)?(?:疫情)?/g,'疫情').replaceAll('稅','税')
+  if(/就业人口(?:比例|比重|比率|占比)|就业率|就业人口比|劳动(?:力)?参与率|劳参率|EMPLOYMENT-?TO-?POPULATION|LABOU?RFORCEPARTICIPATION/.test(q))return {error:'denominator'}
   if(/预测|明天|明年|未来|接下来|下个月|将来|会继续|还会不会|证明|导致|因果|政策效果|显著/.test(q))return {error:'scope'}
   if(/SOFR|国债利率|国债收益率|贷款|存款|目标|BIS|中点|LPR/.test(q))return {error:'rate'}
   const matches = Object.entries(countries).filter(([name,iso])=>q.includes(name)||q.includes(iso))

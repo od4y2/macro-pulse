@@ -1,73 +1,24 @@
 """Read-only, two-year comparison of the World Bank ILO model estimates."""
 
-import math
 import re
 from datetime import date
 from decimal import Decimal
 
-from macropulse.analysis.publication import confirmed_publication
 from macropulse.analysis.vintage import VintageConflictError, resolve_latest
-from macropulse.catalog import CATALOG
 from macropulse.lenses.labor import youth_headline_gap_series
 from macropulse.metrics.transforms import SeriesPoint, pp_change_series
+from web.admission import audit_rows
 
 HEADLINE = "unemployment_rate"
 YOUTH = "youth_unemployment_rate"
-SOURCES = {
-    ind.indicator_id: ind.primary_source
-    for ind in CATALOG
-    if ind.indicator_id in (HEADLINE, YOUTH)
-}
 
 
-def _check(row, batch_id):
-    source = row.get("source") or {}
-    expected = SOURCES[row["indicator_id"]]
-    value = row.get("value")
-    if row.get("batch_id", batch_id) != batch_id:
-        return "batch"
-    if row.get("frequency") != "annual":
-        return "frequency"
-    if row.get("unit") != "percent":
-        return "unit"
-    if (source.get("system"), source.get("code")) != (expected.system, expected.code):
-        return "source"
-    try:
-        if date.fromisoformat(row["vintage"]).isoformat() != row["vintage"]:
-            return "vintage"
-    except (TypeError, ValueError):
-        return "vintage"
-    if value is None or row.get("missing_reason"):
-        return "missing"
-    if (
-        type(value) not in (float, int)
-        or not 0 <= value <= 100
-        or not math.isfinite(value)
-    ):
-        return "value"
-    return None
-
-
-def _input(row):
-    release, _ = confirmed_publication(row)
+def _input(row, record):
     return {
-        **{
-            k: row.get(k)
-            for k in (
-                "country_iso3",
-                "indicator_id",
-                "period",
-                "value",
-                "unit",
-                "frequency",
-                "vintage",
-                "quality_grade",
-                "evidence_label",
-                "retrieval_time",
-            )
-        },
-        "source": {k: row["source"][k] for k in ("system", "code")},
-        "publication": release.isoformat() if release else None,
+        **record,
+        "country_iso3": row["country_iso3"],
+        "quality_grade": row.get("quality_grade"),
+        "retrieval_time": row.get("retrieval_time"),
     }
 
 
@@ -92,24 +43,44 @@ def handle(batch, params):
             cells[cell].append(row)
 
     inputs, issues = [], []
-    for (key, period), rows in cells.items():
-        try:
-            row = resolve_latest(rows).get((country, period))
-            reason = _check(row, batch.batch_id) if row else "missing"
-        except VintageConflictError as exc:
-            reason = "unit" if exc.reason == "mixed_units" else "conflict"
+    rows = [row for cell in cells.values() for row in cell]
+    admission = audit_rows(rows, batch.batch_id)
+    records = {id(row): record for row, record in zip(rows, admission, strict=True)}
+    for (key, period), cell in cells.items():
+        rejected = next(
+            (records[id(r)] for r in cell if not records[id(r)]["admitted"]), None
+        )
+        if rejected:
+            reason = rejected["reasons"][0]
+            if reason == "revision_conflict" or (
+                reason == "vintage" and rejected["vintage"] is None
+            ):
+                reason = "conflict"
+        else:
+            try:
+                row = resolve_latest(cell).get((country, period))
+                record = records[id(row)] if row else None
+                if record is None or not record["has_value"]:
+                    reason = "missing"
+                elif record["source"]["role"] != "primary":
+                    reason = "source"
+                else:
+                    reason = None
+            except VintageConflictError as exc:
+                reason = "unit" if exc.reason == "mixed_units" else "conflict"
         if reason:
             issues.append({"indicator_id": key, "period": period, "reason": reason})
         else:
-            inputs.append(_input(row))
+            inputs.append(_input(row, record))
     # Never step back to an older vintage just to complete the four cells.
-    if len({r["vintage"] for r in inputs}) > 1:
+    if len({(r["vintage"], r["version"]) for r in inputs}) > 1:
         issues.extend(
             {
                 "indicator_id": r["indicator_id"],
                 "period": r["period"],
                 "reason": "vintage",
                 "vintage": r["vintage"],
+                "version": r["version"],
             }
             for r in inputs
         )
@@ -121,6 +92,7 @@ def handle(batch, params):
         "revision": batch.revision,
         "retrieved": batch.retrieved,
         "issues": issues,
+        "admission": admission,
     }
     if issues:
         return result

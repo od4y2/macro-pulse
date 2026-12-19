@@ -135,6 +135,7 @@ export function ReferencePlan({snapshot,draft}:{snapshot:Snapshot,draft:Request}
     {report && economy && <p className="referenceSource">
       <a href={report.url} target="_blank" rel="noreferrer">{japan?(zh?'日本财务省':'Japan Ministry of Finance'):'World Bank · WDI · '+report.source}<ExternalLink size={13}/></a>
       {zh?'资料日期 ':'Source date '}{report.version} · {zh?'独立存档，刷新主数据不会更新此表。':'Separate archive. Refreshing the main data does not update it.'}
+      <br/>{zh?'只作同期对照。首次收录和完整修订链未知，不作当时可得回放。':'Period comparison only. First capture and revision history are unknown. No point-in-time replay.'}
     </p>}
   </div>
 }
