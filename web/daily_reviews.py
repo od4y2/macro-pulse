@@ -7,6 +7,7 @@ from math import isfinite
 
 from macropulse.daily import archive, ledger
 from macropulse.daily.china import SH
+from macropulse.daily.hypothesis import jobs_verdict
 
 CARD = [
     "id",
@@ -205,6 +206,14 @@ def review(track, card, issue, rows, dt, original):
     days, expected = [], None
     if key == "us-funding":
         days, expected = funding_check(track, rows, day(through))
+    if key == "us-jobs" and state == "支持":
+        followups = [
+            rows[k]
+            for k in evidence
+            if k in rows and k not in origin and rows[k].get("metric") == "jobs"
+        ]
+        if not followups or jobs_verdict(followups[0]["values"])[0] != "support":
+            expected = "资料不足"
     used = list(dict.fromkeys([*origin, *evidence, *(d["id"] for d in days)]))
     sources = {s["key"]: s["status"] for s in issue["sources"]}
     changed = any(

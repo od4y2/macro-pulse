@@ -5,6 +5,8 @@ from datetime import date, datetime, timedelta
 from math import isfinite
 from zoneinfo import ZoneInfo
 
+from .hypothesis import jobs_verdict
+
 _SHANGHAI = ZoneInfo("Asia/Shanghai")
 _PENDING = "待验证"
 
@@ -347,16 +349,25 @@ def _jobs(day, jobs, policies, old):
     if old and j["day"] == old["test"]["day"]:
         return _review(old, rows, _PENDING, "仍是同一统计月，修订不当作新月份。")
     if old and 28 <= _days(j["day"], old["test"]["day"]) <= 31:
-        state = (
-            "支持"
-            if v["total3"] < 0 and v["temp3"] < 0
-            else ("削弱" if v["temp3"] >= 0 and v["total3"] >= 0 else "证据混合")
-        )
+        if old.get("method") != "ex-temp-v1":
+            return _review(
+                old,
+                rows,
+                "待复核",
+                "原判据未区分临时用工与其他岗位，保留原版，另行建题。",
+            )
+        verdict, explanation = jobs_verdict(v)
+        state = {
+            "support": "支持",
+            "weaken": "削弱",
+            "mixed": "证据混合",
+            "missing": "资料不足",
+        }[verdict]
         return _review(
             old,
             rows,
             state,
-            f"新一期三个月变动率为非农 {v['total3']:+.2f}%、临时就业 {v['temp3']:+.2f}%，仍可能修订。",
+            f"{explanation}。新一期三个月变动率为非农 {v['total3']:+.2f}%、临时就业 {v['temp3']:+.2f}%，仍可能修订。",
         )
     if not (
         _numbers(policy, "change")
@@ -371,12 +382,13 @@ def _jobs(day, jobs, policies, old):
         day,
         rows,
         {"day": j["day"]},
+        method="ex-temp-v1",
         title="加息前已有用工分化，疲软会扩散到非农总量吗？",
         relation="用工与利率",
         hypothesis=f"加息决议前的统计期内，临时就业三个月变动 {v['temp3']:+.2f}%，非农合计 {v['total3']:+.2f}%。若融资成本压制招聘，企业可能先少用临时工。这次决定无法解释此前的变化。",
         alternative="临时就业是非农的分项，行业调整也能造成分化。同一版数据回看，后续可能修订。",
-        support="下月两项三个月变动率都为负。",
-        weaken="下月临时就业止跌，非农总量也未下降。",
+        support="下月临时工、非农总量及剔除临时工后的就业三个月变动率均为负。",
+        weaken="下月临时就业与总量均未降，或仅临时就业降而其余未降。",
         next="下一期美国就业报告，沿用三个月窗口。",
     )
 
