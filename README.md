@@ -3,6 +3,10 @@
 ## Project identity
 MacroPulse is a global macroeconomic monitoring and statistical-blind-spot analysis platform. It combines traceable public macroeconomic data, transparent derived metrics, structured AI briefings, and explicit methodology/limitations.
 
+## MacroPulse 3.0 local candidate
+
+See the [verification and recovery record](docs/MP3_HANDOFF.md), [local walkthrough](web/README.md) and [anonymous trial form](docs/MP3_TRIAL.md). The policy prototype uses synthetic regions only.
+
 ## Current development guide
 
 The integrated package is **0.1.11**. Start with the [system map](docs/Architecture.md),

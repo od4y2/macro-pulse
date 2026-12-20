@@ -9,7 +9,7 @@ assert.ok(Number.isInteger(port) && port >= 1 && port <= 65535, 'Supply the work
 const origin = 'http://127.0.0.1:' + port
 const story = '/?story=jobs&country=CHN&year=2023'
 const direct = '/?page=research&guide=1&country=CHN&laborYear=2023&laborMethod=1'
-const output = resolve('../logs/mp3')
+const output = resolve('../logs/mp3',process.env.MP3_CANDIDATE==='1'?'P6':'.')
 const desktop = {width:1440,height:900}
 const exposures = 'macropulse.seen.v1.CHN.2022–2023'
 const sourceCodes = ['SL.UEM.TOTL.ZS','SL.UEM.1524.ZS']

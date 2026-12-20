@@ -59,26 +59,37 @@ const minute=(value:unknown):value is number=>number(value) && Number.isInteger(
 const reasonIs=(value:unknown):value is Reason=>reasons.some(reason=>reason===value)
 const validMinutes=(value:unknown):value is Minutes=>object(value) && tasks.every(task=>minute(value[task]))
 
-export function readWeekly(raw:string|null):WeeklyDraft[]{
+export type WeeklyRead={status:'missing'|'ready'|'corrupt'|'unavailable',ledger:WeeklyDraft[]}
+const corrupt:WeeklyRead={status:'corrupt',ledger:[]}
+const sameRun=(a:FactorRun,b:FactorRun)=>sameScope(a,b) && a.id===b.id && a.batch_id===b.batch_id &&
+  !changed(evidenceDiff(a,b))
+const sameBasis=(a:FactorRun|null,b:FactorRun|null)=>a===null || b===null?a===b:sameRun(a,b)
+
+export function readWeekly(raw:string|null):WeeklyRead{
+  if(raw===null)return {status:'missing',ledger:[]}
   try{
-    const values:unknown=JSON.parse(raw??'[]')
-    if(!Array.isArray(values))return []
+    const values:unknown=JSON.parse(raw)
+    if(!Array.isArray(values))return corrupt
     const ledger:WeeklyDraft[]=[]
     for(const value of values){
-      if(!object(value) || !text(value.key) || !/^weekly-[0-9]+$/.test(value.key) ||
+      if(!object(value) || !text(value.key) || !/^weekly-[1-9][0-9]*$/.test(value.key) || !Number.isSafeInteger(Number(value.key.slice(7))) ||
         ledger.some(item=>item.key===value.key) || !timestamp(value.createdAt) ||
         (value.approvedAt!==null && (!timestamp(value.approvedAt) || value.approvedAt<value.createdAt)) ||
         !validMinutes(value.minutes) || (value.priorKey!==null && !text(value.priorKey)) ||
-        (value.reason!==null && !reasonIs(value.reason)))continue
+        (value.reason!==null && !reasonIs(value.reason)))return corrupt
       const run=factorRun(value.run),basis=factorRun(value.basis)
       if(!run || (value.basis!==null && !basis) || (basis && !sameScope(run,basis)) ||
-        (value.approvedAt && basis && !value.reason) || !changed(evidenceDiff(run,basis)))continue
+        (value.approvedAt && basis && !value.reason) || !changed(evidenceDiff(run,basis)))return corrupt
+      if(value.priorKey!==null){
+        const prior=ledger.find(item=>item.key===value.priorKey)
+        if(!prior?.approvedAt || !basis || !sameRun(prior.run,basis))return corrupt
+      }
       const minutes=value.minutes
       ledger.push({key:value.key,run,basis,priorKey:value.priorKey,createdAt:value.createdAt,approvedAt:value.approvedAt,
         reason:value.reason,minutes:{verification:minutes.verification,writing:minutes.writing,correction:minutes.correction,maintenance:minutes.maintenance}})
     }
-    return ledger
-  }catch{return []}
+    return {status:'ready',ledger}
+  }catch{return corrupt}
 }
 export function latestApproved(ledger:WeeklyDraft[],scope?:FactorRun):WeeklyDraft|null{
   return ledger.reduce<WeeklyDraft|null>((latest,item)=>{
@@ -103,12 +114,36 @@ export function saveWeekly(ledger:WeeklyDraft[],draft:WeeklyDraft,minutes:Minute
   if(!validMinutes(minutes) || (reason!==null && !reasonIs(reason)) ||
     (approvedAt!==null && (!timestamp(approvedAt) || approvedAt<draft.createdAt || (draft.basis && !reason))))return null
   const existing=ledger.find(item=>item.key===draft.key)
-  if((existing && (existing.approvedAt || existing.run.id!==draft.run.id ||
-    existing.priorKey!==draft.priorKey || changed(evidenceDiff(draft.run,existing.run)))) ||
+  if((existing && (existing.approvedAt || existing.createdAt!==draft.createdAt ||
+    existing.priorKey!==draft.priorKey || existing.reason!==draft.reason ||
+    !sameRun(existing.run,draft.run) || !sameBasis(existing.basis,draft.basis) ||
+    tasks.some(task=>existing.minutes[task]!==draft.minutes[task]))) ||
     (latestApproved(ledger,draft.run)?.key??null)!==draft.priorKey)return null
   const saved={...draft,minutes:{...minutes},reason,approvedAt}
   return existing?ledger.map(item=>item===existing?saved:item):[...ledger,saved]
 }
+type WeeklyCommit={status:'saved',draft:WeeklyDraft}|{status:'corrupt'|'unavailable'|'lock_unavailable'|'stale'}
+
+export async function commitWeekly(storage:()=>Pick<Storage,'getItem'|'setItem'>,
+  locks:Pick<LockManager,'request'>|undefined,draft:WeeklyDraft,minutes:Minutes,reason:Reason|null,
+  approvedAt:string|null):Promise<WeeklyCommit>{
+  if(!locks)return {status:'lock_unavailable'}
+  try{
+    return await locks.request(weeklyKey,():WeeklyCommit=>{
+      try{
+        const target=storage()
+        const read=readWeekly(target.getItem(weeklyKey))
+        if(read.status==='corrupt')return {status:'corrupt'}
+        const next=saveWeekly(read.ledger,draft,minutes,reason,approvedAt)
+        if(!next)return {status:'stale'}
+        const saved=next.find(item=>item.key===draft.key)!
+        target.setItem(weeklyKey,JSON.stringify(next))
+        return {status:'saved',draft:saved}
+      }catch{return {status:'unavailable'}}
+    })
+  }catch{return {status:'lock_unavailable'}}
+}
+
 export function weeklyHref(run:FactorRun){
   return '?'+new URLSearchParams({page:'research',guide:'1',factors:'1',country:run.country,
     start:String(run.start),end:String(run.end)}).toString()
