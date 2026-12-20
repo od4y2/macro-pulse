@@ -1,7 +1,7 @@
 import { useLanguage, LanguageSwitch, LanguageProvider } from './Language.tsx'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { FolderHeart, NotebookText, FlaskConical, History, ChartColumn, MapPin, RefreshCw, ArrowLeft, Check, ChevronDown, Database, Download, FileText, LayoutDashboard, Link2, Menu, PanelLeft, Globe2, Search, Star } from 'lucide-react'
+import { House, FolderHeart, NotebookText, FlaskConical, History, ChartColumn, MapPin, RefreshCw, ArrowLeft, Check, ChevronDown, Database, Download, FileText, LayoutDashboard, Link2, Menu, PanelLeft, Globe2, Search, Star } from 'lucide-react'
 import { encodeCsv, headlineMetric, metrics, type Metric, readFilter, resolve, type Filter, type Snapshot } from './model.ts'
 import { MetricChoice } from './MetricChoice.tsx'
 import { Across, Flag, Lead, SeriesTools, Tile } from './Overview.tsx'
@@ -26,6 +26,7 @@ import {Journal} from './JournalView.tsx'
 import {JournalLink} from './JudgmentCard.tsx'
 import './judgment.css'
 import {Story,DefaultPage} from './Story.tsx'
+import {lastStoryHref} from './storyRoute.ts'
 import './design.css'
 
 function currentMetric():Metric {
@@ -90,14 +91,17 @@ function Dashboard({snapshot,logo,load,loading,error}:{snapshot:Snapshot,logo:Re
   const label=pages[page][0]
   const reader = useRef<ReaderActions>(null)
   const story=!daily&&(!location.search||new URLSearchParams(location.search).get('story')==='jobs')
+  const [homeHref,rememberHome]=useState(()=>lastStoryHref(economies))
+  const homeLabel=zh?'首页 · 就业专题':'Home · Jobs study'
+  const title=story?(zh?'就业专题':'Labour study'):tr(daily?'每日宏观观察':label)
   function lookup(){
     open(null)
     if(daily) reader.current?.find()
     else open('search')
   }
   useEffect(()=>{
-    document.title='MacroPulse · '+(story?(zh?'就业专题':'Labour study'):tr(daily?'每日宏观观察':label))
-  },[daily,story,label,zh,tr])
+    document.title='MacroPulse · '+title
+  },[title])
   const [panel,open] = useState<Panel>(linkedPanel)
   function dismissPanel(){
     if(linkedPanel()){
@@ -240,12 +244,13 @@ function Dashboard({snapshot,logo,load,loading,error}:{snapshot:Snapshot,logo:Re
   const navigation = <>
     <nav>
       <h4>{tr("Workspace")}</h4>
+      <button data-view="story" aria-current={story?'page':undefined} onClick={()=>navigate(homeHref)}><House/>{homeLabel}</button>
       {(Object.keys(pages) as Page[]).map(key=>{
         const [name,Icon]=pages[key]
-        return <button key={key} aria-current={!daily && page===key?'page':undefined} onClick={()=>select({},key)}><Icon/>{tr(name)}</button>
+        return <button key={key} data-view={key} aria-current={!daily && !story && page===key?'page':undefined} onClick={()=>select({},key)}><Icon/>{tr(name)}</button>
       })}
-      <button aria-current={daily?'page':undefined} onClick={()=>changeView(edition ?? '')}><FileText/>{tr("每日宏观观察")}</button>
-      <button onClick={()=>open('desk')}><FolderHeart/>{zh?'我的工作台':'My workspace'}</button>
+      <button data-view="daily" aria-current={daily?'page':undefined} onClick={()=>changeView(edition ?? '')}><FileText/>{tr("每日宏观观察")}</button>
+      <button data-view="desk" onClick={()=>open('desk')}><FolderHeart/>{zh?'我的工作台':'My workspace'}</button>
       <div className="divider"/>
       <div className="between"><h4>{tr("Watchlist")}</h4><button className="icon" aria-label={tr("Browse economies")} title={tr("Select an economy to star")} onClick={()=>open('country')}><Globe2 size={16}/></button></div>
       {watchlist.map(e=><button key={e.iso} onClick={()=>select({country:e.iso})} aria-current={e.iso===country}>
@@ -253,30 +258,13 @@ function Dashboard({snapshot,logo,load,loading,error}:{snapshot:Snapshot,logo:Re
       </button>)}
       {!watchlist.length && <p>{tr("Star an economy to add it here.")}</p>}
     </nav>
-    {!daily && <div className="railFoot">
+    {!daily && !story && <div className="railFoot">
       <button onClick={()=>open('sources')} aria-haspopup="dialog"><Database/><span>{tr(cached?'Saved snapshot':'Local snapshot')}<small>{tr(snapshotDate)}</small></span></button>
     </div>}
   </>
-  if(story)return <div className="storyPage" onClick={localLink}>
-    <div className="storyMast">
-      <a className="brand" href="?story=jobs">{logo}</a>
-      <div className="storyNav" role="navigation">
-        <a href="?page=overview">{zh?'查数据':'Data'}</a>
-        <a href="?daily=1">{zh?'每日观察':'Daily'}</a>
-        <a href="?page=research">{zh?'研究室':'Research lab'}</a>
-        <a href="?page=overview&panel=desk">{zh?'工作台':'Workspace'}</a>
-      </div>
-      <button className="storySearch" aria-label={tr("Quick search")} onClick={lookup}><Search size={17}/><span>{tr("Search")}</span><kbd>⌘ K</kbd></button>
-      <LanguageSwitch/>
-    </div>
-    <Story snapshot={snapshot}/>
-    {panel==='search'&&<Dialog kind="search" title={tr(panels.search)} close={dismissPanel}>
-      <Picker metric={metric} economies={economies} economy={economy} select={patch=>select(patch,'overview')} search/>
-    </Dialog>}
-  </div>
-  return <div data-page={daily?'daily':page} className={'app'+(compact?' compact':'')} onClick={localLink}>
+  return <div data-page={story?'story':daily?'daily':page} className={'app'+(compact?' compact':'')} onClick={localLink}>
     <aside>
-      <a className="brand" href="?story=jobs">{logo}</a>
+      <a className="brand" href={homeHref} title={homeLabel}>{logo}</a>
       {navigation}
     </aside>
     <main>
@@ -284,8 +272,9 @@ function Dashboard({snapshot,logo,load,loading,error}:{snapshot:Snapshot,logo:Re
         <div className="heading">
           <button className="icon railToggle" aria-label={tr("Toggle sidebar")} onClick={()=>collapse(!compact)}><PanelLeft size={18}/></button>
           <button className="icon mobile" aria-label={tr("Open menu")} onClick={()=>open('nav')}><Menu size={21}/></button>
-          <a className="mobile brand" href="?story=jobs">{logo}</a>
-          <span className="crumb">{tr(daily?'每日宏观观察':label)}</span>
+          <a className="mobile brand" href={homeHref} title={homeLabel}>{logo}</a>
+          {!story&&<a className="headerHome" href={homeHref} aria-label={homeLabel}><House size={16}/>{zh?'首页':'Home'}</a>}
+          <span className="crumb">{story?(zh?'首页':'Home'):title}</span>
         </div>
         <div className="headerTools">
           {daily && <button className="readerBack" aria-label={tr("返回概览")} title={tr("返回概览")} onClick={()=>changeView(null)}>
@@ -296,7 +285,9 @@ function Dashboard({snapshot,logo,load,loading,error}:{snapshot:Snapshot,logo:Re
         </div>
       </header>
       <div className="canvas">
-        {edition!==null?<Daily key={edition+':'+entry} onResearch={(ref,id)=>navigate(evidenceHref(ref,id))} actions={reader} edition={edition} choose={changeView} economies={economies} visit={(country,metric,to='overview')=>select(metric?{country,metric}:{country},to)}/>:<>
+        {story?<div className="storyPage">
+          <Story key={params.get('layout')==='partial'?'partial':'full'} snapshot={snapshot} onRead={rememberHome}/>
+        </div>:edition!==null?<Daily key={edition+':'+entry} onResearch={(ref,id)=>navigate(evidenceHref(ref,id))} actions={reader} edition={edition} choose={changeView} economies={economies} visit={(country,metric,to='overview')=>select(metric?{country,metric}:{country},to)}/>:<>
         {independent?<div className="sourceTools">
           <a href={'?page=research&country='+filter.country}><ArrowLeft size={15}/>{tr('Research lab')}</a>
           <button className="secondary" onClick={copy}><Link2 size={16}/>{tr('Copy local link')}</button>
@@ -413,7 +404,7 @@ function Workspace({logo = <><img className="mark" src="/pulse.svg" alt=""/>Macr
   const desk=<><button className="secondary" onClick={()=>open(true)}><FolderHeart size={15}/>{zh?'我的工作台':'My workspace'}</button>
     {personal&&<Dialog kind="desk" title={zh?'我的工作台':'My workspace'} close={()=>open(false)}><Desk close={()=>open(false)}/></Dialog>}</>
   if(edition!==null||((archive||audit||journal)&&error))return <div className="canvas">
-    <div className="sourceTools"><LanguageSwitch/>{desk}<a href="?page=overview">{tr("返回概览")}</a></div>
+    <div className="sourceTools"><LanguageSwitch/>{desk}<a href={lastStoryHref()}><House size={15}/>{zh?'首页':'Home'}</a><a href="?page=overview">{tr("返回概览")}</a></div>
     {error&&<p role="status" className="notice">{tr(error)} <button onClick={()=>load(currentMetric(),true)}>{tr('Retry')}</button></p>}
     {edition!==null?<OfflineDaily edition={edition}/>:archive?<EvidenceStudy/>:journal?<Journal/>:<Review/>}
   </div>

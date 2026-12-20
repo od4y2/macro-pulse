@@ -51,7 +51,7 @@ async function run(browser){
   await open('?page=overview')
   await page.evaluate(()=>localStorage.setItem('macropulse.watchlist.v1','["CHN"]'))
   await open('?daily=1')
-  await show('.bulletin')
+  await show('.bulletin, .dailyQuiet')
   await at('header .search').tap()
   await at('.library input').fill(id.slice(6))
   await at('.libraryRow').filter({hasText:'高价端'}).first().tap()

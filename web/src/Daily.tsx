@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Bookmark, CalendarDays, Check, Che
 import type { Metric } from './model.ts'
 import { Dialog } from './Panels.tsx'
 import { DailyChart } from './DailyChart.tsx'
-import { fields, filterEntries, dailyTarget, type Field, type Issue, type RecordItem } from './dailyModel.ts'
+import { fields, filterEntries, dailyTarget, archiveCandidates, archiveDate, recentArchiveReadings, type Field, type Issue, type RecordItem } from './dailyModel.ts'
 import { DailyTrial } from './DailyTrial.tsx'
 import { DailyReviews, Review, reviewLabel } from './DailyReviews.tsx'
 import { usePins } from './desk.ts'
@@ -85,6 +85,67 @@ function SaveButton({active,onClick}:{active:boolean,onClick:()=>void}){
   </button>
 }
 
+function ReadingSource({entry}:{entry:RecordItem}){
+  const {tr,zh}=useLanguage()
+  const {date,kind}=archiveDate(entry)
+  const label=kind==='publication'?(zh?'发布':'Published'):kind==='observation'?(zh?'观察期':'Period'):(zh?'记录':'Recorded')
+  return <span className="dailyReadingSource">{tr(entry.org)} <b>·</b> <time dateTime={date}>{label} {date}</time>
+    {entry.stale&&<><b>·</b>{zh?'沿用存档':'Retained'}</>}</span>
+}
+
+function QuietEdition({issue:d,inspect,show}:{issue:Issue,inspect:(entry:RecordItem)=>void,show:(section:Section)=>void}){
+  const {zh,tr}=useLanguage()
+  const normal=d.sources.filter(s=>s.status==='正常').length
+  const checked=d.sources.length>0&&normal===d.sources.length
+  const hasUpdates=d.new_count>0||d.revised_count>0
+  const state=d.failed?'failed':!d.entries.length?'empty':!checked?'unverified':d.baseline?'baseline':hasUpdates?'unselected':'quiet'
+  const messages={
+    failed:['最近一次更新未完成','The latest update did not complete','当前保留上次成功归档。','The last successful archive is still available.'],
+    empty:['本期没有可展示的资料','No records available for this edition','可查看本期来源状态，或切换到有资料的历史期次。','Check source status or select an earlier edition with records.'],
+    unverified:['本期来源核对未完成','Source checks are incomplete','下方为已归档资料。请查看本期来源覆盖。','The material below was archived earlier. See source coverage for this edition.'],
+    unselected:['本期没有入选的重点变化','No developments selected for this edition','有资料更新或修订，可在全部资料中查看。','Updates or revisions are available in all records.'],
+    baseline:['首期数据概览','Initial readings','首期资料留作后续比较的基准。','This edition sets the baseline for future comparisons.'],
+    quiet:[d.entries.length+' 条资料可查',d.entries.length+' records available',d.lead||'已核对的来源未见新增或修订。','No new releases or revisions from checked sources. Earlier questions remain open.'],
+  }
+  const message=messages[state]
+  const readings=recentArchiveReadings(d.entries)
+  const documents=readings.length?[]:archiveCandidates(d.entries).slice(0,3)
+  return <section className="dailyQuiet" data-state={state} aria-label={zh?'本期更新与近期留档':'Edition update and recent archive'}>
+    <div className="dailyQuietLead">
+      <div className="dailyQuietMessage">
+        <p className="dailyQuietDate"><span/>{zh?'本期 · 上海时间':'Edition · Shanghai time'} <time>{d.stamp}</time></p>
+        <h2>{message[zh?0:1]}</h2><p>{message[zh?2:3]}</p>
+      </div>
+      <button className="dailyQuietCoverage" onClick={()=>show('来源与覆盖')}>
+        {d.failed?(zh?'查看归档来源':'Archived sources'):
+          (zh?'来源正常':'Sources available')+' '+normal+'/'+d.sources.length}<ArrowRight size={15}/>
+      </button>
+    </div>
+    {(readings.length>0||documents.length>0)&&<div className="dailyReadings">
+      <div className="dailyReadingsHead">
+        <h3>{readings.length?(zh?'近期数据 · 已归档':'Recent archived readings'):(zh?'近期资料 · 已归档':'Recent archived records')}</h3>
+        <button onClick={()=>show('全部资料')}>{zh?`全部 ${d.entries.length} 条资料`:`All ${d.entries.length} records`}<ArrowRight size={15}/></button>
+      </div>
+      <div className="dailyReadingGrid">
+        {readings.map(({entry,quantity,zh:name,en:english})=>{
+          const release=entry.metric==='wages'
+          const year=entry.values?.year_now
+          const label=(zh?name:english)+(release&&Number.isInteger(year)?(zh?` · ${year} 年`:` · ${year}`):'')
+          return <button className="dailyReading" key={entry.id} onClick={()=>inspect(entry)}>
+            <span className="dailyReadingName">{label}</span><ArrowUpRight size={16} aria-hidden="true"/>
+            <strong>{tr(quantity)}</strong>
+            <ReadingSource entry={entry}/>
+          </button>
+        })}
+        {documents.map(entry=><button className="dailyReading dailyReadingDocument" key={entry.id} onClick={()=>inspect(entry)}>
+          <span className="dailyReadingName">{tr(entry.title)}</span><ArrowUpRight size={16} aria-hidden="true"/>
+          <ReadingSource entry={entry}/>
+        </button>)}
+      </div>
+    </div>}
+  </section>
+}
+
 function Reader({data:d,choose,visit,economies,actions,onResearch}:Props & {data:Issue}){
   const {tr,zh}=useLanguage()
   const [section,setSection]=useState<Section>('关联与猜想')
@@ -129,6 +190,7 @@ function Reader({data:d,choose,visit,economies,actions,onResearch}:Props & {data
   const byId=new Map(d.entries.map(e=>[e.id,e]))
   function lookup(ids:string[]){return ids.flatMap(id=>byId.has(id)?[byId.get(id)!]:[])}
   const featured=lookup(signal?d.signals:d.major)
+  const quiet=!d.major.length&&!d.signals.length
   const focus=lookup([...d.signals,...d.major])[0]
   const graph=focus&&['wages','breadth','sofr'].includes(focus.metric)?focus:undefined
   const change=d.timelines?.find(t=>t.reviews.length>1&&t.reviews.at(-1)?.edition===d.edition)
@@ -176,10 +238,10 @@ function Reader({data:d,choose,visit,economies,actions,onResearch}:Props & {data
       <button onClick={()=>location.reload()}>{tr("重新加载")}</button>
     </p>}
     {!zh && <small>Untranslated archive text is shown in its original language.</small>}
-    {d.failed && <p className="notice">{tr("最近一次更新未完成，以下保留上次成功的存档。")}</p>}
+    {!quiet && d.failed && <p className="notice">{tr("最近一次更新未完成，以下保留上次成功的存档。")}</p>}
     {d.edition!==d.latest && <p className="notice between">{tr("正在阅读历史存档")}<button onClick={()=>choose('')}>{tr("查看最新一期")}<ArrowRight size={14}/></button></p>}
     {missing.length>0 && <p className="notice">{tr("资料缺口")} · {missing.map(s=>tr(s.name)).join(zh?'、':', ')} <button onClick={()=>show('来源与覆盖')}>{tr("查看来源")}</button></p>}
-    <div className="charts">
+    {quiet?<QuietEdition issue={d} inspect={inspect} show={show}/>:<div className="charts">
       <section className="lead bulletin">
         <div className="period"><span/>{tr("本期要点")}<b>·</b>{tr("上海时间")} {date} {time}</div>
         <h2>{tr((!d.baseline&&focus?focus.fact:d.lead)||'本期没有新的重点变化。')}</h2>
@@ -215,7 +277,7 @@ function Reader({data:d,choose,visit,economies,actions,onResearch}:Props & {data
         }):<p className="quiet">{tr("本期没有入选的资料。")}</p>}</div>
         <button className="newsAll" onClick={()=>show('全部资料')}>{tr("查看全部")} {d.entries.length} {tr("条资料")}<ArrowRight size={15}/></button>
       </section>
-    </div>
+    </div>}
     <WeeklyLink/>
     <a className="dailyStudy" href="?story=jobs&country=CHN&year=2023">
       <span>{zh?'延伸阅读 · 独立专题':'Related study · Independent of this edition'}</span>

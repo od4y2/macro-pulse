@@ -166,7 +166,7 @@ async function journey(browser){
   await button('Preview verified template').waitFor()
   assert.equal(await at('.brReport').count(),0)
   await nav('Daily Macro Brief')
-  await wait('.bulletin')
+  await wait('.bulletin, .dailyQuiet')
   await at('.dailyTabs button').filter({hasText:'All records'}).click()
   await at('.library input').fill('SOFR')
   await at('.libraryRow').first().click()

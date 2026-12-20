@@ -13,6 +13,28 @@ export function storyHref(country:string,year:number):string{
   return '?'+new URLSearchParams({story:'jobs',...storyParameters(country,year)})
 }
 
+// Only a completed reading can become the return target for this tab.
+const lastStory='macropulse.lastStory.v1'
+export function lastStoryHref(economies?:readonly {iso:string}[]){
+  try{
+    const saved=sessionStorage.getItem(lastStory)
+    if(saved){
+      const params=new URLSearchParams(saved)
+      const iso=params.get('country')??''
+      const year=Number(params.get('year'))
+      if(year>=2011&&year<=2025&&(!economies||economies.some(e=>e.iso===iso))&&
+        saved===storyHref(iso,year))return saved
+    }
+  }catch{/* The in-memory return link still works when storage is blocked. */}
+  return '?story=jobs'
+}
+
+export function rememberStory(country:string,year:number){
+  const href=storyHref(country,year)
+  try{sessionStorage.setItem(lastStory,href)}catch{/* Session storage is optional. */}
+  return href
+}
+
 export function verifyHref(country:string,year:number):string{
   const options=storyParameters(country,year)
   return laborHref(options.country,options.year,true)+'&fromStory=jobs'

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {markRead,readBefore,readTime,storyHref,verifyHref} from '../src/storyRoute.ts'
+import {lastStoryHref,rememberStory,markRead,readBefore,readTime,storyHref,verifyHref} from '../src/storyRoute.ts'
 import {laborHref,laborRoute} from '../src/studyPlan.ts'
 
 function withStorage(storage,run){
@@ -73,4 +73,27 @@ test('unwritable storage cannot confirm a first judgment',()=>{
   const silent=memory()
   silent.setItem=()=>{}
   withStorage(silent,()=>assert.equal(readBefore('CHN',2023),true))
+})
+
+test('the home link accepts only a canonical, supported in-tab study selection',()=>{
+  const before=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage')
+  const storage=memory()
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:storage})
+  try{
+    assert.equal(lastStoryHref(),'?story=jobs')
+    const href=rememberStory('JPN',2021)
+    assert.equal(lastStoryHref([{iso:'JPN'}]),href)
+    assert.equal(lastStoryHref([{iso:'CHN'}]),'?story=jobs')
+    const [key]=storage.entries.keys()
+    for(const invalid of ['//example.org',href+'&note=private',href+'&year=2022',storyHref('JPN',2026)]){
+      storage.setItem(key,invalid)
+      assert.equal(lastStoryHref(),'?story=jobs')
+    }
+    Object.defineProperty(globalThis,'sessionStorage',{configurable:true,get(){throw new Error('blocked')}})
+    assert.equal(rememberStory('JPN',2021),href)
+    assert.equal(lastStoryHref(),'?story=jobs')
+  }finally{
+    if(before)Object.defineProperty(globalThis,'sessionStorage',before)
+    else delete globalThis.sessionStorage
+  }
 })

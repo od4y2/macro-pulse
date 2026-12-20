@@ -29,7 +29,7 @@ async function check(browser) {
   await page.goto(base+route)
   await wait('.plot svg')
   await click('aside nav button:text-is("每日宏观观察")')
-  await wait('.bulletin')
+  await wait('.bulletin, .dailyQuiet')
   assert.equal(context.pages().length,1)
   assert.equal(page.frames().length,1)
   assert.equal(getParams().get('daily'),'1')
@@ -37,11 +37,34 @@ async function check(browser) {
   const edition=await at('.issuePicker select').inputValue()
   assert.match(edition,/^\d{4}-\d\d-\d\d-\d{6}-[0-9a-f]{6}$/)
   const issue=JSON.parse(fs.readFileSync(path.join(folder,edition+'.json'),'utf8'))
-  assert.equal(await at('.bulletin h2').textContent(),issue.lead)
+  const quiet=!issue.major.length&&!issue.signals.length
+  if(quiet){
+    await wait('.dailyQuiet')
+    assert.equal(await at('.newsToggle,.features').count(),0)
+    if(edition==='2026-12-20-080010-967c36'){
+      assert.equal(await at('.dailyQuiet').getAttribute('data-state'),'quiet')
+      assert.equal(await at('.dailyQuietMessage p:last-child').textContent(),issue.lead)
+      assert.match(await at('.dailyQuietCoverage').innerText(),/9\/9/)
+      assert.match(await at('.dailyReadingsHead button').innerText(),/84/)
+      assert.deepEqual(await at('.dailyReading strong').allTextContents(),['2.3%','4.98%','38%'])
+      for(const card of await at('.dailyReading').all()){
+        const value=await card.locator('strong').textContent()
+        const day=await card.locator('time').getAttribute('datetime')
+        await card.click()
+        await wait('dialog .record')
+        const item=issue.entries.find(row=>row.id===getParams().get('record'))
+        assert.equal(day,item.period||item.day)
+        assert.ok((await card.innerText()).includes(item.org))
+        assert.ok((await at('dialog .detailMetric b').allTextContents()).includes(value))
+        assert.ok(item.urls.includes(await at('.recordLinks a').first().getAttribute('href')))
+        await page.keyboard.press('Escape')
+      }
+    }
+  }else assert.equal(await at('.bulletin h2').textContent(),issue.lead)
   assert.equal(await at('article.idea').count(),issue.links.length)
-  assert.equal(await at('.features .story').count(),issue.major.length)
+  assert.equal(await at('.features .story').count(),issue.major.length||issue.signals.length)
   assert.equal(await at('.issuePicker option').count(),issue.history.length)
-  await click('.newsToggle button:last-child')
+  if(!quiet)await click('.newsToggle button:last-child')
   assert.equal(await at('.story').count(),issue.signals.length)
   if(issue.signals.length){
     await at('.story').first().click()
@@ -82,9 +105,9 @@ async function check(browser) {
   await wait('.plot')
   assert.equal(page.url(),base+route)
   await page.goForward()
-  await wait('.bulletin')
+  await wait('.bulletin, .dailyQuiet')
   await page.reload()
-  await wait('.bulletin')
+  await wait('.bulletin, .dailyQuiet')
   await page.evaluate(()=>document.fonts.ready)
   const warnings=[]
   for(const width of [1440,1101,901,768,520,390,320]){
@@ -92,7 +115,7 @@ async function check(browser) {
     for(const label of ['关联与猜想','全部资料','跟踪','来源与覆盖']){
       await category(label)
       const dims=await page.evaluate(()=>{
-        const cuts=[...document.querySelectorAll('header,.heading,.daily,.dailyContent,.dailyTabs,.countryBar,.features,.dailyNews,.bulletin,.libraryFilters,.daily .gridTable,.issuePicker,.leadFoot,.conditions,.record')].filter(e=>e.clientWidth>0 && e.scrollWidth>e.clientWidth+2).map(e=>e.className)
+        const cuts=[...document.querySelectorAll('header,.heading,.daily,.dailyContent,.dailyTabs,.countryBar,.features,.dailyNews,.bulletin,.dailyQuiet,.dailyReading,.libraryFilters,.daily .gridTable,.issuePicker,.leadFoot,.conditions,.record')].filter(e=>e.clientWidth>0 && e.scrollWidth>e.clientWidth+2).map(e=>e.className)
         return {cuts,width:document.documentElement.scrollWidth}
       })
       if(dims.width>width||dims.cuts.length) warnings.push({width,label,...dims})
@@ -106,7 +129,7 @@ async function check(browser) {
   assert.equal(await at('h1').innerText(),'日本')
   await click('header button.mobile')
   await click('dialog nav button:text-is("每日宏观观察")')
-  await wait('.bulletin')
+  await wait('.bulletin, .dailyQuiet')
   await category('全部资料')
   await at('.library select[aria-label="地区"]').selectOption('美国')
   await at('.libraryRow').first().click()
@@ -118,10 +141,37 @@ async function check(browser) {
   assert.equal(getParams().get('metric'),'cpi_inflation')
   await click('header button.mobile')
   await click('dialog nav button:text-is("每日宏观观察")')
-  await wait('.bulletin')
+  await wait('.bulletin, .dailyQuiet')
   await click('header button.search')
   await wait('.library input:focus')
   assert.equal(context.pages().length,1)
+  const previous='2026-12-19-122714-40c8d6'
+  if(edition!==previous&&issue.history.some(h=>h.file===previous+'.html')){
+    await page.goto(base+'?daily=1&edition='+previous)
+    await wait('.bulletin')
+    const prior=JSON.parse(fs.readFileSync(path.join(folder,previous+'.json'),'utf8'))
+    assert.equal(await at('.bulletin h2').textContent(),prior.lead)
+    assert.equal(await at('.features .story').count(),prior.major.length)
+    await click('.newsToggle button:last-child')
+    assert.equal(await at('.features .story').count(),prior.signals.length)
+    assert.equal(await at('.dailyQuiet').count(),0)
+  }
+  const original=await (await context.request.get(base+'api/daily')).json()
+  for(const [state,patch] of [
+    ['failed',{failed:true}],['empty',{entries:[],links:[]}],
+    ['unverified',{sources:original.sources.map(s=>({...s,status:'失败'}))}],
+    ['unselected',{new_count:2}],['baseline',{baseline:true}],
+  ]){
+    await page.route('**/api/daily*',route=>route.fulfill({json:{
+      ...original,major:[],signals:[],failed:false,baseline:false,...patch,
+    }}))
+    await page.goto(base+'?daily=1')
+    await wait('.app .dailyQuiet')
+    assert.equal(await at('.dailyQuiet').getAttribute('data-state'),state)
+    assert.doesNotMatch(await at('.dailyQuiet').innerText(),/来源没有新增或修订/)
+    if(state==='empty')assert.equal(await at('.dailyReading').count(),0)
+    await page.unroute('**/api/daily*')
+  }
   assert.deepEqual(errors,[])
   console.log('Same tab, no iframe, 7 widths × 4 sections, pin, details, history, mobile country, no outside requests or console errors')
   await context.close()

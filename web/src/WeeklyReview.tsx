@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react'
 import {useLanguage} from './Language.tsx'
 import {
-  evidenceDiff,factorRun,latestApproved,proposedWeekly,readWeekly,reasons,sameScope,saveWeekly,
-  tasks,weekEffort,weeklyHref,weeklyKey,weeklyMinutes,type FactorRun,type Measure,type Minutes,type Reason,type WeeklyDraft,
+  commitWeekly,evidenceDiff,factorRun,latestApproved,proposedWeekly,readWeekly,reasons,sameScope,
+  tasks,weekEffort,weeklyHref,weeklyKey,weeklyMinutes,type FactorRun,type Measure,type Minutes,type Reason,type WeeklyDraft,type WeeklyRead,
 } from './weekly.ts'
 
 const updateEvent='macropulse-weekly'
@@ -21,8 +21,8 @@ const timeLabels:Record<keyof Minutes,[string,string]>={
   verification:['查证','Verification'],writing:['写作','Writing'],correction:['纠错','Correction'],maintenance:['维护','Maintenance'],
 }
 const fields=['delta','growth','inflation'] as const
-function load(){
-  try{return readWeekly(localStorage.getItem(weeklyKey))}catch{return []}
+function load():WeeklyRead{
+  try{return readWeekly(localStorage.getItem(weeklyKey))}catch{return {status:'unavailable',ledger:[]}}
 }
 function useWeekly(){
   const [ledger,setLedger]=useState(load)
@@ -35,12 +35,11 @@ function useWeekly(){
   },[])
   return ledger
 }
-function persist(ledger:WeeklyDraft[]){
-  try{
-    localStorage.setItem(weeklyKey,JSON.stringify(ledger))
-    window.dispatchEvent(new Event(updateEvent))
-    return true
-  }catch{return false}
+const storageErrors={
+  corrupt:['本机周稿账本损坏，原始记录已保留。修复账本后才能保存或核准。','The local weekly ledger is damaged. Its original data was preserved. Repair it before saving or approving.'],
+  unavailable:['无法读取或保存本机周稿账本。','The local weekly ledger could not be accessed or saved.'],
+  lock_unavailable:['当前浏览器无法安全锁定本机账本，只能查看周稿。','This browser could not lock the local ledger safely. Weekly drafts are read-only.'],
+  stale:['草稿或核准记录已更新，或填写时间无效。请核对后重新打开。','The draft or approval changed, or the entered time is invalid. Check and reopen the draft.'],
 }
 function valueText(value:number,zh:boolean){
   return new Intl.NumberFormat(zh?'zh-CN':'en',{maximumSignificantDigits:12}).format(value)
@@ -122,10 +121,19 @@ function WeeklyEditor({draft,ledger}:{draft:WeeklyDraft,ledger:WeeklyDraft[]}){
   const [checked,setChecked]=useState(false)
   const [feedback,setFeedback]=useState('')
   const totals=weekEffort(ledger,draft,minutes)
-  function save(approve:boolean){
-    const next=saveWeekly(load(),draft,minutes,reason,approve?new Date().toISOString():null)
-    setFeedback(next&&persist(next)?(approve?(zh?'核准稿已保存在本机。':'Approved draft saved on this device.'):(zh?'草稿已保存在本机。':'Draft saved on this device.')):
-      (zh?'无法保存。请核对填入时间，或重新载入已更新的草稿。':'Could not save. Check the entered times or reload the updated draft.'))
+  const [pending,setPending]=useState(false)
+  const [expected,setExpected]=useState(draft)
+  async function save(approve:boolean){
+    setPending(true)
+    const result=await commitWeekly(()=>localStorage,navigator.locks,expected,minutes,reason,approve?new Date().toISOString():null)
+    setPending(false)
+    if(result.status==='saved'){
+      setExpected(result.draft)
+      setFeedback(approve?(zh?'核准稿已保存在本机。':'Approved draft saved on this device.'):(zh?'草稿已保存在本机。':'Draft saved on this device.'))
+    }else{
+      setFeedback(storageErrors[result.status][zh?0:1])
+    }
+    window.dispatchEvent(new Event(updateEvent))
   }
   return <div className="weeklyEditor">
     {draft.basis&&<label className="weeklyReason">{zh?'更正原因':'Reason for correction'}
@@ -146,8 +154,8 @@ function WeeklyEditor({draft,ledger}:{draft:WeeklyDraft,ledger:WeeklyDraft[]}){
       {zh?'我已人工核对图表、来源版本和更正内容':'I checked the chart, source versions, and any corrections'}
     </label>
     <div className="weeklyActions">
-      <button type="button" onClick={()=>save(false)}>{zh?'保存本机草稿':'Save local draft'}</button>
-      <button type="button" disabled={!checked || (draft.basis!==null && !reason)} onClick={()=>save(true)}>
+      <button type="button" disabled={pending} onClick={()=>void save(false)}>{zh?'保存本机草稿':'Save local draft'}</button>
+      <button type="button" disabled={pending || !checked || (draft.basis!==null && !reason)} onClick={()=>void save(true)}>
         {zh?'核准本机稿':'Approve local draft'}
       </button>
     </div>
@@ -157,9 +165,10 @@ function WeeklyEditor({draft,ledger}:{draft:WeeklyDraft,ledger:WeeklyDraft[]}){
 
 export function WeeklyReview({run,previous=null}:{run:unknown,previous?:unknown}){
   const {zh}=useLanguage()
-  const ledger=useWeekly()
+  const {ledger,status}=useWeekly()
   const current=factorRun(run)
   if(!current)return null
+  if(status==='corrupt' || status==='unavailable')return <p className="weeklyUnchanged" role="alert">{storageErrors[status][zh?0:1]}</p>
   const latest=latestApproved(ledger,current)
   const draft=proposedWeekly(current,factorRun(previous),ledger,new Date().toISOString())
   const history=ledger.filter(item=>item.approvedAt && sameScope(item.run,current))
@@ -196,7 +205,7 @@ export function WeeklyReview({run,previous=null}:{run:unknown,previous?:unknown}
 
 export function WeeklyLink(){
   const {zh}=useLanguage()
-  const latest=latestApproved(useWeekly())
+  const latest=latestApproved(useWeekly().ledger)
   if(!latest)return null
   return <a className="weeklyLink" href={weeklyHref(latest.run)}>{zh?'打开每周一图短读':'Open the weekly chart brief'}</a>
 }

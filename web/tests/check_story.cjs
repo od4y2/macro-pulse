@@ -9,7 +9,7 @@ assert.ok(Number.isInteger(port) && port >= 1 && port <= 65535, 'Supply the work
 const origin = 'http://127.0.0.1:' + port
 const story = '/?story=jobs&country=CHN&year=2023'
 const direct = '/?page=research&guide=1&country=CHN&laborYear=2023&laborMethod=1'
-const output = resolve('../logs/mp3')
+const output = resolve('../logs/mp3',process.env.MP3_CANDIDATE==='1'?'P6':'.')
 const desktop = {width:1440,height:900}
 const exposures = 'macropulse.seen.v1.CHN.2022–2023'
 const sourceCodes = ['SL.UEM.TOTL.ZS','SL.UEM.1524.ZS']
@@ -110,6 +110,23 @@ async function desktopJourney(browser) {
     await country.selectOption('USA')
     await evidence(page, await us)
     assert.equal(new URL(page.url()).searchParams.get('country'),'USA')
+    const current=page.locator('aside nav [aria-current=page]')
+    assert.equal(await current.innerText(),'首页 · 就业专题')
+    await page.locator('aside nav [data-view=daily]').click()
+    await page.locator('.dailyTabs').waitFor()
+    await page.reload()
+    await page.locator('aside nav [data-view=story]').click()
+    await page.locator('.storyEvidence').waitFor()
+    assert.equal(new URL(page.url()).search,'?story=jobs&country=USA&year=2022')
+    assert.equal(await country.inputValue(),'USA')
+    assert.equal(await range.inputValue(),'2022')
+    await page.locator('aside nav [data-view=overview]').click()
+    await page.locator('.plot svg').first().waitFor()
+    await page.locator('header .railToggle').click()
+    await page.locator('header .headerHome').click()
+    await page.locator('.storyEvidence').waitFor()
+    assert.equal(await range.inputValue(),'2022')
+    await page.locator('header .railToggle').click()
     const china = labor(page,'CHN',2022)
     await country.selectOption('CHN')
     await evidence(page, await china)
@@ -172,7 +189,7 @@ async function desktopJourney(browser) {
     assert.equal(await page.locator('.storyPlot [role=alert] a').getAttribute('href'),story.slice(1))
     await noOverflow(page,'desktop missing observation')
     await page.goto(origin+'/')
-    await page.locator('.storySearch').click()
+    await page.locator('header button.search').click()
     await page.locator('.picker input').fill('就业专题')
     await page.locator('.picker input').press('Enter')
     await page.locator('.storyEvidence').waitFor()
@@ -209,6 +226,14 @@ async function mobileShot(browser) {
     const rect=await range.boundingBox()
     await page.touchscreen.tap(rect.x+rect.width*.78,rect.y+rect.height/2)
     await evidence(page,await previous)
+    await page.locator('header button.mobile').tap()
+    await page.locator('dialog nav [data-view=research]').tap()
+    await page.locator('[data-page=research] .startPref').waitFor()
+    await page.locator('header .headerHome').tap()
+    await page.locator('.storyEvidence').waitFor()
+    assert.equal(await range.inputValue(),'2022')
+    assert.equal(await page.locator('.themeSwitch').getAttribute('aria-pressed'),'true')
+    await noOverflow(page,'mobile return')
     assert.deepEqual(errors,[])
   } finally {
     await context.close()

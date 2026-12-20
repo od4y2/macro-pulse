@@ -22,7 +22,7 @@ export function FactorShelf({records}:{records:FactorHistory[]}){
   const {zh}=useLanguage()
   return <>{records.map(({id,original,reviews})=><article key={id} className="deskItem">
     <h3>{title(zh)}</h3>
-    <p>{original.run.country} · {original.run.start}–{original.run.end} · {zh?'复核':'Reviews'} {reviews.length}</p>
+    <p>{original.run.country} · {original.run.start}–{original.run.end} · {zh?'复核':'Reviews'} {reviews.filter(v=>!v.note?.draft).length}</p>
     <div className="deskActions">
       <a className="deskPrimary" href={weeklyHref(original.run)+'&archive=1'}>{zh?'按原期复查':'Review original'}<ArrowUpRight size={14}/></a>
       <a className="deskLink" href={weeklyHref(original.run)}>{zh?'用现值重算':'Recalculate'}</a>
@@ -129,7 +129,9 @@ function Study({snapshot,country,start,end,id}:{snapshot:Snapshot,country:string
     }catch{say(zh?'保存失败，保留输入。请检查本机空间或其他标签页更新。':'Could not save. Input retained. Check storage and other tabs.')}
     finally{busyNow(false)}
   }
-  const prior=history?.reviews.at(-1)??history?.original
+  // A private draft is a saved version, never a confirmation of changed evidence.
+  const confirmed=history?.reviews.filter(v=>!v.note?.draft)??[]
+  const prior=confirmed.at(-1)??history?.original
   const versions=history?[history.original,...history.reviews]:[]
   const [index,pick]=useState(0)
   const current=versions[index]
@@ -198,7 +200,7 @@ function Study({snapshot,country,start,end,id}:{snapshot:Snapshot,country:string
         </section>
       </>}
       {editor}
-      {open&&!failed&&<WeeklyReview run={run} previous={history?.reviews.length?history.original.run:null}/>}
+      {open&&!failed&&<WeeklyReview run={run} previous={confirmed.length?history?.original.run:null}/>}
     </>}
     {history&&<FactorBackup/>}
   </article>

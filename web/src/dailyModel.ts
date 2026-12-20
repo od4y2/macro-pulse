@@ -103,3 +103,49 @@ export function blindSample(d:Issue){
   const sample=[...new Set([...rule,...recent])].sort((a,b)=>order(a)-order(b))
   return {rule,recent,sample,unknown,reasons,eligible:pool.length,selected:chosen.size,total:seen.size}
 }
+
+const readingLabels:Record<string,{label:string,zh:string,en:string}>={
+  ust:{label:'十年期美国国债收益率',zh:'美国 10 年期国债收益率',en:'US 10-year Treasury yield'},
+  sofr:{label:'有担保隔夜融资利率',zh:'美国有担保隔夜融资利率（SOFR）',en:'US secured overnight financing rate (SOFR)'},
+  breadth:{label:'上涨占比',zh:'中国生产资料涨价占比',en:'China · Share of producer goods rising in price'},
+  ppi:{label:'工业生产者出厂价格同比',zh:'工业出厂价格同比',en:'Factory-gate prices, year over year'},
+  wages:{label:'平摊一次性支付 · 当年',zh:'欧元区协议工资增速（平摊一次性支付）',en:'Euro area wage agreements (smoothed one-offs)'},
+  fx:{label:'美元兑样本货币变动中位数',zh:'美元兑样本货币变动中位数',en:'Median US dollar change against tracked currencies'},
+  jobs:{label:'临时用工三个月变化',zh:'美国临时用工三个月变化',en:'US temporary employment, three-month change'},
+}
+
+export function archiveDate(entry:RecordItem){
+  if(entry.period)return {date:entry.period,kind:'observation'}
+  if(entry.published&&/^\d{4}-\d{2}-\d{2}(T|$)/.test(entry.published)&&Number.isFinite(Date.parse(entry.published))){
+    return {date:entry.published.slice(0,10),kind:'publication'}
+  }
+  return {date:entry.day,kind:'record'}
+}
+
+export function archiveCandidates(entries:RecordItem[]){
+  return entries.filter(entry=>entry.id&&entry.org&&entry.day&&entry.urls?.length&&!entry.warning&&!entry.provisional)
+    .sort((a,b)=>Number(!!a.stale)-Number(!!b.stale)||b.day.localeCompare(a.day))
+}
+
+// Preserve the archive's units. Prefer a mix of sources and regions.
+export function recentArchiveReadings(entries:RecordItem[]){
+  const readings=archiveCandidates(entries).flatMap(entry=>{
+    const label=readingLabels[entry.metric]
+    const quantity=label&&(entry.metrics??[]).find(([key,value])=>key===label.label&&value.trim())?.[1]
+    return label&&quantity?[{entry,quantity,zh:label.zh,en:label.en}]:[]
+  })
+  const chosen:typeof readings=[]
+  for(const reading of readings){
+    if(chosen.every(prior=>prior.entry.org!==reading.entry.org&&prior.entry.region!==reading.entry.region)){
+      chosen.push(reading)
+      if(chosen.length===3)return chosen
+    }
+  }
+  for(const reading of readings){
+    if(chosen.every(prior=>prior.entry.org!==reading.entry.org)){
+      chosen.push(reading)
+      if(chosen.length===3)break
+    }
+  }
+  return chosen
+}

@@ -19,6 +19,7 @@ SCENARIOS = {
     "journal": "judgment judgment_daily journey",
     "design": "visual",
     "classic": "combined classic",
+    "mp3": "story factors policy",
 }
 
 

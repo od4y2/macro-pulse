@@ -6,7 +6,7 @@ import {useQuery} from './api.ts'
 import {queryId, type Snapshot} from './model.ts'
 import {LaborFigure} from './LaborFigure.tsx'
 import type {Labor} from './judgment.ts'
-import {markRead,storyHref,verifyHref} from './storyRoute.ts'
+import {markRead,rememberStory,storyHref,verifyHref} from './storyRoute.ts'
 
 const preference='macropulse.start.v3'
 export function preferredLab(){
@@ -63,7 +63,7 @@ function StoryReading({d,snapshot}:{d:Labor,snapshot:Snapshot}){
   </section>
 }
 
-export function Story({snapshot}:{snapshot:Snapshot}){
+export function Story({snapshot,onRead}:{snapshot:Snapshot,onRead:(href:string)=>void}){
   const {zh,tr}=useLanguage()
   const params=new URLSearchParams(location.search)
   const country=params.get('country')??'CHN'
@@ -77,7 +77,8 @@ export function Story({snapshot}:{snapshot:Snapshot}){
   const ready=d&&!d.issues.length&&d.inputs.length===4
   const [revision,setRevision]=useState(false)
   useLayoutEffect(()=>{
-    if(!d||d.issues.length||!revealed)return
+    if(!d||!ready||!revealed)return
+    onRead(rememberStory(d.country,d.year))
     markRead(d.country,d.year)
     try{
       const key='macropulse.reading.jobs.'+country+'.'+year
@@ -86,7 +87,7 @@ export function Story({snapshot}:{snapshot:Snapshot}){
       setRevision(!!prev&&prev!==id)
       localStorage.setItem(key,id)
     }catch{/* Reading remains available without persistence. */}
-  },[d,revealed])
+  },[d,ready,revealed,onRead])
   function choose(y:number,iso=country){
     const url=storyHref(iso,y)+(params.get('layout')==='partial'?'&layout=partial':'')
     history.replaceState(null,'',url)
