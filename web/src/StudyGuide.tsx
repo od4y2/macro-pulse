@@ -122,22 +122,29 @@ function LaborPlan({snapshot,draft,confirmed,fromStory}:{snapshot:Snapshot,draft
   const {zh,tr}=useLanguage()
   const [country,choose]=useState(draft.country)
   const [year,edit]=useState(draft.year??'2023')
-  const [changed,mark]=useState(false)
+  const changed=country!==draft.country || year!==(draft.year??'2023')
   const [mode,setMode]=useState<'first'|'analysis'|null>(null)
   const ready=validYear(year) && snapshot.economies.some(e=>e.iso===country)
   const running=confirmed && !changed && ready
   const previouslyRead=ready && readBefore(country,+year)
   const {data,error,loading}=useQuery<Labor>(running||mode?'/api/labor?'+new URLSearchParams({country,year}):null,queryId(snapshot))
+  const canSubmit=!running || !!error || !!data?.issues.length
+  const chart=running&&data&&!data.issues.length&&+year>=2011&&+year<=2025&&
+    <div className="labFigure"><LaborFigure data={data} year={data.year} loading={loading}/></div>
   return <>
-    <h3>{topics.labor[zh?0:1]}</h3>
-    <p>{zh?'按年度比较总体和 15–24 岁青年失业率（%），只计算变化与差距。中国 2022–2023 年是事后选取的历史示例。':'Compare annual headline and youth (ages 15–24) unemployment rates (%) and their gap. China in 2022–2023 is a retrospective example.'}</p>
-    <form className="labInputs" onSubmit={e=>{e.preventDefault();if(ready)location.assign(fromStory?verifyHref(country,+year):laborHref(country,year,true))}}>
-      <Country snapshot={snapshot} value={country} select={v=>{choose(v);setMode(null);mark(true)}}/>
+    {!fromStory&&<h3>{topics.labor[zh?0:1]}</h3>}
+    <p>{zh?'按年度比较总体和 15–24 岁青年失业率（%），只计算变化与差距。':'Compare annual headline and youth (ages 15–24) unemployment rates (%) and their gap.'}
+      {country==='CHN'&&year==='2023'&&(zh?'中国 2022–2023 年是事后选取的历史示例。':' China in 2022–2023 is a retrospective example.')}</p>
+    <form className={fromStory?'labInputs storyInputs':'labInputs'} onSubmit={e=>{
+      e.preventDefault()
+      if(ready&&canSubmit&&!loading)location.assign(fromStory?verifyHref(country,+year):laborHref(country,year,true))
+    }}>
+      <Country snapshot={snapshot} value={country} select={v=>{choose(v);setMode(null)}}/>
       <label>{zh?'结束年份':'End year'}
-        <input type="number" required min="1801" max="2200" value={year} onChange={e=>{edit(e.target.value);setMode(null);mark(true)}}/>
+        <input type="number" required min="1801" max="2200" value={year} onChange={e=>{edit(e.target.value);setMode(null)}}/>
       </label>
-      <strong>{validYear(year)?(+year-1)+' → '+year:'—'}</strong>
-      <button className="labPrimary" disabled={!ready || loading}>{error?tr('Retry'):running?(zh?'重新核对':'Recheck'):(zh?'确认并核对':'Confirm comparison')}</button>
+      {(!fromStory||!running)&&<strong>{validYear(year)?(+year-1)+' → '+year:'—'}</strong>}
+      {canSubmit&&<button className="labPrimary" disabled={!ready || loading}>{error||running?tr('Retry'):(zh?'确认并核对':'Confirm comparison')}</button>}
     </form>
     {fromStory&&<a href={storyHref(ready?country:draft.country,+(ready?year:draft.year??'2023'))}>
       {zh?'返回就业专题':'Back to the jobs story'}
@@ -153,9 +160,12 @@ function LaborPlan({snapshot,draft,confirmed,fromStory}:{snapshot:Snapshot,draft
     {!country && <p role="status">{zh?'请补选一个经济体。':'Choose an economy to continue.'}</p>}
     {loading && <p role="status">{zh?'正在核对四个输入…':'Checking four inputs…'}</p>}
     {error && <p role="alert">{tr(error)}</p>}
-    {running&&data&&!data.issues.length&&+year>=2011&&+year<=2025&&
-      <div className="labFigure"><LaborFigure data={data} year={data.year} loading={loading}/></div>}
+    {!fromStory&&chart}
     {data && (running || (mode && data.issues.length>0)) && <LaborResult data={data} snapshot={snapshot} key={queryId(snapshot)}/>}
+    {fromStory&&chart&&<details className="storyChartReview">
+      <summary>{zh?'查看专题对照图':'View the comparison chart'}</summary>
+      {chart}
+    </details>}
   </>
 }
 
@@ -400,13 +410,10 @@ function GuideForm({snapshot,filter}:Props){
   </div>
   return <div className="mpLab studyGuide">
     {original && launch?<div className="guideTitle">
-      <h2>{zh?'就业盲区对照':'Youth and headline unemployment'}</h2>
+      <h2>{fromStory?(zh?'核对失业率':'Verify unemployment rates'):(zh?'就业盲区对照':'Youth and headline unemployment')}</h2>
       <a href={'?page=research&guide=1&country='+filter.country}>{zh?'另选研究问题':'Choose another question'}<ArrowRight size={15}/></a>
     </div>:<section className="labBox">
-      <div className="guideTitle">
-        <h2>{zh?'从一个问题开始':'Start with a question'}</h2>
-        <a href={'?page=research&country='+filter.country}>{tr('Research lab')}<ArrowRight size={15}/></a>
-      </div>
+      <h2>{zh?'从一个问题开始':'Start with a question'}</h2>
       <p>{zh?'用平常的话提问，不用先知道指标名。可以写上国家和年份。本机推荐指标，确认后再看数据。':'Ask in everyday Chinese, with an optional economy and dates. We suggest indicators locally and wait for confirmation before showing data.'}</p>
       <form className="guideAsk" onSubmit={e=>{
         e.preventDefault()

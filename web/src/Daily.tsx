@@ -2,7 +2,7 @@ import {WeeklyLink} from './WeeklyReview.tsx'
 import { bilingual } from './messages.ts'
 import { useLanguage } from './Language.tsx'
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Bookmark, CalendarDays, Check, ChevronDown, ChevronRight,
+import { ArrowRight, ArrowUpRight, Bookmark, CalendarDays, Check, ChevronDown, ChevronRight,
   Download, FileText, Globe2, Landmark, Search, UsersRound } from 'lucide-react'
 import type { Metric } from './model.ts'
 import { Dialog } from './Panels.tsx'
@@ -18,7 +18,7 @@ export type ReaderActions={find:()=>void}
 type Props={
   onResearch?:(ref:{edition:string,kind:'entry'|'idea',id:string},linkedIdea?:string)=>void,
   actions:Ref<ReaderActions>,
-  edition:string, choose:(key:string|null)=>void,
+  edition:string, choose:(key:string)=>void, openDesk:()=>void,
   economies:{iso:string,name:string}[], visit:(iso:string, metric?:Metric, page?:'overview'|'provenance')=>void,
 }
 type Save = (key:string,title:string)=>void
@@ -70,10 +70,8 @@ export function Daily(props:Props) {
     <FileText size={32}/><h2>{tr("每日宏观观察")}</h2>{!missingEdition&&<p>{tr(error||'正在读取本地存档…')}</p>}
     {error&&edition&&<code>{edition} · {query.get('record')??query.get('idea')}</code>}
     {missingEdition&&<p role="alert">{zh?'请指定唯一的原始期号。':'Specify one original edition.'}</p>}
-    {missingEdition&&<button className="secondary" onClick={()=>location.reload()}>{tr('重新加载')}</button>}
     {error && <button className="secondary" onClick={()=>{setError('');retry(n=>n+1)}}>{tr("重新加载")}</button>}
     {(edition||missingEdition) && <button className="secondary" onClick={()=>choose('')}>{tr("查看最新一期")}</button>}
-    <button onClick={()=>choose(null)}><ArrowLeft size={15}/>{tr("返回概览")}</button>
   </div>
   return <Reader {...props} data={data}/>
 }
@@ -146,7 +144,7 @@ function QuietEdition({issue:d,inspect,show}:{issue:Issue,inspect:(entry:RecordI
   </section>
 }
 
-function Reader({data:d,choose,visit,economies,actions,onResearch}:Props & {data:Issue}){
+function Reader({data:d,choose,visit,economies,actions,onResearch,openDesk}:Props & {data:Issue}){
   const {tr,zh}=useLanguage()
   const [section,setSection]=useState<Section>('关联与猜想')
   const [signal,setSignal]=useState(!d.major.length)
@@ -195,7 +193,8 @@ function Reader({data:d,choose,visit,economies,actions,onResearch}:Props & {data
   const graph=focus&&['wages','breadth','sofr'].includes(focus.metric)?focus:undefined
   const change=d.timelines?.find(t=>t.reviews.length>1&&t.reviews.at(-1)?.edition===d.edition)
   const missing=d.sources.filter(s=>s.status!=='正常')
-  const keys=new Set(pins.filter(p=>p.edition===d.edition).map(p=>p.key))
+  const issuePins=pins.filter(p=>p.edition===d.edition)
+  const keys=new Set(issuePins.map(p=>p.key))
   const toggle:Save=(key,title)=>save({key,title,edition:d.edition})
   const activeTrack=d.timelines?.find(t=>t.id===expanded&&t.editions.includes(d.edition))
   const linked=selected?d.links.filter(i=>i.evidence.includes(selected.id)):[]
@@ -214,7 +213,7 @@ function Reader({data:d,choose,visit,economies,actions,onResearch}:Props & {data
   const [text,search]=useState('')
   const [filters,filter]=useState<Partial<Record<Field,string>>>({})
   const matches=filterEntries(d.entries,text,filters,bilingual)
-  const counts=[d.links.length,d.entries.length,pins.length,d.sources.length]
+  const counts=[d.links.length,d.entries.length,issuePins.length,d.sources.length]
   const selectedCountry=selected && economies.find(e=>e.iso===isoByRegion[selected.region])
   const context=selected && selectedCountry && related(selected,selectedCountry.iso)
   const [date,time]=d.stamp.split(' ')
@@ -346,20 +345,22 @@ function Reader({data:d,choose,visit,economies,actions,onResearch}:Props & {data
         {!matches.length && <p className="quiet">{tr("没有符合条件的资料，请更换关键词或清空筛选。")}</p>}
       </section>}
       {section==='跟踪' && <div className="tracking">
-        <section className="gridTable"><h3>{tr("我的跟踪")}</h3>
-          {!pins.length && <p className="quiet">{tr("在猜想或资料详情中点击「加入跟踪」，即可保存在当前浏览器。")}</p>}
-          {pins.map(pin=>{
+        <section className="gridTable"><h3>{zh?'本期跟踪':'Tracked in this edition'}</h3>
+          {!issuePins.length && <p className="quiet">{tr("在猜想或资料详情中点击「加入跟踪」，即可保存在当前浏览器。")}</p>}
+          {issuePins.map(pin=>{
             const ref=pinTarget(pin)
             return <div key={pinKey(pin)} className="tracked">
               {ref?<button onClick={()=>{
-                if(ref.edition!==d.edition) location.assign(ref.href)
-                else if(ref.kind==='entry')locate('entry',ref.id)
+                if(ref.kind==='entry')locate('entry',ref.id)
                 else openIdea(ref.id)
-              }}><span>{tr(pin.title)}<br/><small>{ref.edition} · {ref.id}</small></span><ChevronRight size={14}/></button>:
+              }}><span>{tr(pin.title)}<br/><small>{ref.id}</small></span><ChevronRight size={14}/></button>:
                 <span>{tr(pin.title||pin.key)} · {zh?'待核对':'Needs verification'}</span>}
               <button aria-label={(zh?'取消跟踪 ':'Untrack ')+tr(pin.title)} onClick={()=>save(pin)}><Bookmark size={16} fill="currentColor"/></button>
             </div>
           })}
+          {pins.length>0&&<button className="secondary" onClick={openDesk}>
+            {zh?'在工作台查看全部跟踪':'All tracked items in workspace'} ({pins.length})<ArrowRight size={15}/>
+          </button>}
         </section>
         <section className="gridTable"><h3>{tr("后续要核对的事")}</h3>
           {d.tracking.map((t,i)=><div key={i} className="nextItem"><strong>{tr(t.title)}</strong><p>{tr(t.state)} · {tr(t.detail)}</p></div>)}

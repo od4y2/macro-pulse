@@ -330,7 +330,6 @@ function Result({study:d,settings,apply,snapshot,country,pending,guided}:{
             upstream:snapshot.revision??'unknown',code:manifest.code_sha??undefined,sample_id:d.sampleId,
             research_run_id:manifest.research_run_id,report_type:'research-zip'}}}/>
         <ReportDownload file={d.downloads['research.zip']} run={manifest.research_run_id} sample={d.sampleId}/>
-        <a href={reviewRoute}>{zh?'复核原结果':'Verify archive'}</a>
         {backToIndex}
       </div>
       <details className="runVersion">

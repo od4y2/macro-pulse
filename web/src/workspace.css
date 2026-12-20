@@ -1,3 +1,4 @@
+.app[data-page] .batchTools button[aria-describedby="batchError"] span{display:inline}
 /* Keep the tighter hierarchy local to the overview. */
 .app[data-page=overview] .countryBar{min-height:60px;padding:8px 0}
 .app[data-page=overview] .catalogBar{margin:0 0 10px}

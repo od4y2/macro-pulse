@@ -72,6 +72,7 @@ async function journey(browser, width, height) {
       await at('.batchSummary time').waitFor()
     })
     const userAgent = await page.evaluate(() => navigator.userAgent)
+    assert.equal(await page.getByRole('button',{name:'刷新数据',exact:true}).count(),1)
     await checkWidth('Overview')
 
     await measure('countryProfile', async () => {
@@ -85,15 +86,18 @@ async function journey(browser, width, height) {
       await navigate('研究室')
       await button('写下判断').waitFor()
     })
+    assert.equal(await at('main a[href="?page=research&review=1"]').count(),1)
     await measure('composeJudgment', async () => {
       await button('写下判断').click()
       await at('dialog.judgment [name=judgment]').fill(note)
     })
+    const myJudgments=at('dialog.judgment').getByRole('link', {name:'我的判断', exact:true})
+    assert.equal(await myJudgments.count(),1)
     await measure('saveJudgment', async () => {
       await button('确认保存').click()
       await at('dialog.judgment').getByRole('status').filter({hasText:'已保存到我的判断'}).waitFor()
     })
-    await at('dialog.judgment').getByRole('link', {name:'我的判断', exact:true}).last().click()
+    await myJudgments.click()
     await saved()
     await checkWidth('Judgment journal')
     await measure('reopenSavedJudgment', async () => {
@@ -146,13 +150,21 @@ async function journey(browser, width, height) {
           at('.batchTools button').click(),
         ])
         const retryNotice = at('.notice[role=alert]').filter({hasText:'上次读取于'})
-        await retryNotice.getByRole('button', {name:'重试', exact:true}).waitFor()
+        await retryNotice.waitFor()
+        const retry=at('.batchTools').getByRole('button', {name:'重试', exact:true})
+        await retry.waitFor()
+        assert.equal(await retry.getAttribute('aria-describedby'),await retryNotice.getAttribute('id'))
+        assert.equal(await page.getByRole('button',{name:/^(重试|刷新数据)$/}).count(),1)
         assert.ok(await chart.isVisible(), 'the loaded chart stays visible after refresh fails')
+        await checkWidth('Offline retry')
       })
     } finally {
       offline = false
       await context.setOffline(false)
     }
+    await button('重试').click()
+    await button('刷新数据').waitFor()
+    assert.equal(await at('#batchError').count(),0)
 
     await measure('storyFirstRead',async()=>{
       await page.goto(origin+'/',{waitUntil:'domcontentloaded'})

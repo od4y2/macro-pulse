@@ -199,7 +199,7 @@ function Composer({packet:p,data,mode}:{packet:Packet,data?:Labor,mode:Mode}){
     ['agree',zh?'采纳':'Adopt'],['custom',zh?'改写':'Rewrite'],['doubt',zh?'质疑':'Question'],['unsure',zh?'继续观察':'Keep watching'],
   ]
   return <div className="jUi jCompose">
-    <div className="jRow"><LanguageSwitch/><JournalLink/></div>
+    <div className="jRow"><LanguageSwitch/>{!done&&<JournalLink/>}</div>
     <LocalNotice/>
     <div ref={panel} tabIndex={-1} className="jFocus">
       {original&&<div className="jOriginal"><small>{original.version.note.exposure==='first'?(zh?'已保存的初判':'Saved first response'):(zh?'已保存的回顾':'Saved review')} · {label(exposures[original.version.note.exposure],zh)}</small>
@@ -240,7 +240,6 @@ function Composer({packet:p,data,mode}:{packet:Packet,data?:Labor,mode:Mode}){
         <button className="jPrimary" disabled={busy||(!attached&&!text.trim())}>{original?(zh?'另存新版':'Save new version'):revealed?(zh?'确认保存':'Confirm and save'):(prior==='first'?(zh?'保存初判并看分析':'Save first and reveal'):(zh?'保存回顾并看分析':'Save review and reveal'))}</button>
         {!original&&<button type="button" disabled={busy||(!attached&&!text.trim())} onClick={()=>void save(true)}>{zh?'只存草稿':'Save draft only'}</button>}
         {!revealed&&<button type="button" disabled={busy} onClick={show}>{zh?'保留输入，先看分析':'Keep my text and reveal'}</button>}
-        {original&&<JournalLink/>}
       </div>
     </form>}
   </div>

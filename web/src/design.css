@@ -22,8 +22,6 @@ html[data-theme=dark] {
 .compact .headerHome {display:inline-flex}
 @media(max-width:1100px){
   .headerHome {display:inline-flex}
-}
-@media(max-width:900px){
   .heading:has(.headerHome) .brand {display:none}
 }
 @media(max-width:359px){

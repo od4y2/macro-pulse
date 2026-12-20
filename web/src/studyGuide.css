@@ -29,6 +29,13 @@
 .studyGuide .guideInputs strong{color:#193447;font-size:14px}
 .studyGuide .guideInputs a{display:block;overflow-wrap:anywhere;max-width:100%}
 .studyGuide .guideResult .labActions{margin-bottom:0}
+.studyGuide .storyChartReview{margin-top:16px}
+.studyGuide .storyChartReview summary{padding:8px 0;color:var(--green)}
+@media(max-width:500px){
+  .studyGuide .labInputs.storyInputs>label{flex:1 1 138px}
+  .studyGuide .labInputs.storyInputs>label:last-of-type{flex:0 1 98px}
+  .studyGuide .storyInputs~.guideResult th{width:40%}
+}
 .studyGuide .recoveryResult .labStats{color:var(--muted);font-size:13px}
 .studyGuide .recoveryResult .labStats strong{color:var(--text);letter-spacing:normal}
 .studyGuide .recoveryResult table{max-width:none;table-layout:auto;font-variant-numeric:tabular-nums}

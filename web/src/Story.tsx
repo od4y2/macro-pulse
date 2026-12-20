@@ -31,14 +31,12 @@ const rate=(v:number)=>String(v)+'%'
 const points=(v:number)=>v!==0&&Math.abs(v)<0.001?String(Math.abs(v)):Math.abs(v).toFixed(3)
 function StoryReading({d,snapshot}:{d:Labor,snapshot:Snapshot}){
   const {zh}=useLanguage()
-  const {headline:h,youth:y,gap}=d.changes
-  const movement=(v:number)=>v===0?(zh?'持平':'was unchanged'):
-    (v>0?(zh?'上升 ':'rose '):(zh?'下降 ':'fell '))+points(v)+(zh?' 个百分点':' pp')
+  const {gap}=d.changes
   return <section className="storyReading">
     <div>
       <h2>{zh?'两组数字，两个分母':'Two different denominators'}</h2>
-      <p>{zh?'总体失业率'+movement(h)+'，青年失业率'+movement(y)+'。两者的差距从 '+d.gaps[0]+' 变为 '+d.gaps[1]+' 个百分点。':
-        'Headline unemployment '+movement(h)+' and youth unemployment '+movement(y)+'. The gap moved from '+d.gaps[0]+' to '+d.gaps[1]+' percentage points.'}</p>
+      <p>{zh?'青年失业率与总体失业率的差值（青年减总体）从 '+(d.year-1)+' 年的 '+d.gaps[0]+' 个百分点变为 '+d.year+' 年的 '+d.gaps[1]+' 个百分点。':
+        'The youth rate minus the headline rate was '+d.gaps[0]+' percentage points in '+(d.year-1)+' and '+d.gaps[1]+' in '+d.year+'.'}</p>
       <p>{zh?'总体以全部劳动力为分母，已包含青年。青年指标只看 15–24 岁劳动力。即使失业率下降，也可能有人暂时退出求职。要知道就业人口是否增加，还需要就业人数和劳动参与率。':
         'The headline rate includes young people. The youth rate covers only the labour force aged 15–24. People leaving the labour force can lower unemployment. Check employment counts and participation before concluding that more people found work.'}</p>
       <h3>{zh?'下一次核对':'What to check next'}</h3>
@@ -124,7 +122,7 @@ export function Story({snapshot,onRead}:{snapshot:Snapshot,onRead:(href:string)=
           <>这一年，总体失业率{sentence(d.changes.headline)}。15–24 岁青年的失业率<strong>{sentence(d.changes.youth)}</strong>。</>:
           <>The headline rate {sentence(d.changes.headline)}. For ages 15–24, it <strong>{sentence(d.changes.youth)}</strong>.</>}</p>}
         {ready&&!revealed&&<p className="storyAnswer">{zh?'先看总体，再展开青年数据。':'Start with the headline rate, then reveal the youth figures.'}</p>}
-        {valid&&revealed&&<a className="storyAction" href={verifyHref(country,year)}>{zh?'换个年份验证':'Test another year'}<ArrowRight size={19}/></a>}
+        {ready&&revealed&&<a className="storyAction" href={verifyHref(country,year)}>{zh?'去研究室核对':'Verify in the lab'}<ArrowRight size={19}/></a>}
         {ready&&!revealed&&<button className="storyAction" onClick={()=>reveal(true)}>{zh?'展开青年数据':'Reveal youth data'}<ArrowRight size={19}/></button>}
       </div>
       <div className="storyPlot" aria-busy={loading}>

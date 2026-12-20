@@ -71,6 +71,7 @@ function localLink(e:React.MouseEvent){
 function Dashboard({snapshot,logo,load,loading,error}:{snapshot:Snapshot,logo:ReactNode,load:(metric:Metric,refresh?:boolean)=>void,loading:boolean,error:string}) {
   const {tr,zh}=useLanguage()
   const {cached}=snapshot
+  const refreshLabel=tr(loading?'Refreshing…':error?'Retry':'Refresh data')
   const [expired,expire]=useState(false)
   useEffect(()=>{
     const ms=Date.parse(snapshot.retrieved)+900000-Date.now()
@@ -287,9 +288,9 @@ function Dashboard({snapshot,logo,load,loading,error}:{snapshot:Snapshot,logo:Re
       <div className="canvas">
         {story?<div className="storyPage">
           <Story key={params.get('layout')==='partial'?'partial':'full'} snapshot={snapshot} onRead={rememberHome}/>
-        </div>:edition!==null?<Daily key={edition+':'+entry} onResearch={(ref,id)=>navigate(evidenceHref(ref,id))} actions={reader} edition={edition} choose={changeView} economies={economies} visit={(country,metric,to='overview')=>select(metric?{country,metric}:{country},to)}/>:<>
+        </div>:edition!==null?<Daily key={edition+':'+entry} onResearch={(ref,id)=>navigate(evidenceHref(ref,id))} actions={reader} edition={edition} choose={changeView} openDesk={()=>open('desk')} economies={economies} visit={(country,metric,to='overview')=>select(metric?{country,metric}:{country},to)}/>:<>
         {independent?<div className="sourceTools">
-          <a href={'?page=research&country='+filter.country}><ArrowLeft size={15}/>{tr('Research lab')}</a>
+          <a href={'?page=research&country='+filter.country}><ArrowLeft size={15}/>{zh?'返回研究室':'Back to the lab'}</a>
           <button className="secondary" onClick={copy}><Link2 size={16}/>{tr('Copy local link')}</button>
         </div>:<div className="countryBar between">
           <div className="countryName">
@@ -316,20 +317,21 @@ function Dashboard({snapshot,logo,load,loading,error}:{snapshot:Snapshot,logo:Re
               </span>
               <time dateTime={snapshot.retrieved}>{zh?'读取于 ':'Read '}{tr(snapshotDate)}</time>
             </span>
-            <button aria-label={tr("Refresh data")} title={tr(loading?"Refreshing…":"Refresh data")} aria-busy={loading} onClick={refresh} disabled={loading}><RefreshCw size={15}/><span>{tr(loading?'Refreshing…':'Refresh data')}</span></button>
+            <button aria-label={refreshLabel} title={refreshLabel} aria-busy={loading} aria-describedby={error?'batchError':undefined}
+              onClick={refresh} disabled={loading}><RefreshCw size={15}/><span>{refreshLabel}</span></button>
           </div>
         </div>
         {!showDetails && actionError && feedback}
-        {expired && !cached && <p className="notice" role="status">{tr("The current batch is over 15 minutes old.")} <button onClick={refresh} disabled={loading}>{tr("Refresh data")}</button></p>}
-        {cached && <p className="notice">{tr(snapshot.warning)} {tr("Showing the last saved batch from")} {tr(snapshotDate)}.</p>}
-        {error && <p className="notice" role="alert">{tr(error)} {tr("Previous batch from")} {tr(snapshotDate)}. <button onClick={refresh} disabled={loading}>{tr("Retry")}</button></p>}
+        {expired && !cached && !error && <p className="notice" role="status">{tr("The current batch is over 15 minutes old.")}</p>}
+        {cached && !error && <p className="notice">{tr(snapshot.warning)} {tr("Showing the last saved batch from")} {tr(snapshotDate)}.</p>}
+        {error && <p className="notice" id="batchError" role="alert">{tr(error)} {cached&&tr(snapshot.warning)} {tr("Previous batch from")} {tr(snapshotDate)}.</p>}
         {overview && fallback && <p role="status" className="notice">{zh ? tr(economy.name)+'暂无「'+tr(metrics[metric].label)+'」数据，暂时显示「'+tr(card.title)+'」。切到有数据的经济体后将恢复原指标。' : metrics[metric].label+' is unavailable for '+economy.name+'. Showing '+card.title.toLowerCase()+' instead. Your selection will return where available.'}</p>}
         {page==='briefing' ? <Briefing snapshot={snapshot} filter={filter}
            select={(patch,to)=>to==='daily'?changeView(''):select(patch,to)}/> :
          page==='research' ? source?<EvidenceStudy key={entry} snapshot={snapshot}/>:review?<Review key={entry}/>:journal?<Journal/>:<>
             <StudyGuide key={'guide'+entry+country} snapshot={snapshot} filter={filter}/>
             {!guide&&<>
-              <DefaultPage/><div className="jResearchLinks"><JournalLink/><div className="reviewLink"><a href={reviewRoute}><FolderHeart size={16}/>{zh?'复核或比较研究包':'Verify or compare research ZIPs'}</a></div></div>
+              <DefaultPage/><div className="jResearchLinks"><JournalLink/><div className="reviewLink"><a href={reviewRoute}><FolderHeart size={16}/>{zh?'复核或比较研究 ZIP':'Verify or compare research ZIPs'}</a></div></div>
               <Research key={entry} snapshot={snapshot} filter={filter} select={select}/>
             </>}
           </> :
@@ -406,7 +408,7 @@ function Workspace({logo = <><img className="mark" src="/pulse.svg" alt=""/>Macr
   if(edition!==null||((archive||audit||journal)&&error))return <div className="canvas">
     <div className="sourceTools"><LanguageSwitch/>{desk}<a href={lastStoryHref()}><House size={15}/>{zh?'首页':'Home'}</a><a href="?page=overview">{tr("返回概览")}</a></div>
     {error&&<p role="status" className="notice">{tr(error)} <button onClick={()=>load(currentMetric(),true)}>{tr('Retry')}</button></p>}
-    {edition!==null?<OfflineDaily edition={edition}/>:archive?<EvidenceStudy/>:journal?<Journal/>:<Review/>}
+    {edition!==null?<OfflineDaily edition={edition} openDesk={()=>open(true)}/>:archive?<EvidenceStudy/>:journal?<Journal/>:<Review/>}
   </div>
   return <div className="empty" role="status"><LanguageSwitch/>
     <img src="/pulse.svg" width="48" alt="MacroPulse"/>
@@ -418,10 +420,10 @@ function Workspace({logo = <><img className="mark" src="/pulse.svg" alt=""/>Macr
   </div>
 }
 
-function OfflineDaily({edition}:{edition:string}){
+function OfflineDaily({edition,openDesk}:{edition:string,openDesk:()=>void}){
   const actions=useRef<ReaderActions>(null)
-  return <Daily edition={edition} actions={actions} economies={[]}
+  return <Daily edition={edition} actions={actions} economies={[]} openDesk={openDesk}
     onResearch={(ref,id)=>location.assign(evidenceHref(ref,id))}
-    choose={id=>location.assign(id===null?'/':'?daily=1&edition='+encodeURIComponent(id))}
+    choose={id=>location.assign('?daily=1&edition='+encodeURIComponent(id))}
     visit={(iso,metric,to='overview')=>location.assign('?'+new URLSearchParams({country:iso,metric:metric??currentMetric(),page:to,...sourceFields(new URLSearchParams(location.search))}))}/>
 }

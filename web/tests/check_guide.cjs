@@ -123,6 +123,8 @@ async function journey(browser) {
   assert.equal(await at('.guideResult').count(),0)
   assert.deepEqual(queries(),[3,0])
   await at('.guideTitle a').click()
+  await at('.guideAsk input').waitFor()
+  assert.equal(await at('main a[href="?page=research&country=CHN"]').count(),1)
   await ask('美国在2020年后经济恢复的好吗?')
   const years=at('.studyGuide input[type=number]')
   const values=()=>years.evaluateAll(inputs=>inputs.map(i=>i.value))
