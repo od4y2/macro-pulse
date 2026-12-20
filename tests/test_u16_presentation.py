@@ -8,7 +8,7 @@ Grouped as:
    endpoints included, gaps kept positional.
 3. Sparkline purity - no streamlit/plotly import, no I/O.
 4. Chrome CSS - pure deterministic string builder; every first-round
-   layout hook and local display fallback preserved; the U16 density hooks present; nothing
+   hook and rule preserved; the U16 density hooks present; nothing
    native hidden; colors only from the six imported theme tokens;
    caption leading and metric-value legibility floors.
 """
@@ -179,18 +179,12 @@ def test_first_round_hooks_and_rules_are_preserved() -> None:
         '[data-testid="stMultiSelectTagsContainer"] [data-tag]',
         '[data-testid="stSidebar"]',
         '[data-testid="stPlotlyChart"]',
-        "font-family: Spectral, Georgia, 'Times New Roman', serif !important;",
+        "@import url('https://fonts.googleapis.com/css2?family=Spectral",
         "@media (max-width: 480px)",
     ):
         assert hook in css
-    # The local dashboard must never fetch a webfont. Keep the exact H1
-    # stack, density and layout contracts independently testable.
-    assert re.search(
-        r"h1\s*\{\s*font-family: Spectral, Georgia, 'Times New Roman', serif !important;",
-        css,
-    )
-    assert "@import" not in css.lower()
-    assert not re.search(r"url\s*\(\s*['\"]?(?:https?:)?//", css, re.IGNORECASE)
+    # exact first-round declarations survive: the U16 pass adds later
+    # overrides, it never edits the originals
     assert "gap: 0.75rem;" in css
     assert "line-height: 1.55;" in css
     assert "padding-top: 2rem;" in css

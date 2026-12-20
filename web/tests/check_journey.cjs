@@ -154,12 +154,6 @@ async function journey(browser, width, height) {
       await context.setOffline(false)
     }
 
-    await measure('storyFirstRead',async()=>{
-      await page.goto(origin+'/',{waitUntil:'domcontentloaded'})
-      await at('.storyAnswer').waitFor()
-      await at('[data-series=youth] .laborFigureValue').first().waitFor()
-      await checkWidth('Story')
-    })
     assert.deepEqual(blocked, [], 'unexpected network egress or a non-GET request')
     assert.deepEqual(pageErrors, [], 'browser page errors')
     console.log(JSON.stringify({

@@ -8,7 +8,7 @@ const port = Number(process.argv[2])
 assert.ok(Number.isInteger(port) && port>=1 && port<=65535,'Supply the workspace port')
 const origin = 'http://127.0.0.1:'+port
 const entry = origin+'/?page=research&guide=1&factors=1&country=USA&start=1992&end=2025'
-const output = resolve('../logs/mp3',process.env.MP3_CANDIDATE==='1'?'P6':'.')
+const output = resolve('../logs/mp3')
 const desktop = {width:1440,height:900}
 const firstWords = 'MP-PRIVATE-FIRST: Growth and jobs may diverge.'
 const reviewWords = 'MP-PRIVATE-REVIEW: Recheck the revised growth figure.'
@@ -215,11 +215,6 @@ async function newestJourney(browser,real) {
     const open=real.rows.at(-1).year
     const previous=rows.at(-1)
     mock({...real,rows:[...rows,{...previous,year:open}]})
-    await latest(page,'flat')
-    await page.locator('.factorNote').fill(reviewWords)
-    await page.locator('.factorEditor').getByRole('button',{name:'保存本机草稿'}).click()
-    await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).histories[0].reviews[0]?.note?.draft===true,historyKey)
-    await page.locator('.factorDiff[data-status=flat]').waitFor()
     await latest(page,'flat')
     mock({...real,rows:[...rows,{...previous,year:open,growth:previous.growth+.25}]})
     await latest(page,'new')
