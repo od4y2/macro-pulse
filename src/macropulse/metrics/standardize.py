@@ -67,6 +67,7 @@ class StandardizedPoint:
     input_periods: tuple[date, ...]
     deviation: float | None
     window_occupancy: int
+    window_periods: tuple[date, ...] = ()  # including unobserved calendar slots
 
     def __post_init__(self) -> None:
         if self.value is None and not self.missing_reason:
@@ -117,19 +118,32 @@ def standardize_series(
             for k in range(window - 1, -1, -1)  # chronological order
         ]
         present = [by_period[m] for m in members if m in by_period]
+        input_periods = tuple(m.period for m in present)
         values = [m.value for m in present if m.value is not None]
         occupancy = len(values)
 
         if p.value is None:
             out.append(
                 StandardizedPoint(
-                    p.period, None, "input_missing", tuple(members), None, occupancy
+                    p.period,
+                    None,
+                    "input_missing",
+                    input_periods,
+                    None,
+                    occupancy,
+                    tuple(members),
                 )
             )
         elif occupancy < min_occupancy:
             out.append(
                 StandardizedPoint(
-                    p.period, None, "insufficient_history", tuple(members), None, occupancy
+                    p.period,
+                    None,
+                    "insufficient_history",
+                    input_periods,
+                    None,
+                    occupancy,
+                    tuple(members),
                 )
             )
         else:
@@ -138,7 +152,13 @@ def standardize_series(
             if mad == 0:
                 out.append(
                     StandardizedPoint(
-                        p.period, None, "zero_scale", tuple(members), None, occupancy
+                        p.period,
+                        None,
+                        "zero_scale",
+                        input_periods,
+                        None,
+                        occupancy,
+                        tuple(members),
                     )
                 )
             else:
@@ -146,7 +166,13 @@ def standardize_series(
                 value = -deviation if direction == "lower_is_better" else deviation
                 out.append(
                     StandardizedPoint(
-                        p.period, value, None, tuple(members), deviation, occupancy
+                        p.period,
+                        value,
+                        None,
+                        input_periods,
+                        deviation,
+                        occupancy,
+                        tuple(members),
                     )
                 )
     return out

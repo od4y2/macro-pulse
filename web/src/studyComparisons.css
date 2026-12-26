@@ -1,0 +1,134 @@
+.mpLab .labNumber{text-align:right;font-variant-numeric:tabular-nums}
+.mpLab .comparisonPanel{container:comparison / inline-size}
+.mpLab .comparisonPanel h3{margin:0;font-size:18px}
+.mpLab .comparisonQuestion{font-size:14px;color:var(--text);margin:6px 0 16px}
+.mpLab .comparisonBar,.estimateTools,.periodOptions,.methodChoice,.mpLab .comparisonBar label{
+  display:flex;flex-wrap:wrap;gap:12px;align-items:center
+}
+.mpLab .comparisonBar{padding:12px 16px;gap:12px 26px;background:var(--surface-muted);border-radius:10px}
+.mpLab .comparisonBar label{color:var(--text);font-size:13px;gap:8px;max-width:100%}
+.mpLab .comparisonBar input[type=number],.mpLab .lagOptions input{width:80px;background:var(--surface)}
+.mpLab .comparisonBar input[type=checkbox]{width:16px;height:16px;margin:0;flex:none}
+.comparisonBar .labPrimary{margin-left:auto}
+.mpLab .comparisonPanel details.lagOptions{border:0;padding:9px 0 0}
+.lagOptions summary,.statDetails>summary{color:var(--muted);font-size:13px;width:fit-content}
+.mpLab .lagOptions label{display:flex;gap:12px;align-items:center;margin-top:10px}
+.mpLab .comparisonPanel summary:hover{color:var(--green)}
+.mpLab .comparisonPanel p[role=alert],.mpLab .comparisonPanel .estimateCaution{
+  background:var(--warning-surface);color:var(--warning-text);display:flex;gap:8px;align-items:baseline;
+  padding:9px 12px;border-radius:8px;max-width:none
+}
+.estimateCaution svg{align-self:flex-start;margin-top:3px}
+.mpLab .comparisonPanel .slopeReading{color:var(--text);font-weight:560;max-width:none;margin-top:14px}
+.estimateTools{justify-content:space-between;font-size:13px;color:var(--muted);margin:16px 0 10px}
+.methodChoice{gap:4px;font-size:12px}
+.methodChoice>span{margin-right:6px}
+.mpLab .methodChoice button,.mpLab .methodChoice button[aria-pressed=true]{
+  font:600 12px Inter,sans-serif;padding:0 12px;min-height:31px;border-radius:8px;border:1px solid var(--border)
+}
+.mpLab .methodChoice button[aria-pressed=true]{border-color:transparent}
+.methodChoice button:hover{border-color:var(--green)}
+.estimateList{border-radius:11px;border:1px solid var(--border);font-variant-numeric:tabular-nums}
+.estimateRow,.estimateHead{
+  display:grid;grid-template-columns:minmax(108px,1fr) minmax(66px,.7fr) minmax(110px,3fr) minmax(148px,1.2fr) minmax(86px,.85fr);
+  align-items:center;gap:18px;padding:0 18px;text-align:right
+}
+.estimateHead{border-radius:10px 10px 0 0;background:var(--surface-muted);font-size:12px;color:var(--muted);font-weight:580;min-height:36px}
+.estimateHelp{position:relative;display:inline-flex;vertical-align:middle;letter-spacing:normal}
+.estimateHelp button{color:var(--green);border-radius:50%;width:24px;height:24px;cursor:help;-webkit-tap-highlight-color:transparent}
+.estimateHelp button:hover,.estimateHelp button:focus-visible,.estimateHelp:has([role=tooltip]:not([hidden])) button{background:var(--selected)}
+.estimateTip{position:absolute;bottom:100%;padding-bottom:7px;z-index:4;width:min(290px,100cqi - 6px);
+  text-align:left;font-size:13px;font-weight:400;line-height:1.6;color:var(--surface)}
+.estimateTip>span{display:block;background:var(--text);border-radius:10px;padding:12px 14px;box-shadow:0 5px 20px #0c20372b}
+.estimateTip strong{display:block;font-weight:680;margin-bottom:4px;text-wrap:balance}
+.estimateTip::after{content:"";position:absolute;left:var(--pointer);bottom:3px;width:10px;height:10px;
+  background:var(--text);transform:translateX(-50%) rotate(45deg)}
+.estimateTip.below{bottom:auto;top:100%;padding:7px 0 0}
+.estimateTip.below::after{bottom:auto;top:3px}
+.slopeHelp .estimateTip{width:min(320px,100cqi - 6px)}
+.estimateTip.side{bottom:auto;padding:0 0 0 8px}
+.estimateTip.side::after{bottom:auto;top:var(--pointer);left:4px;transform:translateY(-50%) rotate(45deg)}
+.estimateBounds .estimateHelp,.slopeName{display:none}
+.slopeAxis,.slopeHint{display:block}
+.slopeHint{margin-top:6px;font-size:12px;opacity:.9}
+.slopePair{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:5px;padding-top:5px;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+.slopePair b{font-size:14px}
+.slopePlot{display:grid;gap:3px;margin:6px 0 9px;font-size:12px;line-height:1.4}
+.slopePlot svg{display:block;width:100%;height:auto;fill:currentColor}
+.slopePlot circle{opacity:.7}
+.slopePlot line{stroke:#ffb873}
+.slopeLegend{color:#ffb873}
+html[data-theme=dark] .slopePlot line{stroke:#b34b04}
+html[data-theme=dark] .slopeLegend{color:#933d04}
+.slopePlot>span:last-child{text-align:right}
+.estimateHelp.slopeHelp{max-width:100%}
+.estimateHelp.slopeHelp button{width:auto;max-width:100%;height:auto;min-height:32px;flex-direction:column;gap:0;align-items:flex-end;color:var(--text);border-radius:6px}
+.slopeNumber{font-size:19px;font-weight:700;letter-spacing:-.025em;text-decoration:underline dotted var(--muted) 1px;text-underline-offset:4px}
+.estimateMiniRange{display:none}
+.estimateLabel,.estimateHead>:first-child{text-align:left}
+.estimateRow{border-top:1px solid var(--border);min-height:68px;font-size:14px}
+.estimateRow:hover{background:var(--surface-muted)}
+.estimateRow:last-child{border-radius:0 0 10px 10px}
+.estimateLabel{display:grid;gap:2px}
+.estimateBounds>span{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+.estimateSign{font-size:13px;color:var(--green)}
+.estimateSign.uncertain{color:var(--warning-text)}
+.estimateMissing{grid-column:2/-1;color:var(--muted);font-size:13px}
+.estimateAxis,.estimatePlot{position:relative;display:flex;align-items:center;align-self:stretch}
+.estimateAxis>span{position:absolute;transform:translateX(-50%)}
+.estimatePlot::before{content:"";height:1px;width:100%;background:var(--border)}
+.estimatePlot i{border-left:1px dashed var(--muted);position:absolute;top:0;bottom:0}
+.estimatePlot span{position:absolute;background:var(--green);height:3px;border-radius:2px}
+.estimatePlot span::before,.estimatePlot span::after{content:"";width:2px;height:12px;background:inherit;position:absolute;top:-4.5px;right:0}
+.estimatePlot span::before{left:0}
+.estimatePlot b{position:absolute;background:var(--green);width:14px;height:14px;border-radius:50%;border:2px solid var(--surface);transform:translateX(-50%)}
+.mpLab .estimateKey{font-size:12.5px;max-width:none;margin:12px 0 16px}
+.mpLab .comparisonPanel details.statDetails{padding:12px 0 0}
+.compareNext,.editPeriods summary{color:var(--green);font-size:13px;font-weight:620;min-height:36px}
+.compareNext{margin-top:8px}
+.compareNext:hover{text-decoration:underline;text-underline-offset:3px}
+.periodOptions{margin-bottom:16px;gap:8px 16px}
+.mpLab .comparisonPanel details.editPeriods{border:0;padding:0}
+.editPeriods[open]{flex-basis:100%}
+.editPeriods summary{display:flex;width:fit-content;align-items:center;gap:6px;list-style:none}
+.editPeriods summary::-webkit-details-marker{display:none}
+.editPeriods[open] summary svg{transform:rotate(180deg)}
+.editPeriods form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,206px),1fr));align-items:end;gap:12px}
+.editPeriods fieldset{padding:8px 10px 10px;margin:0}
+.editPeriods form button{justify-self:start}
+.editPeriods [role=alert]{grid-column:1/-1}
+.mpLab .editPeriods input[aria-invalid=true]{border-color:var(--warning-text)}
+@container comparison (max-width:750px){
+  .estimateRow,.estimateHead{grid-template-columns:1fr .8fr 1.35fr 1fr;gap:10px;padding:0 12px}
+  .estimateAxis,.estimatePlot,.estimateKey .plotKey{display:none}
+  .estimateMiniRange{display:flex;align-items:center;justify-content:center;width:90px;height:10px;
+    margin:3px auto 12px;border-inline:2px solid currentColor}
+  .estimateMiniRange::before,.estimateMiniRange::after{content:"";width:50%;height:2px;background:currentColor}
+  .estimateMiniRange i{flex:none;width:10px;height:10px;border-radius:50%;background:currentColor;margin:0 2px}
+  .mpLab .comparisonBar{gap:8px 14px}
+}
+@container comparison (max-width:510px){
+  .mpLab .comparisonBar{align-items:stretch;flex-direction:column;padding:12px}
+  .mpLab .comparisonBar label{gap:6px;flex-wrap:nowrap}
+  .mpLab .comparisonBar input[type=number]{width:64px;flex:none}
+  .comparisonBar .labPrimary{margin:0}
+  .estimateHead{display:none}
+  .estimateRow{grid-template-columns:1fr 1fr;gap:6px 10px;padding:13px 12px;font-size:13px}
+  .estimateRow:first-child{border:0;border-radius:10px 10px 0 0}
+  .estimateSign{grid-row:2;grid-column:1;text-align:left}
+  .estimateLabel{align-self:start}
+  .estimateSlope{align-self:start}
+  .slopeName,.estimateBounds>span{position:static;clip-path:none;overflow:visible;width:auto;height:auto;font-size:12px;font-weight:500;color:var(--muted)}
+  .estimateRow .estimateHelp{display:inline-flex}
+  .estimateHelp button{height:28px;width:28px;cursor:pointer}
+  .slopeName{display:flex;align-items:center;height:28px}
+  .slopeName svg{margin:0 6px;color:var(--green)}
+  .slopeNumber{text-decoration:none}
+  .estimateBounds{grid-row:2;grid-column:2}
+  .estimateBounds>span{display:block}
+  .estimateMissing{font-size:12px}
+  .estimateTools{margin-top:12px}
+  .methodChoice{width:100%}
+  .methodChoice>span{margin-right:auto}
+  .periodOptions{gap:6px 12px}
+}

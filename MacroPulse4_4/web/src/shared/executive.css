@@ -1,0 +1,78 @@
+.app .executiveLabel {
+  color: var(--green);
+  font: 700 13px/1.55 var(--title);
+  border-inline-start: 3px solid currentColor;
+  padding-inline-start: 9px;
+  display: inline-block;
+  letter-spacing: .025em;
+}
+.app .executive { min-width: 0; overflow-wrap: anywhere; }
+.app .executive .insightStamp {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  font: 500 13px/1.55 var(--title);
+  color: var(--muted);
+}
+.app .executive .summaryText h3 {
+  margin: 6px 0;
+  color: var(--ink);
+  font: 680 clamp(24px,2.15vw,36px)/1.35 var(--title);
+  text-wrap: balance;
+  letter-spacing: -.022em;
+}
+.app .executive .summaryText h3 strong { font-weight: inherit; color: var(--green); }
+.app .executive .summaryText p {
+  margin: 0;
+  color: var(--text);
+  font: 450 clamp(16px,1.2vw,18px)/1.7 var(--reading);
+  text-wrap: pretty;
+}
+.app .executive .summaryText p.scopeNote { color: var(--muted); font-size: 14px; margin-top: 3px; }
+.app .executive[data-limited] h3 { font-size: clamp(19px,1.7vw,24px); }
+.app .executive h3:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.app :is(.countrySheet,.economyAnswer)>.executive { margin-bottom: 10px; }
+.app :is([data-page=overview],.countrySheet)>.executive,
+.app .executive:has(+ .charts) { padding: 12px 0 16px; }
+@media(max-width:620px) {
+  .app .executive .summaryText h3 { font-size: 22px; }
+  .app .executive .summaryText p { font-size: 15px; line-height: 1.6; }
+  .app .executive .summaryText p.scopeNote { font-size: 13px; }
+  .app .executive .insightStamp { gap: 1px 7px; font-size: 12px; }
+}
+.app .storyFinding .storyGap { margin: 8px 0; color: var(--text); font: 600 17px/1.6 var(--reading); }
+.app .storyFinding .storyQuestion { margin-bottom: 8px; }
+.app .topicExecutive h1 { margin-top: 6px; }
+.app .topicExecutive p { margin: 6px 0; font: 450 17px/1.65 var(--reading); }
+.app .topicExecutive+.topicFinding { border: 0; background: none; padding: 0; color: var(--muted); font-size: 14px; }
+.app .topicQuestion { color: var(--muted); font: 550 15px/1.5 var(--title); margin: 0; }
+.app .dailyPublicChanges>.executive { border-bottom: 1px solid var(--border); padding: 3px 0 16px; margin-bottom: 16px; }
+.app .okunResult>.executiveLabel { margin-bottom: 8px; }
+.app .okunResult>h3 { font: 660 clamp(22px,2vw,32px)/1.4 var(--title); }
+
+.app .countrySheet[data-reading] { grid-template-columns: minmax(0,1fr); gap: 10px; }
+.app .countrySheet[data-reading] .executive { margin: 0; padding-block: 6px; scroll-margin-top: 86px; }
+@media(min-width:1020px) {
+  .app .countrySheet[data-reading] .countryLead { grid-template-columns: minmax(0,1.65fr) minmax(310px,1fr); }
+}
+@media(max-width:620px) {
+  .app .cmp[data-reading] .cmp-series .cmp-chart { order: -1; }
+  .app .cmp[data-reading] .cmp-series .cmp-chart svg { height: auto; }
+  .app .cmp[data-reading] .cmp-result>.cmp-head { gap: 3px 10px; }
+  .app .cmp[data-reading] .cmp-result .cmp-head+p { margin-bottom: 3px; }
+  .app .cmp[data-reading] .cmp-result .cmp-head+p+label { display: inline-flex; align-items: center; gap: 8px; margin: 2px 0; }
+  .app .executive .summaryText h3:has(strong) { text-wrap: pretty; }
+  .app .executive .summaryText h3 strong { display: block; }
+}
+.app .briefReading .executiveLabel { color: inherit; }
+.app :is(.guideResult,.factorResultsSection) .executive .summaryText h3 { font-size: clamp(21px,1.9vw,29px); }
+.app .guideResult>.executive { margin-bottom: 16px; }
+.app .countrySheet[data-reading] .openComparison { margin-top: 10px; min-height: 44px; }
+.app .cmp-result#cmp-results { scroll-margin-top: 72px; }
+.app .cmp-result#cmp-results:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media(max-width:620px) {
+  .app .cmp[data-reading] .cmp-series[data-survey] .cmp-legend { order: -3; }
+  .app .cmp[data-reading] .cmp-series[data-survey] .cmp-inspect { order: -2; }
+  .app .cmp[data-reading] .cmp-series[data-survey] .cmp-legend button { min-height: 44px; }
+}

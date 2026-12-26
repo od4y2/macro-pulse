@@ -154,10 +154,10 @@ def test_health_ok(client: TestClient) -> None:
 
 
 def test_health_degraded_when_database_unreachable() -> None:
-    engine = create_engine(
-        "postgresql+psycopg://macropulse:macropulse@localhost:1/unreachable",
-        future=True,
-    )
+    def unavailable():
+        raise OSError("simulated database outage")
+
+    engine = create_engine("postgresql+psycopg://", creator=unavailable)
     app = create_app(session_factory=sessionmaker(bind=engine, future=True))
     with TestClient(app) as test_client:
         response = test_client.get("/health")

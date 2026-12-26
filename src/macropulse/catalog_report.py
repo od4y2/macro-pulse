@@ -45,7 +45,9 @@ def render_report() -> str:
             lines.append(f"  limitations  : {i.limitations}")
     lines.append("")
     unverified = indicators_needing_verification()
-    lines.append(f"Source codes awaiting live verification (S04/S05): {len(unverified)}")
+    lines.append(
+        f"Source codes awaiting live verification (S04/S05): {len(unverified)}"
+    )
     for ind_id, code in unverified:
         lines.append(f"  - {ind_id}: {code}")
     return "\n".join(lines)

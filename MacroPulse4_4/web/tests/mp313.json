@@ -1,0 +1,1912 @@
+{
+  "version": "3.1.3",
+  "status": "planning_only",
+  "locale": "zh-CN",
+  "purpose": "审查编号对应一项独立验收标准。Q 研究问句，S 全站搜索，N 冻结数值，R 回归场景。数据只用于开发测试，不得在产品逻辑硬编码。",
+  "baseline": {
+    "reviewed": "2026-12-20",
+    "source": "MacroPulse 3.1.2 本地工作副本，含未提交前端修改",
+    "commit": "0985319051d48ed44bb4bd6a6cdb790f0a2130e3",
+    "builds": [
+      "index-ft64sfKK.js",
+      "index-DJhkQ06X.js"
+    ],
+    "score": 7.9,
+    "target": 8.5,
+    "dimensions": [
+      "数据准确性",
+      "可读性",
+      "视觉体验",
+      "研究深度",
+      "洞察多样性",
+      "交互体验"
+    ],
+    "scoreRule": "0 至 10 分，0.5 分步进。null 表示不适用，维度有效分等权平均后对全部功能等权，不提前舍入。无法验证另标状态，不能作为 null 剔除。",
+    "notExecutedFor313": true
+  },
+  "tasks": [
+    {
+      "task": "T01",
+      "phase": 1,
+      "goal": "守住原问题",
+      "name": "识别国家、指标限定词与年份",
+      "features": [
+        "D02",
+        "D03",
+        "D05"
+      ],
+      "done": "把未支持的口径、未收录国家和待澄清项保留在确认页。",
+      "caseIds": [
+        "Q01",
+        "Q02",
+        "Q03",
+        "Q05",
+        "Q06",
+        "Q07",
+        "Q08"
+      ]
+    },
+    {
+      "task": "T02",
+      "phase": 1,
+      "goal": "守住原问题",
+      "name": "把确切年份带到比较结果",
+      "features": [
+        "D04"
+      ],
+      "done": "同年可比较，图、表、摘要、分享与导出使用同一期间。",
+      "caseIds": [
+        "Q04",
+        "Q09",
+        "R01",
+        "R02",
+        "R03",
+        "R04"
+      ]
+    },
+    {
+      "task": "T03",
+      "phase": 1,
+      "goal": "守住原问题",
+      "name": "确认、重开与改选",
+      "features": [
+        "D01",
+        "D06"
+      ],
+      "done": "示例可编辑，重开只使用已确认条件，错误可单独修正。",
+      "caseIds": [
+        "Q01",
+        "Q02",
+        "Q03",
+        "Q04",
+        "Q05",
+        "Q06",
+        "Q07",
+        "Q08",
+        "Q09",
+        "R05",
+        "R06"
+      ]
+    },
+    {
+      "task": "T04",
+      "phase": 2,
+      "goal": "让洞察可以验证",
+      "name": "区分代表点和排除样本",
+      "features": [
+        "E03",
+        "E08"
+      ],
+      "done": "分别呈现完整样本、仅去掉标记点、后移起点，支持还原。",
+      "caseIds": [
+        "N01",
+        "N02",
+        "R07"
+      ]
+    },
+    {
+      "task": "T05",
+      "phase": 2,
+      "goal": "让洞察可以验证",
+      "name": "解释变换、滞后和跨国差异",
+      "features": [
+        "E02",
+        "E04",
+        "E05"
+      ],
+      "done": "展示损失的年份、逐国排除结果和区间限制。",
+      "caseIds": [
+        "N03",
+        "R08",
+        "R09"
+      ]
+    },
+    {
+      "task": "T06",
+      "phase": 2,
+      "goal": "让洞察可以验证",
+      "name": "研究设置、报告与复核一致",
+      "features": [
+        "D07",
+        "D09",
+        "F01",
+        "F02",
+        "F03"
+      ],
+      "done": "区分草稿与已运行结果，网页、HTML、PDF 和离线核验可逐项对照。",
+      "caseIds": [
+        "R10",
+        "R11"
+      ]
+    },
+    {
+      "task": "T07",
+      "phase": 3,
+      "goal": "缩短查数和比较路径",
+      "name": "搜索到正确目的地",
+      "features": [
+        "A04",
+        "A05",
+        "G02",
+        "G03"
+      ],
+      "done": "全站与日报内搜索分清范围，同义词、跨国意图和入口可达。",
+      "caseIds": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09",
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14",
+        "S15",
+        "S16",
+        "S17",
+        "S18",
+        "S19",
+        "S20",
+        "S21",
+        "S22",
+        "S23",
+        "S24",
+        "S25",
+        "S26",
+        "S27",
+        "S28",
+        "S29",
+        "S30",
+        "S31",
+        "R12"
+      ]
+    },
+    {
+      "task": "T08",
+      "phase": 3,
+      "goal": "缩短查数和比较路径",
+      "name": "从读数到区间研究",
+      "features": [
+        "B01",
+        "B05",
+        "B08",
+        "B09"
+      ],
+      "done": "区间终值、最新值和可配对数分别展示，下载按原值计算。",
+      "caseIds": [
+        "N04",
+        "N05",
+        "R13"
+      ]
+    },
+    {
+      "task": "T09",
+      "phase": 3,
+      "goal": "缩短查数和比较路径",
+      "name": "解释覆盖、排名与缺测",
+      "features": [
+        "B02",
+        "B03",
+        "B04",
+        "C02",
+        "C03",
+        "C04"
+      ],
+      "done": "共同期、参照国、排名分母、缺测和指数基期透明。",
+      "caseIds": [
+        "R04",
+        "R14",
+        "R15"
+      ]
+    },
+    {
+      "task": "T10",
+      "phase": 3,
+      "goal": "缩短查数和比较路径",
+      "name": "小屏改选、撤销与比较组返回",
+      "features": [
+        "A07",
+        "C01",
+        "C05",
+        "C06"
+      ],
+      "done": "选择区可收起，改选后能复原，图例与键盘焦点可达。",
+      "caseIds": [
+        "R06",
+        "R16"
+      ]
+    },
+    {
+      "task": "T11",
+      "phase": 4,
+      "goal": "让用户读懂数字",
+      "name": "首页、专题与导航",
+      "features": [
+        "A01",
+        "A02",
+        "A03",
+        "A06"
+      ],
+      "done": "自然首页、主题和语言偏好保持，年份变化可按相同尺度对比。",
+      "caseIds": [
+        "R17"
+      ]
+    },
+    {
+      "task": "T12",
+      "phase": 4,
+      "goal": "让用户读懂数字",
+      "name": "来源、时间线与离线恢复",
+      "features": [
+        "B06",
+        "B07",
+        "D08"
+      ],
+      "done": "分开说明观察期、发布日期、入库时间、补充资料和缓存状态。",
+      "caseIds": [
+        "R18"
+      ]
+    },
+    {
+      "task": "T13",
+      "phase": 4,
+      "goal": "让用户读懂数字",
+      "name": "就业、多因素与政策练习",
+      "features": [
+        "E01",
+        "E06",
+        "E07"
+      ],
+      "done": "读者知道反例、分母及每项筛选限制，合成数据持续标识。",
+      "caseIds": [
+        "R19",
+        "R20"
+      ]
+    },
+    {
+      "task": "T14",
+      "phase": 5,
+      "goal": "从原刊到复查",
+      "name": "日报、简报与利差复盘",
+      "features": [
+        "G01",
+        "G04",
+        "G05",
+        "G06",
+        "G07"
+      ],
+      "done": "区分新增、修订和再次收录，能够沿着依据回原刊。",
+      "caseIds": [
+        "R21",
+        "R22",
+        "R23"
+      ]
+    },
+    {
+      "task": "T15",
+      "phase": 5,
+      "goal": "从原刊到复查",
+      "name": "历史研究、追加和周稿更正",
+      "features": [
+        "F04",
+        "F05",
+        "F06"
+      ],
+      "done": "分别记录原窗口与新增样本，变更可定位，原稿保留。",
+      "caseIds": [
+        "R24"
+      ]
+    },
+    {
+      "task": "T16",
+      "phase": 6,
+      "goal": "保护个人记录和使用习惯",
+      "name": "收藏、方案、备份与同步",
+      "features": [
+        "H01",
+        "H02",
+        "H05",
+        "H06"
+      ],
+      "done": "明示每次保存和导出的内容，失败可恢复、冲突不覆盖。",
+      "caseIds": [
+        "R25",
+        "R26"
+      ]
+    },
+    {
+      "task": "T17",
+      "phase": 6,
+      "goal": "保护个人记录和使用习惯",
+      "name": "判断与提醒",
+      "features": [
+        "H03",
+        "H04"
+      ],
+      "done": "从图表写下可复查判断，新证据到来时能说明复查依据。",
+      "caseIds": [
+        "R27"
+      ]
+    },
+    {
+      "task": "T18",
+      "phase": 6,
+      "goal": "保护个人记录和使用习惯",
+      "name": "经典页兼容和首图性能",
+      "features": [
+        "A08",
+        "F07"
+      ],
+      "done": "旧入口可返回，慢网竞态不串结果，记录首图和切换时间。",
+      "caseIds": [
+        "R28"
+      ]
+    }
+  ],
+  "features": [
+    {
+      "id": "A01",
+      "group": "首页与导航",
+      "feature": "首次访问与首页偏好",
+      "priority": "P2",
+      "task": "T11",
+      "baselineDimensions": [9, 8.5, 8.5, null, null, 9],
+      "change": "保留自然首页，在首图后并排放查数和比较的普通文字入口。",
+      "accept": "手机首屏不弹窗，已设研究室者仍按偏好进入，旧链接不带入旧筛选。"
+    },
+    {
+      "id": "A02",
+      "group": "首页与导航",
+      "feature": "就业专题与年份切换",
+      "priority": "P1",
+      "task": "T11",
+      "baselineDimensions": [9.5, 9, 8.5, 8, 7.5, 9],
+      "change": "标清专题年份和最近可用年，提供同尺度变化量视图。",
+      "accept": "切至 2025 后可一键回到 2023，切视图仍保持年份与原始差值。"
+    },
+    {
+      "id": "A03",
+      "group": "首页与导航",
+      "feature": "跨页导航与五项底栏",
+      "priority": "P1",
+      "task": "T11",
+      "baselineDimensions": [9, 8, 8.5, null, null, 8],
+      "change": "给深层页增加带目的地的返回文字，保持原列表焦点。",
+      "accept": "从查数和研究分别进入比较，返回各自入口且滚动位置保持。"
+    },
+    {
+      "id": "A04",
+      "group": "首页与导航",
+      "feature": "全局搜索与别名",
+      "priority": "P1",
+      "task": "T07",
+      "baselineDimensions": [8, 7, 8, null, null, 6],
+      "change": "给同义词归一化，未命中时列出日报资料、指标或比较入口供选。",
+      "accept": "原有 18 个候选逐一核对落点，13 个空结果逐个补齐。31 条都到正确目标或给出指定的澄清。"
+    },
+    {
+      "id": "A05",
+      "group": "首页与导航",
+      "feature": "按页面显示工具和国家",
+      "priority": "P1",
+      "task": "T07",
+      "baselineDimensions": [9, 8, 8, null, null, 8],
+      "change": "候选项注明保留本组或打开单国，并显示目标国家。",
+      "accept": "比较页搜 CPI 保留整组，搜 Japan CPI 先提示单国，后退恢复整组。"
+    },
+    {
+      "id": "A06",
+      "group": "首页与导航",
+      "feature": "双语、主题与品牌",
+      "priority": "P2",
+      "task": "T11",
+      "baselineDimensions": [8, 7.5, 8.5, null, null, 8],
+      "change": "让搜索、图表和导出共用指标名称，深色下加强注释对比。",
+      "accept": "同一青年指标在中英文下逐处核对，320 像素宽不截断。"
+    },
+    {
+      "id": "A07",
+      "group": "首页与导航",
+      "feature": "窄屏操作与键盘返回",
+      "priority": "P1",
+      "task": "T10",
+      "baselineDimensions": [9, 8, 8, null, null, 8],
+      "change": "选定后提供折叠选择区的按钮，固定显示已选数量和改选入口。",
+      "accept": "390 像素可看到完整图例和关键数值，键盘从结果返回刚才的国家。"
+    },
+    {
+      "id": "A08",
+      "group": "首页与导航",
+      "feature": "首图加载与页面切换",
+      "priority": "P2",
+      "task": "T18",
+      "baselineDimensions": [9, 8, 8, null, null, 8],
+      "change": "保留首图优先加载。补测限速环境，记录切换条件后旧图消失与新图出现时间。",
+      "accept": "同样的六组条件分别记录首图和切图时间，慢请求返回时不覆盖新选择。"
+    },
+    {
+      "id": "B01",
+      "group": "查数与来源",
+      "feature": "概览主图与区间读数",
+      "priority": "P1",
+      "task": "T08",
+      "baselineDimensions": [9, 8.5, 8.5, 8, 7, 8.5],
+      "change": "标注“选区终值”和“全图最新值”，同时显示对应年份。",
+      "accept": "切换选区后浅色区、终点标签和卡片同步，重置后只显示最新值。"
+    },
+    {
+      "id": "B02",
+      "group": "查数与来源",
+      "feature": "15 项指标目录和覆盖",
+      "priority": "P1",
+      "task": "T09",
+      "baselineDimensions": [9, 8, 8, 7.5, 7, 8],
+      "change": "同时显示已选有值数和全库覆盖数，列出缺测国家。",
+      "accept": "选中日美后查看美国专属利率，目录明确仅 1 个所选经济体有值。"
+    },
+    {
+      "id": "B03",
+      "group": "查数与来源",
+      "feature": "国家概况与对照",
+      "priority": "P2",
+      "task": "T09",
+      "baselineDimensions": [9, 8, 8, 7.5, 7, 8],
+      "change": "允许按共同年份查看，对缺测保留空值和最近可用年。",
+      "accept": "同年视图的每行都属于指定年份，缺失时不得代入上年值。"
+    },
+    {
+      "id": "B04",
+      "group": "查数与来源",
+      "feature": "同期排名与区间变化",
+      "priority": "P1",
+      "task": "T09",
+      "baselineDimensions": [9, 8.5, 8, 8, 7.5, 8.5],
+      "change": "列出因端点缺测退出的国家及缺失年份，并说明同值并列规则。",
+      "accept": "分别用期末有值、起点缺失和同值样本核对分母、顺序和名次。"
+    },
+    {
+      "id": "B05",
+      "group": "查数与来源",
+      "feature": "原始表格、来源与 CSV",
+      "priority": "P1",
+      "task": "T08",
+      "baselineDimensions": [9, 8, 8, 8, 7, 8],
+      "change": "差距旁支持展开原值和算式，下载附单位与取整规则。",
+      "accept": "以 4.615 与 2.451 为例，展开可见差值 2.164，摘要显示 2.16 个百分点。"
+    },
+    {
+      "id": "B06",
+      "group": "查数与来源",
+      "feature": "数据溯源与历史回放",
+      "priority": "P1",
+      "task": "T12",
+      "baselineDimensions": [9, 7, 7.5, 8, 7, 7.5],
+      "change": "把发布日期、入库日、回放可用性做成逐条时间线。",
+      "accept": "发布日期未知时显示无法还原，切换经济体后时间线和导出同步。"
+    },
+    {
+      "id": "B07",
+      "group": "查数与来源",
+      "feature": "加载、缓存与离线恢复",
+      "priority": "P1",
+      "task": "T12",
+      "baselineDimensions": [9, 7.5, 7.5, null, null, 7.5],
+      "change": "先说明当前可做的事，再显示缓存年龄、数据期和重试入口。",
+      "accept": "断开数据源时保留上一次可用数据，无缓存时单列重试且不显示过期成功。"
+    },
+    {
+      "id": "B08",
+      "group": "查数与来源",
+      "feature": "选取区间与查看极值",
+      "priority": "P1",
+      "task": "T08",
+      "baselineDimensions": [9.5, 8.5, 9, 8, 7.5, 9],
+      "change": "在图下加一行选区摘要，列出起止年、变化和有效点数，保留极值详情。",
+      "accept": "鼠标、键盘和日期框选择同段均得到 5 期、增加 0.67 个百分点，分享和 CSV 保持一致。"
+    },
+    {
+      "id": "B09",
+      "group": "查数与来源",
+      "feature": "选区搭配指标带入研究室",
+      "priority": "P1",
+      "task": "T08",
+      "baselineDimensions": [9, 8.5, 8, 8, 7.5, 8.5],
+      "change": "在按钮旁预告有效配对数、缺测年份和频率变换。无法预估时明确待核对。",
+      "accept": "有缺年时按交集计数，只有 1 年时解释限制。返回保留选区，未经确认不运行。"
+    },
+    {
+      "id": "C01",
+      "group": "跨国比较",
+      "feature": "比较对象与清空操作",
+      "priority": "P2",
+      "task": "T10",
+      "baselineDimensions": [9, 8, 8, 7, 7, 8.5],
+      "change": "保留紧凑按钮，选中区附中文全名，清空后提供一次撤销。",
+      "accept": "清空四国再撤销，原顺序、指标、年份及导出列顺序一致。"
+    },
+    {
+      "id": "C02",
+      "group": "跨国比较",
+      "feature": "共同期差距与最高最低",
+      "priority": "P1",
+      "task": "T09",
+      "baselineDimensions": [9, 8.5, 8.5, 7.5, 7, 8],
+      "change": "提供以任一已选国家为基准的差距列表，标清共同年份。",
+      "accept": "切换基准后逐项对照表格，基准值为零，缺测国家不生成差距。"
+    },
+    {
+      "id": "C03",
+      "group": "跨国比较",
+      "feature": "趋势、共同期、指数与热图",
+      "priority": "P1",
+      "task": "T09",
+      "baselineDimensions": [9, 7.5, 8, 8, 8, 7.5],
+      "change": "指数图常驻基年与基值，图例写清只比较相对变化。",
+      "accept": "同一经济体基期为 100，更换基年后标题、图例、导出全部更新。"
+    },
+    {
+      "id": "C04",
+      "group": "跨国比较",
+      "feature": "调查年份与缺测连线",
+      "priority": "P1",
+      "task": "T09",
+      "baselineDimensions": [9, 8, 8, 8, 7.5, 8],
+      "change": "跨空档标注缺测年数，选中空年份时列出相邻两次实测。",
+      "accept": "关闭连线仍是同一组点，缺失年份无读数、无插值、无虚构 CSV 数值。"
+    },
+    {
+      "id": "C05",
+      "group": "跨国比较",
+      "feature": "结果跳转与改选",
+      "priority": "P2",
+      "task": "T10",
+      "baselineDimensions": [9, 8.5, 8, 7, 7.5, 9],
+      "change": "在改选区保留上一组的只读摘要和恢复按钮。",
+      "accept": "更换一国后可恢复上一组，焦点回原控件且不触发重复查询。"
+    },
+    {
+      "id": "C06",
+      "group": "跨国比较",
+      "feature": "比较组与链接恢复",
+      "priority": "P2",
+      "task": "T10",
+      "baselineDimensions": [9.5, 8, 8, 8, 8, 9],
+      "change": "复制时显示保留哪些条件，并提示实际数据按打开时的批次读取。",
+      "accept": "新档案打开链接后，所选组、排序与 CSV 一致，换批次时提示可见。"
+    },
+    {
+      "id": "D01",
+      "group": "提问与研究条件",
+      "feature": "中文提问与可编辑示例",
+      "priority": "P1",
+      "task": "T03",
+      "baselineDimensions": [8, 8.5, 8.5, 7, 6, 8.5],
+      "change": "按当前任务显示两三个可编辑例句，展示时间、国家和指标占位。",
+      "accept": "保留用户原文与光标，提问前不查询，不将问题写入分享地址。"
+    },
+    {
+      "id": "D02",
+      "group": "提问与研究条件",
+      "feature": "指标口径与问题匹配",
+      "priority": "P0",
+      "task": "T01",
+      "baselineDimensions": [4, 6.5, 7.5, 5, 5, 6],
+      "change": "识别名义、实际、核心、城镇调查等限定词。缺少原口径时先解释，再让用户主动选替代指标。",
+      "accept": "两条复现问题均不能直接确认替代口径。明确选用替代后链接标清口径。"
+    },
+    {
+      "id": "D03",
+      "group": "提问与研究条件",
+      "feature": "国家识别与多国提问",
+      "priority": "P0",
+      "task": "T01",
+      "baselineDimensions": [4, 6, 7.5, 5.5, 5, 5.5],
+      "change": "先保留所有提及的国家，再核对覆盖。未知国家明确列出，简称有歧义时请用户选择。",
+      "accept": "美国和瑞士必须提示瑞士未覆盖。中美、中日能生成双国单指标方案并确认。"
+    },
+    {
+      "id": "D04",
+      "group": "提问与研究条件",
+      "feature": "从提问转到跨国比较",
+      "priority": "P0",
+      "task": "T02",
+      "baselineDimensions": [5, 7, 8, 6, 6, 6],
+      "change": "传递明确起止年，首屏优先回答原问题。最近共同期放在旁边供切换。",
+      "accept": "摘要和选中行默认 2023 年的 2.07，复制重开一致。无共同值时不自动跳到另一年。"
+    },
+    {
+      "id": "D05",
+      "group": "提问与研究条件",
+      "feature": "时间解析与无覆盖提示",
+      "priority": "P1",
+      "task": "T01",
+      "baselineDimensions": [7, 7, 8, 7, 6, 7],
+      "change": "把已识别的国家、年份、指标独立列出，只追问冲突项，提供直接修改。",
+      "accept": "带年字与不带年字的 2023 结果一致，未来年份继续阻止，区间错误只提示区间。"
+    },
+    {
+      "id": "D06",
+      "group": "提问与研究条件",
+      "feature": "已确认方案复制与重开",
+      "priority": "P2",
+      "task": "T03",
+      "baselineDimensions": [9.5, 8, 8, 8.5, 8, 9],
+      "change": "区分复制查询条件与保存本次结果，按钮旁显示目标区间。",
+      "accept": "重开后国家、指标、时间均一致，换批次不把新数据标为旧结果。"
+    },
+    {
+      "id": "D07",
+      "group": "提问与研究条件",
+      "feature": "案例、参数与结果导航",
+      "priority": "P1",
+      "task": "T06",
+      "baselineDimensions": [9, 8, 8.5, 8.5, 8, 8.5],
+      "change": "报告入口列出上次运行和草稿不同的字段，可返回草稿或明确下载旧结果。",
+      "accept": "仅修改国家后下载仍对应已运行样本，应用后更新编号，草稿不丢。"
+    },
+    {
+      "id": "D08",
+      "group": "提问与研究条件",
+      "feature": "补充资料与税收口径",
+      "priority": "P1",
+      "task": "T12",
+      "baselineDimensions": [8, 7, 7.5, 7.5, 6, 7],
+      "change": "在结果旁显示资料截至日期、适用地区及主库与补充表的更新差异。",
+      "accept": "刷新主库不改补充表日期，不可比的税种或期间明确给出缺项。"
+    },
+    {
+      "id": "D09",
+      "group": "提问与研究条件",
+      "feature": "研究条件面板与撤销",
+      "priority": "P1",
+      "task": "T06",
+      "baselineDimensions": [9, 8.5, 8.5, 8, 7.5, 8.5],
+      "change": "折叠栏保留国家、时段和变换摘要，有草稿时标出改动数量。",
+      "accept": "手机修改日期和滞后再收起，能看见两项待应用。撤销后恢复原值和原样本。"
+    },
+    {
+      "id": "E01",
+      "group": "分析与洞察",
+      "feature": "就业解读与反例",
+      "priority": "P1",
+      "task": "T13",
+      "baselineDimensions": [9, 8, 8, 8.5, 8, 7.5],
+      "change": "先显示每百人中的参与和就业变化，再展开分母、精度与来源。",
+      "accept": "2011 年同降可复算，2007 年仅 0.001 个百分点的变化不写成明显改善。"
+    },
+    {
+      "id": "E02",
+      "group": "分析与洞察",
+      "feature": "同期对比和逐年变化",
+      "priority": "P1",
+      "task": "T05",
+      "baselineDimensions": [9, 8, 8, 8, 7.5, 8.5],
+      "change": "标注少了哪些年份和原因，允许只在共同样本上重比。",
+      "accept": "切换后显示失去的首年或缺口，锁定共同样本后两侧时期一致。"
+    },
+    {
+      "id": "E03",
+      "group": "分析与洞察",
+      "feature": "双指标 Insights",
+      "priority": "P1",
+      "task": "T04",
+      "baselineDimensions": [9, 9, 9, 7.5, 6.5, 8],
+      "change": "把典型观测和被排除的年份分开标注，增加仅排除圈选三年的对照。",
+      "accept": "全样本 35 对 −0.500，只去掉三年 32 对 −0.209，起点后移 30 对 0.018，报告标清样本。"
+    },
+    {
+      "id": "E04",
+      "group": "分析与洞察",
+      "feature": "跨国相关性的单国影响",
+      "priority": "P1",
+      "task": "T05",
+      "baselineDimensions": [9, 7.5, 8, 7.5, 6.5, 7],
+      "change": "提供全部逐国排除结果，突出最大变化，同时保留完整样本。",
+      "accept": "十次复算可逐项核对，任一次出现零方差就说明原因，分母只数实际配对。"
+    },
+    {
+      "id": "E05",
+      "group": "分析与洞察",
+      "feature": "滞后、分段与不确定性",
+      "priority": "P1",
+      "task": "T05",
+      "baselineDimensions": [9, 7, 7.5, 8.5, 8, 7],
+      "change": "在结论旁并列样本量、区间和共同年份，注明是否实际检验过两段差异。",
+      "accept": "跨零区间不写成方向确定，滞后 1 期的 X 和 Y 年份相差 1 年。"
+    },
+    {
+      "id": "E06",
+      "group": "分析与洞察",
+      "feature": "多因素研究与候选筛选",
+      "priority": "P1",
+      "task": "T13",
+      "baselineDimensions": [9, 7, 7.5, 8.5, 7.5, 7],
+      "change": "为每个候选显示首个未通过条件、有效年份和缺失行，保留全部候选。",
+      "accept": "样本太短、接近共线、方向改变三种情形得到不同说明，不只展示通过项。"
+    },
+    {
+      "id": "E07",
+      "group": "分析与洞察",
+      "feature": "政策分析与合成数据",
+      "priority": "P2",
+      "task": "T13",
+      "baselineDimensions": [9, 7, 7, 7.5, 6.5, 7],
+      "change": "命名为合成数据方法练习，报告和重开页持续标明合成来源，按需进入。",
+      "accept": "正常首页无引导页，练习结果和下载均保留合成标识，八类拒绝继续有效。"
+    },
+    {
+      "id": "E08",
+      "group": "分析与洞察",
+      "feature": "按新起点复算与返回",
+      "priority": "P1",
+      "task": "T04",
+      "baselineDimensions": [9.5, 8.5, 8.5, 8, 7.5, 8.5],
+      "change": "始终保留完整样本基准，支持一键还原并标出累计去掉的有效观测。",
+      "accept": "连续移动两次后仍能读到 1991 年基准，恢复后区间、编号、图和下载均回到初值。"
+    },
+    {
+      "id": "F01",
+      "group": "报告与复核",
+      "feature": "研究设置、样本与版本",
+      "priority": "P1",
+      "task": "T06",
+      "baselineDimensions": [9, 7, 7.5, 8, 7.5, 7.5],
+      "change": "先用一句话说明哪些条件或观测变化，将完整编号放入复制区。",
+      "accept": "同条件换批次但观测相同时，不把批次变化描述成研究结论改变。"
+    },
+    {
+      "id": "F02",
+      "group": "报告与复核",
+      "feature": "中文 PDF 和 HTML 报告",
+      "priority": "P1",
+      "task": "T06",
+      "baselineDimensions": [9, 8, 8, 7, 6.5, 8],
+      "change": "导出一页结论摘要，附筛选条件、白圈年份和复算口径，保留原始附表。",
+      "accept": "断网打开两种格式，摘要、样本编号与已运行页面逐项相同，旧版报告仍可读。"
+    },
+    {
+      "id": "F03",
+      "group": "报告与复核",
+      "feature": "研究 ZIP 离线复核与比较",
+      "priority": "P2",
+      "task": "T06",
+      "baselineDimensions": [9.5, 7.5, 7.5, 8.5, 8, 8],
+      "change": "先区分条件、样本、版本和方法变化，再提供原始差异。",
+      "accept": "只改一个年份即可定位对应行，损坏包不覆盖已有结果。"
+    },
+    {
+      "id": "F04",
+      "group": "报告与复核",
+      "feature": "已保存解读与版本复查",
+      "priority": "P1",
+      "task": "T15",
+      "baselineDimensions": [9, 7.5, 7.5, 8.5, 7.5, 8],
+      "change": "按原值变化、计算规则、表述更新分组，默认显示有实质影响的变化。",
+      "accept": "只改语言或规则文案时不得提示新增观测，历史原话始终可读。"
+    },
+    {
+      "id": "F05",
+      "group": "报告与复核",
+      "feature": "追加年份与原窗口重算",
+      "priority": "P1",
+      "task": "T15",
+      "baselineDimensions": [9, 8, 8, 8.5, 8, 8],
+      "change": "确认前列新增、修订、缺失的年份及原因，原窗口与扩展窗口分开。",
+      "accept": "2025 年缺 CPI 时显示新增有效样本为零，取消预览不创建新版本。"
+    },
+    {
+      "id": "F06",
+      "group": "报告与复核",
+      "feature": "研究周稿与更正",
+      "priority": "P2",
+      "task": "T15",
+      "baselineDimensions": [9, 7.5, 7, 8, 7.5, 7.5],
+      "change": "审核页仅突出有变化的段落，提供前后值和所引用的证据。",
+      "accept": "重复运行无重复草稿，更正保留原核准版且能定位变动数字。"
+    },
+    {
+      "id": "F07",
+      "group": "报告与复核",
+      "feature": "经典页返回和旧链接",
+      "priority": "P2",
+      "task": "T18",
+      "baselineDimensions": [8.5, 7, 7, 7, 6.5, 7],
+      "change": "在进入经典页前说明可带入的条件，返回按钮标注目标国家和指标。",
+      "accept": "从非默认国家进入后原路返回，无法带入的条件明确提示，不改动收藏。"
+    },
+    {
+      "id": "G01",
+      "group": "日报与简报",
+      "feature": "日报首屏与来源覆盖",
+      "priority": "P1",
+      "task": "T14",
+      "baselineDimensions": [9, 8.5, 8.5, 7.5, 7, 8],
+      "change": "并列展示新增、修订、待更新和来源异常数量，点击只看对应条目。",
+      "accept": "用有新增、无变化和缺来源三种刊期核对分类，不能把缺来源当作零变化。"
+    },
+    {
+      "id": "G02",
+      "group": "日报与简报",
+      "feature": "资料检索与筛选返回",
+      "priority": "P2",
+      "task": "T07",
+      "baselineDimensions": [9, 8, 8, 7, 7.5, 8.5],
+      "change": "搜索框明确本期或全站，在无结果时保留关键词切换范围。",
+      "accept": "同一词可切换范围，返回保留期号和筛选，输入法组词时不提前提交。"
+    },
+    {
+      "id": "G03",
+      "group": "日报与简报",
+      "feature": "SOFR 快捷入口与序列",
+      "priority": "P1",
+      "task": "T07",
+      "baselineDimensions": [9, 8, 8, 7.5, 6, 8.5],
+      "change": "按已核验的系列标识自动生成入口，标题标出首尾日期和有效记录数。",
+      "accept": "从全站和日报搜索都可到同一刊期的 27 条，部分缺失刊期不得声称完整。"
+    },
+    {
+      "id": "G04",
+      "group": "日报与简报",
+      "feature": "跨刊去重与独立跟踪",
+      "priority": "P1",
+      "task": "T14",
+      "baselineDimensions": [9, 7.5, 7.5, 8, 7.5, 8],
+      "change": "显示一个观测被多少期收录，展开后分期列出提醒与跟踪状态。",
+      "accept": "取消第二期，第一期仍在。新交易日和旧读数修订必须显示不同标签。"
+    },
+    {
+      "id": "G05",
+      "group": "日报与简报",
+      "feature": "从原刊到研究再返回",
+      "priority": "P1",
+      "task": "T14",
+      "baselineDimensions": [9, 8, 8, 8, 7.5, 8.5],
+      "change": "展示原刊年月、年度样本期和可用日期，并标明两者关系。",
+      "accept": "原刊 2026 年月度资料跳到 2024–2025 年度背景时明确标注，返回焦点不丢。"
+    },
+    {
+      "id": "G06",
+      "group": "日报与简报",
+      "feature": "模板简报与来源核对",
+      "priority": "P1",
+      "task": "T14",
+      "baselineDimensions": [8.5, 7, 8, 6.5, 6, 7],
+      "change": "入口改称宏观简报，首屏预览一条已验证发现和来源，仅在生成可用时展示对应入口。",
+      "accept": "离线及关闭生成时能明确辨认模板，切换国家后引用、观察期和标题一致。"
+    },
+    {
+      "id": "G07",
+      "group": "日报与简报",
+      "feature": "美债利差历史复盘",
+      "priority": "P2",
+      "task": "T14",
+      "baselineDimensions": [9, 7.5, 7, 8.5, 7, 7],
+      "change": "用两段带正负号的贡献条解释两端变化，标注基点与共同日期。",
+      "accept": "分项之和等于同日利差变化，任一端缺测就标明无法复核。"
+    },
+    {
+      "id": "H01",
+      "group": "个人工作台",
+      "feature": "关注国家、收藏指标与撤销",
+      "priority": "P1",
+      "task": "T16",
+      "baselineDimensions": [9, 7.5, 8, 7, 7, 8],
+      "change": "操作后用短句显示对象和区间，保留撤销并提供跳转至对应列表。",
+      "accept": "仅点星标不新增指标，切换区间后显示各自状态，另一标签即时同步。"
+    },
+    {
+      "id": "H02",
+      "group": "个人工作台",
+      "feature": "研究方案与跨国样本摘要",
+      "priority": "P1",
+      "task": "T16",
+      "baselineDimensions": [9, 7.5, 7.5, 7.5, 7.5, 8],
+      "change": "列表并排显示研究对象、样本期、上次运行版本和是否已有可复核研究包。",
+      "accept": "横截面不出现无关单国标签，未重跑时无新结果，原 ZIP 可独立核验。"
+    },
+    {
+      "id": "H03",
+      "group": "个人工作台",
+      "feature": "我的判断与原话版本",
+      "priority": "P1",
+      "task": "T17",
+      "baselineDimensions": [9, 7.5, 7.5, 8.5, 7.5, 7.5],
+      "change": "先让用户记录判断和一条可推翻它的证据，再按需补充细项。",
+      "accept": "可从当前图表创建第一条，原话不进链接。改写生成新版本并可看原文。"
+    },
+    {
+      "id": "H04",
+      "group": "个人工作台",
+      "feature": "复查提醒与到期处理",
+      "priority": "P1",
+      "task": "T17",
+      "baselineDimensions": [9, 7.5, 7.5, 8, 7.5, 7.5],
+      "change": "显示上次检查时间、下一触发条件、未检查来源和稍后复查操作。",
+      "accept": "无新增不重复提醒，缺来源保留待核，点击一次确认后两处状态一致。"
+    },
+    {
+      "id": "H05",
+      "group": "个人工作台",
+      "feature": "工作台备份与恢复预览",
+      "priority": "P1",
+      "task": "T16",
+      "baselineDimensions": [9, 7, 7.5, 7.5, 7, 7.5],
+      "change": "集中列出每类文件包含和遗漏的内容、记录数及最近导出时间，私有内容继续分开。",
+      "accept": "仅导出普通备份时明确提示遗漏，在新档案恢复后逐类核对，冲突不覆盖。"
+    },
+    {
+      "id": "H06",
+      "group": "个人工作台",
+      "feature": "多标签同步与存储失败",
+      "priority": "P2",
+      "task": "T16",
+      "baselineDimensions": [9, 7.5, 7.5, null, null, 8],
+      "change": "在发生失败的保存按钮旁持续显示未写入和导出入口。",
+      "accept": "模拟存储被禁或配额耗尽，不显示已保存，导出后能在正常档案核对。"
+    }
+  ],
+  "fixtures": {
+    "source": "MacroPulse 本机快照节选，经 macropulse.analysis.vintage.latest_by_indicator 选择。所有值用原精度参与计算。null 为无可用观测。",
+    "batch": "fd66b7a23b04930883d82f7aca7df4360b5d165ceda61e8995db78b8577e0d93",
+    "retrieved": "2026-12-20T12:03:07.893342+00:00",
+    "asOfYear": 2026,
+    "codes": {
+      "account_ownership_pct": "FX.OWN.TOTL.ZS",
+      "cpi_inflation": "FP.CPI.TOTL.ZG",
+      "internet_users_pct": "IT.NET.USER.ZS",
+      "unemployment_rate": "SL.UEM.TOTL.ZS"
+    },
+    "unit": "percent",
+    "frequency": "annual",
+    "comment": "测试表中的极小舍入差采用容差，显示层最后取整。该节选不含完整原始库，跨国样本取 2024 年，其他数据均为年度。",
+    "china": {
+      "columns": [
+        "year",
+        "unemployment_rate",
+        "cpi_inflation"
+      ],
+      "rows": [
+        [1991, 2.37, 3.55668565220452],
+        [1992, 2.37, 6.35398134024868],
+        [1993, 2.69, 14.6100786356602],
+        [1994, 2.9, 24.2569897243361],
+        [1995, 3, 16.7912251650916],
+        [1996, 3.12, 8.31316028893908],
+        [1997, 3.23, 2.78646505531881],
+        [1998, 3.24, -0.773186011549318],
+        [1999, 3.25, -1.40147268276464],
+        [2000, 3.26, 0.347811226864586],
+        [2001, 3.8, 0.719125609120113],
+        [2002, 4.24, -0.731970902350243],
+        [2003, 4.58, 1.12760348729637],
+        [2004, 4.49, 3.82463743108159],
+        [2005, 4.52, 1.7764140766757],
+        [2006, 4.43, 1.64943099455859],
+        [2007, 4.35, 4.81676767378834],
+        [2008, 4.59, 5.92525137041091],
+        [2009, 4.72, -0.728165250932898],
+        [2010, 4.53, 3.17532475269199],
+        [2011, 4.55, 5.55389892257493],
+        [2012, 4.58, 2.6195243264554],
+        [2013, 4.6, 2.62105001748114],
+        [2014, 4.63, 1.9216416278852],
+        [2015, 4.65, 1.43702380935654],
+        [2016, 4.56, 2.00000182191943],
+        [2017, 4.47, 1.59313600071435],
+        [2018, 4.31, 2.07479039965576],
+        [2019, 4.56, 2.89923416358226],
+        [2020, 5, 2.41942189457782],
+        [2021, 4.55, 0.981015135544881],
+        [2022, 4.98, 1.9735755573905],
+        [2023, 4.67, 0.23483682889305],
+        [2024, 4.59, 0.218128938439177],
+        [2025, 4.615, 0.0595646916565402]
+      ]
+    },
+    "unemployment": {
+      "columns": [
+        "country_iso3",
+        "2023",
+        "2025"
+      ],
+      "rows": [
+        ["CHN", 4.67, 4.615],
+        ["JPN", 2.6, 2.451],
+        ["USA", 3.638, 4.198]
+      ]
+    },
+    "cpi": {
+      "columns": [
+        "year",
+        "CHN",
+        "JPN",
+        "USA",
+        "DEU"
+      ],
+      "rows": [
+        [2015, 1.43702380935654, 0.795279630579839, 0.11862713555245, 0.514426137125456],
+        [2016, 2.00000182191943, -0.127258844489753, 1.26158320570535, 0.491747008445174],
+        [2017, 1.59313600071435, 0.484199796126385, 2.13011000365961, 1.50949485109628],
+        [2018, 2.07479039965576, 0.989094598021848, 2.44258329692816, 1.73216879766941],
+        [2019, 2.89923416358226, 0.468776159383949, 1.8122100752602, 1.44565976888253],
+        [2020, 2.41942189457782, -0.024995834027731, 1.23358439630629, 0.144877925813981],
+        [2021, 0.981015135544881, -0.233352779398263, 4.69785886363742, 3.06666666666673],
+        [2022, 1.9735755573905, 2.49770278172254, 8.00279982052121, 6.87257438551096],
+        [2023, 0.23483682889305, 3.26813365933163, 4.11633838374487, 5.94643667725823],
+        [2024, 0.218128938439177, 2.7385368163524, 2.94952520485207, 2.2564981433876],
+        [2025, 0.0595646916565402, 3.17253034260247, null, 2.17178770949721],
+        [2026, null, null, null, null]
+      ]
+    },
+    "cross2024": {
+      "columns": [
+        "country_iso3",
+        "internet_users_pct",
+        "account_ownership_pct"
+      ],
+      "rows": [
+        ["BRA", 84.46347227, 86.3811782311541],
+        ["CHN", 92, 89.3830319754266],
+        ["DEU", 93.49999579, 98.2983235670699],
+        ["GBR", 95.4720993, 99.2843092777584],
+        ["IND", 64.9434967, 89.0248224502547],
+        ["JPN", 85.54153081, 98.5235592091779],
+        ["KOR", 97.89563777, 96.8949448884961],
+        ["MEX", 83.12233799, 53.0320833316729],
+        ["USA", 94.69380188, 97.0230983290589],
+        ["ZAF", 78.35759735, 81.1259662052011]
+      ]
+    }
+  },
+  "questions": [
+    {
+      "id": "Q01",
+      "feature": "D02",
+      "input": "中国名义GDP增速",
+      "expected": {
+        "action": "clarify_measure",
+        "mentionedCountries": [
+          "CHN"
+        ],
+        "requestedConcept": "nominal_gdp_growth",
+        "years": null,
+        "assert": "无名义增速时说明未收录。不得默认勾选实际增速。主动改查后才可生成 gdp_real_growth 结果。"
+      }
+    },
+    {
+      "id": "Q02",
+      "feature": "D02",
+      "input": "中国城镇调查失业率是多少",
+      "expected": {
+        "action": "clarify_measure",
+        "mentionedCountries": [
+          "CHN"
+        ],
+        "requestedConcept": "urban_survey_unemployment",
+        "years": null,
+        "assert": "无城镇调查口径时明确缺失。不得把总体失业率当成原问题答案。选择替代后标清定义和来源。"
+      }
+    },
+    {
+      "id": "Q03",
+      "feature": "D03",
+      "input": "2023年美国和瑞士的失业率",
+      "expected": {
+        "action": "clarify_country",
+        "mentionedCountries": ["USA", "CHE"],
+        "requestedConcept": "unemployment_rate",
+        "years": [2023, 2023],
+        "assert": "目录没有瑞士，保留其名称并提示。用户明确同意前不得缩成美国单国。"
+      }
+    },
+    {
+      "id": "Q04",
+      "feature": "D04",
+      "input": "中国和日本2023年的失业率差距",
+      "expected": {
+        "action": "comparison",
+        "mentionedCountries": ["CHN", "JPN"],
+        "requestedConcept": "unemployment_rate",
+        "years": [2023, 2023],
+        "assert": "默认回答 2023 年，1 个年度位置，中国较日本高 2.07 个百分点。图、表、当前区间 CSV、新档案重开和后退一致。"
+      }
+    },
+    {
+      "id": "Q05",
+      "feature": "D03",
+      "input": "中美近十年通胀对比",
+      "expected": {
+        "action": "comparison",
+        "mentionedCountries": ["CHN", "USA"],
+        "requestedConcept": "cpi_inflation",
+        "years": [2017, 2026],
+        "assert": "近十年含快照年。两国单指标，10 个年度位置，仅 2017–2024 共 8 年有共同值，标清两国尾部缺年。"
+      }
+    },
+    {
+      "id": "Q06",
+      "feature": "D05",
+      "input": "日本和德国 2015 到 2022 年的通胀差多少",
+      "expected": {
+        "action": "comparison",
+        "mentionedCountries": ["JPN", "DEU"],
+        "requestedConcept": "cpi_inflation",
+        "years": [2015, 2022],
+        "assert": "保留两国与 8 个年度位置，显示逐年差距和相减顺序。不要求重填国家，不把最近一年冒充整个区间。"
+      }
+    },
+    {
+      "id": "Q07",
+      "feature": "D05",
+      "input": "英国2027年失业率是多少",
+      "expected": {
+        "action": "unavailable_period",
+        "mentionedCountries": [
+          "GBR"
+        ],
+        "requestedConcept": "unemployment_rate",
+        "years": [2027, 2027],
+        "assert": "超出快照年，不生成结果。保留已识别字段，可修改年份。"
+      }
+    },
+    {
+      "id": "Q08",
+      "feature": "D05",
+      "input": "美国2023年失业率是多少",
+      "expected": {
+        "action": "indicator",
+        "mentionedCountries": [
+          "USA"
+        ],
+        "requestedConcept": "unemployment_rate",
+        "years": [2023, 2023],
+        "assert": "正向对照，确认后打开美国 2023 年失业率，原值 3.638%，两位小数为 3.64%。"
+      }
+    },
+    {
+      "id": "Q09",
+      "feature": "D04",
+      "input": "中国和日本过去10年的CPI涨幅",
+      "expected": {
+        "action": "comparison",
+        "mentionedCountries": ["CHN", "JPN"],
+        "requestedConcept": "cpi_inflation",
+        "years": [2016, 2025],
+        "assert": "过去十年为 2016–2025 十个完整年度，恰好 10 个共同值，排除 2015，重开不随当前年份滑动。"
+      }
+    }
+  ],
+  "searchSetup": {
+    "where": "中文，正常首页，全站搜索。新档案核实当前焦点经济体后执行。另在比较组和日报做 R12。",
+    "legend": "baselineHadChoice 只记上轮出现可选项。scope 为 current、any、ISO3、有序 ISO3 数组或 null。targets 是应出现的候选标识，choice 须区分各口径。每条检查选择后的页面或澄清操作。",
+    "publication": "若有 2026-12-20 的归档，用该期 27 条 SOFR 复核。不同刊期以本期原始记录数为准。"
+  },
+  "search": [
+    {
+      "id": "S01",
+      "input": "US CPI",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "metric",
+        "scope": "USA",
+        "targets": [
+          "cpi_inflation"
+        ],
+        "assert": "美国 CPI 涨幅"
+      }
+    },
+    {
+      "id": "S02",
+      "input": "美国 CPI",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "metric",
+        "scope": "USA",
+        "targets": [
+          "cpi_inflation"
+        ],
+        "assert": "与 S01 相同"
+      }
+    },
+    {
+      "id": "S03",
+      "input": "中美CPI",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "comparison",
+        "scope": ["CHN", "USA"],
+        "targets": [
+          "cpi_inflation"
+        ],
+        "assert": "中美两国同指标，确认后进入比较"
+      }
+    },
+    {
+      "id": "S04",
+      "input": "日本失业率",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "metric",
+        "scope": "JPN",
+        "targets": [
+          "unemployment_rate"
+        ],
+        "assert": "默认总体，青年另列"
+      }
+    },
+    {
+      "id": "S05",
+      "input": "美联储利率",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "choice",
+        "scope": "USA",
+        "targets": [
+          "policy_rate"
+        ],
+        "assert": "显示美国联邦基金有效利率及定义，区分政策利率与市场利率，先确认口径"
+      }
+    },
+    {
+      "id": "S06",
+      "input": "美国失业率",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "metric",
+        "scope": "USA",
+        "targets": [
+          "unemployment_rate"
+        ],
+        "assert": "美国总体失业率"
+      }
+    },
+    {
+      "id": "S07",
+      "input": "中国CPI",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "metric",
+        "scope": "CHN",
+        "targets": [
+          "cpi_inflation"
+        ],
+        "assert": "中国 CPI 涨幅"
+      }
+    },
+    {
+      "id": "S08",
+      "input": "中国青年失业率",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "metric",
+        "scope": "CHN",
+        "targets": [
+          "youth_unemployment_rate"
+        ],
+        "assert": "优先显示中文青年失业率，核对年龄范围"
+      }
+    },
+    {
+      "id": "S09",
+      "input": "日本 GDP",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "choice",
+        "scope": "JPN",
+        "targets": [
+          "gdp_real_growth",
+          "gdp_real_level"
+        ],
+        "assert": "分开实际增速和本币水平"
+      }
+    },
+    {
+      "id": "S10",
+      "input": "GDP",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "choice",
+        "scope": "current",
+        "targets": [
+          "gdp_real_growth",
+          "gdp_real_level"
+        ],
+        "assert": "保留当前经济体，显示口径选择"
+      }
+    },
+    {
+      "id": "S11",
+      "input": "日本物价",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "metric",
+        "scope": "JPN",
+        "targets": [
+          "cpi_inflation"
+        ],
+        "assert": "识别日本，标明 CPI 口径"
+      }
+    },
+    {
+      "id": "S12",
+      "input": "中国通胀",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "metric",
+        "scope": "CHN",
+        "targets": [
+          "cpi_inflation"
+        ],
+        "assert": "中国 CPI 涨幅"
+      }
+    },
+    {
+      "id": "S13",
+      "input": "SOFR",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "daily_series",
+        "scope": "USA",
+        "targets": [
+          "SOFR"
+        ],
+        "assert": "打开本期 SOFR，保留期号、来源与完整记录。缺少该序列时说明"
+      }
+    },
+    {
+      "id": "S14",
+      "input": "CPI YoY",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "choice",
+        "scope": "current",
+        "targets": [
+          "cpi_inflation"
+        ],
+        "assert": "显示可用同比频率，年度数据不得声称月度同比"
+      }
+    },
+    {
+      "id": "S15",
+      "input": "FRED",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "source",
+        "scope": "any",
+        "targets": [
+          "FRED"
+        ],
+        "assert": "可进入 FRED 来源或筛选，明确当前国家覆盖不足，禁止静默切换国家"
+      }
+    },
+    {
+      "id": "S16",
+      "input": "失业",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "choice",
+        "scope": "current",
+        "targets": [
+          "unemployment_rate",
+          "youth_unemployment_rate"
+        ],
+        "assert": "默认可选总体和青年口径"
+      }
+    },
+    {
+      "id": "S17",
+      "input": "地区对比",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "comparison",
+        "scope": "preserve",
+        "targets": [],
+        "assert": "打开比较选择，保留已选经济体"
+      }
+    },
+    {
+      "id": "S18",
+      "input": "指标排名",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "ranking",
+        "scope": "current",
+        "targets": [],
+        "assert": "进入同期排名并显示年份和分母"
+      }
+    },
+    {
+      "id": "S19",
+      "input": "PDF",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "report",
+        "scope": null,
+        "targets": [],
+        "assert": "已运行时定位对应报告，无结果时提供复核或运行入口，禁止自动下载"
+      }
+    },
+    {
+      "id": "S20",
+      "input": "报告下载",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "report",
+        "scope": null,
+        "targets": [],
+        "assert": "与 S19 相同"
+      }
+    },
+    {
+      "id": "S21",
+      "input": "数据溯源",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "provenance",
+        "scope": "current",
+        "targets": [],
+        "assert": "进入数据溯源，保留国家"
+      }
+    },
+    {
+      "id": "S22",
+      "input": "判断",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "journal",
+        "scope": null,
+        "targets": [],
+        "assert": "打开我的判断，不带出原文"
+      }
+    },
+    {
+      "id": "S23",
+      "input": "研究室",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "research",
+        "scope": "current",
+        "targets": [],
+        "assert": "进入研究室，沿用当前国家"
+      }
+    },
+    {
+      "id": "S24",
+      "input": "我的收藏",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "saved",
+        "scope": null,
+        "targets": [],
+        "assert": "在工作台定位收藏，区分关注国家与收藏指标"
+      }
+    },
+    {
+      "id": "S25",
+      "input": "中日对比",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "comparison",
+        "scope": ["CHN", "JPN"],
+        "targets": [],
+        "assert": "保留中日两国，提示选择指标"
+      }
+    },
+    {
+      "id": "S26",
+      "input": "失業率",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "metric",
+        "scope": "current",
+        "targets": [
+          "unemployment_rate"
+        ],
+        "assert": "繁简体等价，避免青年指标占据默认项"
+      }
+    },
+    {
+      "id": "S27",
+      "input": "GDP增长率",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "choice",
+        "scope": "current",
+        "targets": [
+          "gdp_real_growth"
+        ],
+        "assert": "明确已支持实际增速及名义口径可用性，不能默认为名义增速"
+      }
+    },
+    {
+      "id": "S28",
+      "input": "通货膨胀率",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "metric",
+        "scope": "current",
+        "targets": [
+          "cpi_inflation"
+        ],
+        "assert": "显示可用通胀口径和频率"
+      }
+    },
+    {
+      "id": "S29",
+      "input": "CPI 中国",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "metric",
+        "scope": "CHN",
+        "targets": [
+          "cpi_inflation"
+        ],
+        "assert": "指标在前也识别中国"
+      }
+    },
+    {
+      "id": "S30",
+      "input": "JPN CPI",
+      "baselineHadChoice": true,
+      "expected": {
+        "destination": "metric",
+        "scope": "JPN",
+        "targets": [
+          "cpi_inflation"
+        ],
+        "assert": "支持 ISO3"
+      }
+    },
+    {
+      "id": "S31",
+      "input": "中国和日本的CPI",
+      "baselineHadChoice": false,
+      "expected": {
+        "destination": "comparison",
+        "scope": ["CHN", "JPN"],
+        "targets": [
+          "cpi_inflation"
+        ],
+        "assert": "保留中日与 CPI 涨幅"
+      }
+    }
+  ],
+  "numeric": [
+    {
+      "id": "N01",
+      "dataset": "china",
+      "measure": "Pearson r",
+      "digits": 3,
+      "absTolerance": 0.0005,
+      "marked": [1993, 1994, 1995],
+      "mark1994": 24.26,
+      "checks": [
+        {
+          "start": 1991,
+          "end": 2025,
+          "exclude": [],
+          "n": 35,
+          "r": -0.5
+        },
+        {
+          "start": 1991,
+          "end": 2025,
+          "exclude": [1993, 1994, 1995],
+          "n": 32,
+          "r": -0.209
+        },
+        {
+          "start": 1996,
+          "end": 2025,
+          "exclude": [],
+          "n": 30,
+          "r": 0.018
+        }
+      ]
+    },
+    {
+      "id": "N02",
+      "dataset": "china",
+      "measure": "Pearson r",
+      "digits": 3,
+      "absTolerance": 0.0005,
+      "checks": [
+        {
+          "start": 2001,
+          "end": 2025,
+          "exclude": [],
+          "n": 25,
+          "r": 0.064
+        },
+        {
+          "start": 1991,
+          "end": 2025,
+          "exclude": [],
+          "n": 35,
+          "r": -0.5
+        }
+      ],
+      "flow": "从 1991 年后移两次到 2001 年，再还原原始样本。变更后的下一步预览必须与当下运行的样本分开。"
+    },
+    {
+      "id": "N03",
+      "dataset": "cross2024",
+      "measure": "Pearson r",
+      "n": 10,
+      "r": 0.393122,
+      "absTolerance": 5e-7,
+      "leaveOneOut": {
+        "n": 9,
+        "columns": [
+          "omit",
+          "r"
+        ],
+        "rows": [
+          ["BRA", 0.389834],
+          ["CHN", 0.397184],
+          ["DEU", 0.358681],
+          ["GBR", 0.34252],
+          ["IND", 0.625036],
+          ["JPN", 0.41832],
+          ["KOR", 0.349657],
+          ["MEX", 0.621599],
+          ["USA", 0.358723],
+          ["ZAF", 0.35745]
+        ]
+      },
+      "maxAbsShiftOmit": "IND",
+      "runnerUpOmit": "MEX"
+    },
+    {
+      "id": "N04",
+      "dataset": "china",
+      "column": "unemployment_rate",
+      "start": 2018,
+      "end": 2022,
+      "n": 5,
+      "first": 4.31,
+      "last": 4.98,
+      "mean": 4.68,
+      "changePP": 0.67,
+      "rankDesc": 2,
+      "latestInFullSeries": [2025, 4.615]
+    },
+    {
+      "id": "N05",
+      "dataset": "unemployment",
+      "order": ["CHN", "JPN"],
+      "checks": [
+        {
+          "year": 2023,
+          "values": [4.67, 2.6],
+          "rawDeltaPP": 2.07,
+          "displayDeltaPP": "2.07"
+        },
+        {
+          "year": 2025,
+          "values": [4.615, 2.451],
+          "rawDeltaPP": 2.164,
+          "displayDeltaPP": "2.16"
+        }
+      ],
+      "flow": "Q04 默认 2023 年。仅用户主动切换后显示 2025 年结果。"
+    }
+  ],
+  "regressions": [
+    {
+      "id": "R01",
+      "arrange": "比较时段参数逆序、重复、残缺、越界或与滚动窗口冲突",
+      "expect": "显示可修正的错误。无错误数据请求，不静默采用默认年或原基期。"
+    },
+    {
+      "id": "R02",
+      "arrange": "在 2026 快照确认中日过去十年，在 2027 快照重开同一链接，再重新提问",
+      "expect": "重开仍为 2016–2025。重新提问才变为 2017–2026。最新数据与历史快照分开标注。"
+    },
+    {
+      "id": "R03",
+      "arrange": "改选为没有共同值的年份。另测只有一个有效点和两边都缺测",
+      "expect": "仍展示请求期间和缺测原因。无共同值不报差距、不跳年。单点可读且不伪造趋势。"
+    },
+    {
+      "id": "R04",
+      "arrange": "分别打开旧 All、5Y、10Y，另用明确区间切换趋势、共同期、指数、热图",
+      "expect": "旧地址保留每条序列各自锚点。新区间在求共同期和指数基期前裁剪。期外基期不得沿用，图表和导出同范围。"
+    },
+    {
+      "id": "R05",
+      "arrange": "从不同当前国家发起问句，带未收录国家、名义、核心、月度、城镇调查或未来年，输入后切换语言、再改选",
+      "expect": "原文留在内存，未明确确认不新发结果查询。保留已识别字段。链接、日志、导出无原文与私人草稿。"
+    },
+    {
+      "id": "R06",
+      "arrange": "新档案粘贴已确认链接，刷新、前进后退，经排名和国家页返回，加入旧 peer 与显式组冲突样例",
+      "expect": "原有向导和比较各 72 个场景通过。显式组含顺序、清空、仅选非主体国均保持。精确日历窗口另测。"
+    },
+    {
+      "id": "R07",
+      "arrange": "研究室配对与中文提问结果均查看同一配对。连续两次后移起点、恢复原样本，再改草稿",
+      "expect": "两入口说明与实际样本相符。主研究页可还原完整样本、系数及编号。草稿未应用时不覆盖上次结果。"
+    },
+    {
+      "id": "R08",
+      "arrange": "在逐年变化、缺一个年份、滞后 1 年、月度数据、零方差及小样本下切换",
+      "expect": "不跨缺年做相邻差分。不把非相邻年份合成时段。按 Y 日期裁切且保留配对 X。标明损失观测，小样本或无方差明确不提供数值。"
+    },
+    {
+      "id": "R09",
+      "arrange": "横截面做逐国剔除，另构造移除一国后零方差和同幅变化的样例",
+      "expect": "逐国列出有效数和结果或原因。并列时规则可见。无足够有效结果不宣称唯一影响最大。"
+    },
+    {
+      "id": "R10",
+      "arrange": "同一研究从顶部和复核入口下载，试离线、快速连点、切换样本、草稿未重跑、PDF 失败",
+      "expect": "网页、PDF、离线 HTML 对照运行和样本编号、筛选、有效数、系数和限制。无重复或旧请求错误交付，失败可按现有规则重试或取 HTML。"
+    },
+    {
+      "id": "R11",
+      "arrange": "导入旧版、损坏和仅一项条件变化的两份研究 ZIP",
+      "expect": "旧包按原规则复核，新增说明不伪装历史。损坏包不覆盖现有结果。单项差异能定位。"
+    },
+    {
+      "id": "R12",
+      "arrange": "中文输入法组词，键盘回车、Esc，打开全局搜索后后退，比较组搜 CPI，再搜 Japan CPI，日报内搜 SOFR",
+      "expect": "不提前提交。返回原焦点及筛选。无国家时保留本组，显式换国家先说明。区分本期和全站，直达同一刊期资料。"
+    },
+    {
+      "id": "R13",
+      "arrange": "用键盘、图上和日期框选区，带入研究室后再返回，另选缺年和频率不同组合",
+      "expect": "草稿保留指标、端点，未确认不运行。缺年交集或整年聚合范围可见。不可估计时先标明，返回保留选区。"
+    },
+    {
+      "id": "R14",
+      "arrange": "比较四国，以不同国家为基准读差距。切换本币 GDP、共同基年、期末和区间变化排名",
+      "expect": "同年同单位才直接比较，基准差为零，缺端点不计变化。不同本币比较相对变化，基期为 100，显示分母和排除项。"
+    },
+    {
+      "id": "R15",
+      "arrange": "选择账户拥有率等间断调查，开关连接线，检视缺年并下载 CSV",
+      "expect": "只有实际观测点有数。缺测保持空，显示邻近实测期，关闭连线不改矩阵与样本。"
+    },
+    {
+      "id": "R16",
+      "arrange": "在 320 和 390 像素选择、跳转、改选、清空、撤销，再用键盘返回",
+      "expect": "控件可达，底栏不遮住操作，先前组次序、滚动、焦点及导出列顺序恢复。"
+    },
+    {
+      "id": "R17",
+      "arrange": "新档案、已有首页偏好、旧演示链接分别进入，切换主题语言、专题国家和年份",
+      "expect": "直达正常页面。无欢迎流程或独立演示，既有偏好生效，年份可恢复，按原值核对两个变化量。"
+    },
+    {
+      "id": "R18",
+      "arrange": "切换补充资料与主库，再模拟发布日期未知、断开来源、有缓存和无缓存",
+      "expect": "按来源区分观察期、发布、首次入库、读取和可回放状态。不猜发布时间，无缓存可重试。"
+    },
+    {
+      "id": "R19",
+      "arrange": "核对美国就业同降反例和微小变化，另测多因素证据不足、近共线及方向变化",
+      "expect": "展示分母和原始精度，不把微小变化夸大。候选包括未通过者，逐项说明原因。"
+    },
+    {
+      "id": "R20",
+      "arrange": "按项目已有九组合成政策情景执行、保存、重开和导出",
+      "expect": "一个可计算情形及八类拒绝行为保持，所有出口标明合成数据，首页不主动打开练习。"
+    },
+    {
+      "id": "R21",
+      "arrange": "在两期原刊重复收录、修订、来源缺失、无新增四种情况下筛选与跟踪",
+      "expect": "观测与原刊引用分开，新值和修订分开，缺失不报零新增，取消一期不影响另一刊。"
+    },
+    {
+      "id": "R22",
+      "arrange": "从同一刊期月度资料进入年度研究后返回，再在未开启生成时打开简报",
+      "expect": "保留刊期、原行和筛选，年度背景不替代月度原读数。模板身份、时间与依据直接可见。"
+    },
+    {
+      "id": "R23",
+      "arrange": "长短端有共同交易日、单端缺值及两刊同日三种样例",
+      "expect": "长端变化减短端变化等于利差变动，单位为基点。缺测不推算，相同证据不重复提醒。"
+    },
+    {
+      "id": "R24",
+      "arrange": "历史原样本、原窗口修订、追加后无新有效行、周稿重复生成与更正",
+      "expect": "分开标示规则、表述、观测、版本改变。预览不写入或覆盖原记录，更正可追溯。"
+    },
+    {
+      "id": "R25",
+      "arrange": "只关注国家、另存指标区间、保存横截面方案，跨标签撤销，重开时切换批次",
+      "expect": "对象与区间清楚。方案与结果分开，未重跑不产出新研究，旧 ZIP 可复核。"
+    },
+    {
+      "id": "R26",
+      "arrange": "普通及私有备份分开导出，临时新档案恢复，模拟冲突、配额耗尽或存储拒绝",
+      "expect": "清单列明包含和省略内容，冲突不覆盖。写入失败不报保存成功，可导出临时内容，备份不进入日志。"
+    },
+    {
+      "id": "R27",
+      "arrange": "从图表创建判断，写下可推翻条件，同步两标签，模拟来源缺失、复查、新证据和重复证据",
+      "expect": "保留原话和版本，待核与无变化分开。相同证据不重复提醒，首页与工作台同步，说明本地触发条件。"
+    },
+    {
+      "id": "R28",
+      "arrange": "从非默认国家进入经典页再返回。限速下快速换国、换指标、换年份，重复五轮",
+      "expect": "返回目的地明确，不串国家和样本，慢响应不覆盖新结果。记录每组首图、切换耗时中位数与范围、请求次数及包体。"
+    }
+  ],
+  "existingBrowserScripts": [
+    "check.cjs",
+    "check_daily.cjs",
+    "check_language.cjs",
+    "check_workspace.cjs",
+    "check_catalog.cjs",
+    "check_guide.cjs",
+    "check_abc.cjs",
+    "check_recovery.cjs",
+    "check_profile.cjs",
+    "check_comparisons.cjs",
+    "check_pairs.cjs",
+    "check_reference.cjs",
+    "check_definitions.cjs",
+    "check_judgment.cjs",
+    "check_judgment_daily.cjs",
+    "check_journey.cjs",
+    "check_visual.cjs",
+    "check_navigation.cjs",
+    "check_daily_index.cjs",
+    "check_research_navigation.cjs",
+    "check_guide_continuity.cjs",
+    "check_comparison_continuity.cjs",
+    "check_continuity_edges.cjs",
+    "check_navigation_return.cjs",
+    "check_touch_targets.cjs",
+    "check_guide_compare.cjs",
+    "check_page_scope.cjs",
+    "check_explore_interval.cjs",
+    "check_daily_series.cjs",
+    "check_first_visit.cjs",
+    "check_study_examples.cjs",
+    "check_pair_insights.cjs",
+    "check_comparison_jump.cjs",
+    "check_daily_shortcut.cjs",
+    "check_combined.cjs",
+    "check_classic.cjs",
+    "check_story.cjs",
+    "check_factors.cjs",
+    "check_policy.cjs",
+    "check_context.cjs",
+    "check_daily_return.cjs",
+    "check_layout31.cjs",
+    "check_research_history.cjs",
+    "check_years.cjs",
+    "check_daily_preview_b.cjs",
+    "check_factor_return.cjs",
+    "check_candidate.cjs"
+  ],
+  "note": "现有脚本清单只供对照。执行时重新枚举 SCENARIOS 并包括新增脚本。Q 的 requestedConcept 是用户请求的概念，不能当成目录中已有的指标 ID。"
+}

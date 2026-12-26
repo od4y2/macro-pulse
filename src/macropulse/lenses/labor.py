@@ -167,9 +167,7 @@ def build_profile(
     period = components[0].period
     for c in components:
         if c.period != period:
-            raise LensError(
-                f"components span multiple periods: {sorted(periods)}"
-            )
+            raise LensError(f"components span multiple periods: {sorted(periods)}")
 
     # Vintage: the components' shared vintage when they carry one; the
     # period itself when they do not (snapshot semantics: WB/ILOSTAT

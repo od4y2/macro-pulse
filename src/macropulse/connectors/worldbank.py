@@ -25,8 +25,8 @@ from macropulse.connectors.base import (
     ConnectorError,
     FetchedPoint,
     FetchedSeries,
-    http_error,
 )
+from macropulse.connectors.pages import observations
 
 WORLDBANK_BASE_URL = "https://api.worldbank.org/v2"
 
@@ -123,20 +123,16 @@ class WorldBankConnector:
             raise ConnectorError(f"invalid ISO3 country code: {country_iso3!r}")
 
         retrieval_time = datetime.now(UTC)
-        # Panel series are short (<= ~70 rows); a single generous page is
-        # enough. Date filtering is applied client-side after parsing - the
+        # Date filtering is applied client-side after parsing - the
         # API's open-ended date ranges (e.g. "2020:") are rejected with
         # "Invalid value", found during the S05 live audit.
         params: dict[str, str] = {"format": "json", "per_page": str(WB_PER_PAGE)}
 
         url = f"{self._base_url}/country/{country_iso3}/indicator/{code}"
         with httpx.Client(transport=self._transport, timeout=60.0) as client:
-            response = client.get(url, params=params)
-        if response.status_code != 200:
-            raise http_error(response.status_code, "World Bank", code)
-        payload = response.text
-
-        points = parse_worldbank_observations(payload, code)
+            points, payload = observations(
+                client, url, params, "World Bank", code, parse_worldbank_observations
+            )
         if start_year is not None:
             points = [p for p in points if p.period.year >= start_year]
         if end_year is not None:

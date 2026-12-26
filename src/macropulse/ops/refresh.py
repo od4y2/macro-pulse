@@ -28,30 +28,34 @@ planned series. The layer is deliberately BOUNDED and HONEST:
 
 Run modes: ``python -m macropulse.ops.refresh`` (one cycle; cron-able),
 ``--daemon`` (the stdlib scheduler loop), ``--dry-run`` (print the plan,
-touch nothing). Exit codes: 0 succeeded, 1 partial, 2 failed.
+touch nothing). Exit codes: 0 succeeded, 1 partial, 2 failed, 3 busy.
 """
 
 from __future__ import annotations
 
 import argparse
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from contextlib import closing
 from datetime import date
-from typing import Any, NamedTuple
+from typing import Any
 
 import httpx
 from sqlalchemy.exc import SQLAlchemyError
 
 from macropulse.catalog import CATALOG
-from macropulse.connectors.base import ConnectorError, FetchedSeries
-from macropulse.connectors.fred import FredConnector
-from macropulse.connectors.ilostat import IlostatConnector
+from macropulse.connectors.base import ConnectorError
 from macropulse.connectors.persist import PersistError, persist_raw_series
-from macropulse.connectors.worldbank import WorldBankConnector
 from macropulse.db.base import database_url, make_engine, make_session_factory
 from macropulse.db.models import NormalizedObservation, RefreshRun
 from macropulse.ops.logging_setup import log_event, setup_logging
+from macropulse.ops.providers import (
+    ConnectorFactory,
+    SeriesTarget,
+    default_connector_factory,
+    fetch_target,
+)
+from macropulse.ops.refresh_lease import RefreshBusy, refresh_lease
 from macropulse.ops.retry import (
     DEFAULT_RETRY_POLICY,
     RetryPolicy,
@@ -74,16 +78,7 @@ from macropulse.scope import COUNTRIES
 
 DEFAULT_LOG_FILE = "logs/refresh.jsonl"
 
-EXIT_CODES = {"succeeded": 0, "partial": 1, "failed": 2}
-
-ConnectorFactory = Callable[[str], Any]
-
-
-class SeriesTarget(NamedTuple):
-    indicator_id: str
-    country_iso3: str
-    system: str
-    code: str
+EXIT_CODES = {"succeeded": 0, "partial": 1, "failed": 2, "busy": 3}
 
 
 def plan_series(
@@ -160,28 +155,7 @@ def ensure_reference_data(session) -> dict[str, int]:
     return {"countries_added": countries_added, "indicators_added": indicators_added}
 
 
-def default_connector_factory(system: str):
-    """Build the real connector for a source system (env-driven)."""
-    if system == "world_bank":
-        return WorldBankConnector()
-    if system == "fred":
-        return FredConnector()
-    if system == "ilostat":
-        return IlostatConnector()
-    raise ValueError(f"unknown source system {system!r}")
-
-
-def _do_fetch(connector, target: SeriesTarget) -> FetchedSeries:
-    if target.system == "world_bank":
-        return connector.fetch_indicator(target.code, target.country_iso3)
-    if target.system == "fred":
-        return connector.fetch_series(target.code, target.country_iso3)
-    if target.system == "ilostat":
-        return connector.fetch_dataflow(target.code, target.country_iso3)
-    raise ValueError(f"unknown source system {target.system!r}")
-
-
-def _latest_by_period(
+def latest_by_period(
     session, indicator_id: str, country_iso3: str, source_id: int
 ) -> dict[date, tuple[float | None, str | None]]:
     """Latest-stored (value, missing_reason) per period for one series."""
@@ -203,6 +177,11 @@ def _latest_by_period(
         period: (None if v is None else float(v), reason)
         for period, (_, _, v, reason) in best.items()
     }
+
+
+# Original import paths retained for existing callers.
+_do_fetch = fetch_target
+_latest_by_period = latest_by_period
 
 
 def refresh_series(
@@ -270,7 +249,7 @@ def refresh_series(
                 )
 
         result = fetch_with_retries(
-            lambda: _do_fetch(connector, target), policy, sleep, _on_retry
+            lambda: fetch_target(connector, target), policy, sleep, _on_retry
         )
         series = result.series
         outcome["attempts"] = result.attempts
@@ -288,7 +267,7 @@ def refresh_series(
         source_id = raw_rows[0].source_id
 
         # 3. Revision-diff: only new or changed periods become rows.
-        latest = _latest_by_period(
+        latest = latest_by_period(
             session, target.indicator_id, target.country_iso3, source_id
         )
         fresh = []
@@ -336,6 +315,13 @@ def run_refresh(
     logger=None,
 ) -> RefreshRun:
     """Execute one refresh cycle over ``targets`` and persist the run row."""
+    with refresh_lease(session):
+        return _run_cycle(
+            session, targets, connector_factory, trigger, policy, sleep, logger
+        )
+
+
+def _run_cycle(session, targets, connector_factory, trigger, policy, sleep, logger):
     if connector_factory is None:
         connector_factory = default_connector_factory
     interrupted = mark_interrupted_runs(session)
@@ -451,7 +437,11 @@ def main(argv: list[str] | None = None) -> int:
 
     def one_cycle() -> str:
         with closing(session_factory()) as session:
-            run = run_refresh(session, targets, trigger=args.trigger, logger=logger)
+            try:
+                run = run_refresh(session, targets, trigger=args.trigger, logger=logger)
+            except RefreshBusy:
+                log_event(logger, "warning", "refresh_busy", trigger=args.trigger)
+                return "busy"
             return run.status
 
     if args.daemon:

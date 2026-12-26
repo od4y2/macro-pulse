@@ -29,25 +29,25 @@ contract:
   variable (read at call time, validated against ``LLM_TIMEOUT_MIN`` /
   ``LLM_TIMEOUT_MAX``). It is nested inside the dashboard client's
   ``BRIEFING_TIMEOUT`` so the deterministic fallback renders in-request.
-- Secret hygiene: the API key lives in a ``SecretStr``; error messages
-  carry the HTTP status and a truncated body only, never the key.
+- Secret hygiene: only fixed local diagnostics and HTTP status codes
+  are safe for display. Response bodies and request URLs stay private.
 """
 
 from __future__ import annotations
 
 import json
 import os
-from typing import Any, Protocol
+from typing import Any, Protocol, Self
 from urllib.parse import urlparse
 
 import httpx
 from pydantic import BaseModel, Field, SecretStr
 
-from macropulse.briefing.claims import Claim
+from macropulse.briefing.claims import Claim, statement_ref
 from macropulse.briefing.facts import BriefingFacts
 
 # Nested timeout budget (see plan D11): the LLM call must fail before the
-# dashboard-side client timeout (views/client.py BRIEFING_TIMEOUT, 300 s)
+# dashboard-side client timeout (views/client.py BRIEFING_TIMEOUT, 660 s)
 # so the deterministic fallback still renders inside the API request.
 # Default sized against the real cross-border cloud path: 45 s and 90 s
 # both timed out from the US-hosted cloud runtime to the project's
@@ -69,7 +69,8 @@ LLM_TIMEOUT_MAX = 600.0
 # short "## Overview" section followed by "## Statements" - the machine
 # frame (Headlines, Key figures, Availability, Limitations) is composed
 # around it, and the draft is forbidden from emitting frame headings.
-LLM_PROMPT_VERSION = "llm-v3"
+# v4 accepts only references to adjudicated statements.
+LLM_PROMPT_VERSION = "llm-v4"
 
 # Closed vocabulary of supported wire formats.
 SUPPORTED_PROVIDERS = ("openai-compatible",)
@@ -86,6 +87,15 @@ def _is_loopback(url: str) -> bool:
 
 class LLMError(RuntimeError):
     """Base class for LLM prose-source failures (always fallback-safe)."""
+
+    public_detail: str | None = None
+
+    @classmethod
+    def for_display(cls, message: str) -> Self:
+        """Opt in only for locally authored messages without provider text."""
+        error = cls(message)
+        error.public_detail = message
+        return error
 
 
 class LLMConfigError(LLMError):
@@ -138,16 +148,15 @@ class LLMSettings(BaseModel):
             if not value
         ]
         if missing:
-            raise LLMConfigError(
+            raise LLMConfigError.for_display(
                 f"LLM configuration incomplete: missing {', '.join(missing)}"
             )
         if provider not in SUPPORTED_PROVIDERS:
-            raise LLMConfigError(
-                f"unsupported LLM_PROVIDER {provider!r}; "
-                f"supported: {', '.join(SUPPORTED_PROVIDERS)}"
+            raise LLMConfigError.for_display(
+                f"unsupported LLM_PROVIDER. Expected one of {', '.join(SUPPORTED_PROVIDERS)}"
             )
         if len(model) > 128:
-            raise LLMConfigError(
+            raise LLMConfigError.for_display(
                 "LLM_MODEL exceeds the 128-char briefing_runs.model column"
             )
         extra_body = _parse_extra_body(os.environ.get("LLM_EXTRA_BODY", ""))
@@ -177,10 +186,10 @@ def _parse_extra_body(raw: str) -> dict[str, Any]:
         return {}
     try:
         parsed = json.loads(raw)
-    except ValueError as exc:
-        raise LLMConfigError("LLM_EXTRA_BODY is not valid JSON") from exc
+    except ValueError:
+        raise LLMConfigError.for_display("LLM_EXTRA_BODY is not valid JSON") from None
     if not isinstance(parsed, dict):
-        raise LLMConfigError("LLM_EXTRA_BODY must be a JSON object")
+        raise LLMConfigError.for_display("LLM_EXTRA_BODY must be a JSON object")
     return parsed
 
 
@@ -197,10 +206,10 @@ def _parse_timeout(raw: str) -> float:
         return LLM_TIMEOUT_SECONDS
     try:
         value = float(raw)
-    except ValueError as exc:
-        raise LLMConfigError("LLM_TIMEOUT_SECONDS is not a number") from exc
+    except ValueError:
+        raise LLMConfigError.for_display("LLM_TIMEOUT_SECONDS is not a number") from None
     if not LLM_TIMEOUT_MIN <= value <= LLM_TIMEOUT_MAX:
-        raise LLMConfigError(
+        raise LLMConfigError.for_display(
             f"LLM_TIMEOUT_SECONDS out of range "
             f"[{LLM_TIMEOUT_MIN:g}, {LLM_TIMEOUT_MAX:g}]"
         )
@@ -208,34 +217,14 @@ def _parse_timeout(raw: str) -> float:
 
 
 def build_system_prompt() -> str:
-    """Standing instructions for the LLM prose source (llm-v3)."""
+    """Choose the order of cited statements. Only the renderer writes values."""
     return (
-        "You write two sections of a structured macroeconomic briefing: "
-        "'## Overview' then '## Statements'. Rules, enforced mechanically "
-        "on your output:\n"
-        "- Structure: begin with the heading '## Overview' and write 2-3 "
-        "sentences summarizing the current picture in the validated "
-        "claims. Then write the heading '## Statements' and cover the "
-        "claims in short bullet points grouped by theme, with the "
-        "indicator name in bold at the start of each bullet.\n"
-        "- Emit ONLY those two headings. Never emit any other heading - "
-        "in particular never 'Headlines', 'Key figures', 'Availability', "
-        "'Limitations', 'Scope', or a document title; a machine-composed "
-        "frame carries those sections.\n"
-        "- State ONLY what the provided validated claims state. Copy every "
-        "number, unit, period, and source exactly as given - never "
-        "round, convert, compute, or introduce any other number (writing "
-        "counts as words is safest). This applies to the Overview too.\n"
-        "- No causal phrasing (because, due to, driven by, leads to).\n"
-        "- No investment advice or recommendations.\n"
-        "- No forecasts or forward-looking statements (will rise, expected "
-        "to, outlook).\n"
-        "- No merit rankings (best, worst, strongest, outperforms).\n"
-        "- Name missing observations as missing; never imply a value.\n"
-        "- Do not state scope counts or totals; a machine-composed footer "
-        "carries them.\n"
-        "- Plain markdown, no links, no tables. Short paragraphs or "
-        "bullet lists only."
+        "Use exactly two headings in order, '## Overview' then '## Statements'. "
+        "Under each heading copy one or more distinct bracketed statement IDs, "
+        "one per line, such as [level:example]. Choose key items for the overview. "
+        "Use only IDs from this request. Write no other text, numbers or bullets. "
+        "The renderer supplies Headlines, Key figures, Availability, Limitations and Scope. "
+        "No causal claims, advice, forecasts or rankings."
     )
 
 
@@ -268,7 +257,7 @@ def build_prompt(facts: BriefingFacts, validated_claims: list[Claim]) -> str:
     )
     lines.append("")
     for claim in statements:
-        lines.append(f"[{claim.kind}] {claim.text}")
+        lines.append(f"{statement_ref(claim)} {claim.text}")
     lines.append("")
     if availability:
         missing_ids = sorted({c.indicator_id for c in availability})
@@ -276,7 +265,7 @@ def build_prompt(facts: BriefingFacts, validated_claims: list[Claim]) -> str:
             f"{facts.indicator_label(i)} [{i}]" for i in missing_ids
         )
         lines.append(
-            "Recorded missing - name the missingness in general terms "
+            "Recorded missing - the renderer will state missingness in general terms "
             "only, never a value, never an enumeration of periods or "
             f"counts: {summary}."
         )
@@ -358,32 +347,34 @@ class HttpLlmSource:
             "Authorization": f"Bearer {self._settings.api_key.get_secret_value()}",
             "Content-Type": "application/json",
         }
-        with httpx.Client(
-            transport=self._transport,
-            timeout=self._timeout,
-            trust_env=not _is_loopback(url),
-        ) as client:
-            try:
+        try:
+            with httpx.Client(
+                transport=self._transport,
+                timeout=self._timeout,
+                trust_env=not _is_loopback(url),
+            ) as client:
                 response = client.post(url, json=payload, headers=headers)
-            except httpx.HTTPError as exc:
-                # str(exc) may carry the URL, never the Authorization header.
-                raise LLMTransportError(
-                    f"LLM endpoint unreachable at {url}: {exc}"
-                ) from exc
+        except (httpx.InvalidURL, ValueError):
+            raise LLMConfigError.for_display(
+                "Invalid LLM request configuration"
+            ) from None
+        except httpx.TimeoutException:
+            raise LLMTransportError.for_display("LLM endpoint timed out") from None
+        except httpx.HTTPError:
+            raise LLMTransportError.for_display("LLM endpoint unreachable") from None
         if response.status_code != 200:
-            raise LLMResponseError(
-                f"LLM endpoint returned HTTP {response.status_code}: "
-                f"{response.text[:200]}"
+            raise LLMResponseError.for_display(
+                f"LLM endpoint returned HTTP {response.status_code}"
             )
         try:
             body = response.json()
-        except ValueError as exc:
-            raise LLMResponseError(
-                f"LLM endpoint returned malformed JSON: {response.text[:200]}"
-            ) from exc
+        except ValueError:
+            raise LLMResponseError.for_display(
+                "LLM endpoint returned malformed JSON"
+            ) from None
         content = _extract_content(body)
         if not content:
-            raise LLMResponseError("LLM endpoint returned empty prose")
+            raise LLMResponseError.for_display("LLM endpoint returned empty prose")
         return content
 
 

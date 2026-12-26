@@ -15,7 +15,7 @@ series' own `retrieval_time`).
 | Country | `series.country_iso3` must be in the locked S01 panel (10 economies). No case-folding or aliasing at this layer — connectors already emit ISO3. | `NormalizationError` if outside panel |
 | Period | Taken verbatim from the connector point. Connectors already unify dates (annual → Jan 1 of year; FRED monthly/quarterly → period start). | — |
 | Unit | The catalog indicator's unit is canonical; values pass through **unchanged**. No unit conversion happens here (index→YoY etc. is S08 derived-metric territory and must be labelled). | — |
-| Frequency | Inferred from the **median month-gap** between consecutive distinct periods: 1 -> `monthly`, 3 -> `quarterly`, 12 -> `annual`. Caller may pass explicitly (must be a legal `FREQUENCIES` value). Duplicate periods are collapsed before gap computation - a vintage chain (same period under multiple vintages, e.g. ALFRED realtime queries) legitimately repeats periods. | Error if < 2 distinct periods and not given; error if median gap is not 1/3/12 |
+| Frequency | Inferred from the **median month-gap** between consecutive distinct periods: 1 -> `monthly`, 3 -> `quarterly`, 12 -> `annual`. Explicit and inferred frequencies must pass the catalog and grid checks below. Duplicate periods are collapsed before gap computation - a vintage chain (same period under multiple vintages, e.g. ALFRED realtime queries) legitimately repeats periods. | Error if < 2 distinct periods and not given; error if median gap is not 1/3/12 |
 | Period identity | True duplicates are the same `(period, vintage)` pair twice. | Error on duplicate (period, vintage) |
 | Seasonal adjustment | Caller-supplied, defaulting to the catalog indicator's value. Sources differ (e.g. FRED CPI is SA while WB CPI is NSA), so the *applied* value is stored per observation. | Error if not a legal `SEASONAL_ADJUSTMENTS` value |
 | Vintage | Per-point: FRED points carry `realtime_start`; WB/ILOSTAT points carry the retrieval date (snapshot semantics — the APIs serve only the current revision). | — |
@@ -34,6 +34,25 @@ as missingness upstream; normalization never repairs it. A median gap
 outside {1, 3, 12} (e.g. mixed-frequency data, or a 4.5-month median from
 irregular spacing) is an error rather than a guess — the caller must pass
 frequency explicitly or fix the fetch.
+
+### R12 source and grid checks
+
+Reject an empty series, an unknown provider or any off-grid date before
+building records. Periods start on day one, in January for annual and
+January/April/July/October for quarterly. Sparse periods and multiple
+vintages are legal. Explicit frequency can resolve a sparse sample but
+cannot excuse an off-grid point. Dates alone cannot distinguish sparse
+monthly observations from quarterly observations on the same dates.
+
+The primary catalog frequency is allowed. Additional FRED cadences are
+limited to German GDP growth (CLVMNACSCAB1GQDE, quarterly), US CPI
+(CPIAUCSL, monthly), US unemployment (UNRATE, monthly) and the S06
+explicit US GDP growth case (A191RL1Q225SBEA, quarterly). Frequency
+validation does not admit new providers, convert units or add a source
+to the refresh plan. A scheduled fetch archives raw points before
+normalization. On rejection no normalized subset is published. Repeated
+valid fetches use the existing revision diff. Direct duplicate inserts
+remain forbidden by the identity constraint.
 
 ## Vintage semantics per source (connector-enforced)
 

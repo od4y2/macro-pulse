@@ -312,12 +312,28 @@ def test_catalog_rejects_empty_countries_tuple() -> None:
 
 def test_plan_series_default_covers_primary_sources_with_coverage() -> None:
     targets = plan_series()
-    # 11 panel-wide World Bank primaries x 10 economies + policy_rate USA.
-    assert len(targets) == 11 * 10 + 1
+    # U15: 13 panel-wide primaries x 10 economies (11 WB + gdp_real_level WB
+    # + policy_rate_international BIS) + policy_rate USA + gdp_real_level_usa
+    # USA (the two US-only FRED pilots). 13 * 10 + 2 = 132.
+    assert len(targets) == 13 * 10 + 2
     policy = [t for t in targets if t.indicator_id == "policy_rate"]
     assert [(t.country_iso3, t.system, t.code) for t in policy] == [
         ("USA", "fred", "FEDFUNDS")
     ]
+    level = [t for t in targets if t.indicator_id == "gdp_real_level_usa"]
+    assert [(t.country_iso3, t.system, t.code) for t in level] == [
+        ("USA", "fred", "GDPC1")
+    ]
+    # U15: the constant-LCU GDP level is a panel-wide World Bank primary.
+    gdp_level = [t for t in targets if t.indicator_id == "gdp_real_level"]
+    assert len(gdp_level) == 10
+    assert all(
+        t.system == "world_bank" and t.code == "NY.GDP.MKTP.KN" for t in gdp_level
+    )
+    # U15: the international rate pilot is a panel-wide BIS primary.
+    intl = [t for t in targets if t.indicator_id == "policy_rate_international"]
+    assert len(intl) == 10
+    assert all(t.system == "bis" and t.code == "WS_CBPOL" for t in intl)
     # No FRED target outside the US: a US-only code never plans for
     # another economy.
     assert not [t for t in targets if t.system == "fred" and t.country_iso3 != "USA"]
@@ -534,6 +550,33 @@ def test_refresh_series_normalization_error_recorded(session) -> None:
 
 
 # --- run_refresh (live DB) --------------------------------------------------------
+
+
+def test_refresh_lease_across_commit_and_late_writer(postgres_engines):
+    from sqlalchemy import text
+    from sqlalchemy.orm import Session
+
+    from macropulse.ops.refresh_lease import OwnershipLost, RefreshBusy, refresh_lease
+
+    engine = postgres_engines["test_main"]
+    with (
+        engine.connect() as left,
+        engine.connect() as right,
+        Session(left) as a,
+        Session(right) as b,
+    ):
+        with refresh_lease(a):
+            a.execute(text("SELECT 1"))
+            a.commit()
+            with pytest.raises(RefreshBusy):
+                run_refresh(b, [])
+            # Deterministic expiry while the old worker is waiting for HTTP.
+            b.execute(text("UPDATE refresh_lease SET expires_at=clock_timestamp()"))
+            b.commit()
+            with refresh_lease(b), pytest.raises(OwnershipLost):
+                a.execute(text("UPDATE refresh_lease SET epoch=0"))
+        with refresh_lease(b):
+            assert b.scalar(text("SELECT epoch FROM refresh_lease WHERE id=1")) >= 3
 
 
 def test_run_refresh_persists_audit_row_and_data(session) -> None:

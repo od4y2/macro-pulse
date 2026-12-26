@@ -1,0 +1,100 @@
+.studyGuide .pairPlan{--first-series:#077964;--second-series:#8747bf}
+html[data-theme="dark"] .studyGuide .pairPlan{--first-series:#59e3ba;--second-series:#c5a1ff}
+.pairPlan .x{--series:var(--first-series)}
+.pairPlan .y{--series:var(--second-series)}
+.studyGuide .pairPlan .guideTag,.studyGuide .pairPlan h3{margin:0}
+.studyGuide .pairPlan p{max-width:none}
+.studyGuide .pairPlan .pairAxis{align-content:start;background:var(--surface-muted);font-size:13px;line-height:1.6;border:1px solid var(--border)}
+.pairPlan .pairAxis label span,.pairLegend span{display:flex;align-items:center;gap:7px}
+.pairPlan .pairAxis label span:before,.pairLegend span:before{content:"";width:17px;flex-shrink:0;border-top:3px solid var(--series)}
+.pairPlan .pairAxis.y label span:before,.pairLegend .y:before{border-top-style:dashed}
+.pairPlan .pairAxis small{font-size:12px;color:var(--muted);line-height:1.6}
+.pairPlan .labActions:last-child{margin-bottom:0}
+.studyGuide .pairPlan{container:pair / inline-size}
+.studyGuide .pairedStudy{padding-top:0;scroll-margin-top:8px}
+.pairSteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;
+  margin:0 0 18px;padding:10px 0;border-bottom:1px solid var(--border);background:var(--surface)}
+.pairedStudy .pairSteps{position:sticky;top:0;z-index:2}
+.pairSteps li,.pairSteps li>span,.pairSteps li>button,.studyGuide .pairSteps a{display:flex;justify-content:center;align-items:center}
+.pairSteps li{min-width:0;position:relative;color:var(--muted)}
+.pairSteps li>svg{position:absolute;left:-7px;opacity:.65}
+.pairSteps li>span,.pairSteps li>button,.studyGuide .pairSteps a{gap:8px;min-height:40px;border-radius:8px;font-size:14px;font-weight:630;padding:6px 14px}
+.pairSteps b{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;border:1px solid currentColor;font-size:12px}
+.pairSteps li[aria-current]>:is(span,button),.pairSteps button:hover,.studyGuide .pairSteps a:hover{background:var(--selected);color:var(--green);text-decoration:none}
+.pairSteps [aria-current] b{background:var(--green);border-color:var(--green);color:var(--surface)}
+.pairSteps li:nth-child(3) button{color:var(--green)}
+#pair-setup{scroll-margin-top:24px}
+#pair-result,#pair-adjust,.pairPlan :is(button,input,select,a){scroll-margin-top:90px}
+.pairLayout{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,30%,355px);gap:24px;align-items:start}
+.pairReading,.pairNext{min-width:0}
+.pairNext{display:grid;gap:14px}
+.pairNext section{border-radius:12px;border:1px solid var(--border);padding:17px;background:var(--surface-muted)}
+.pairNext .pairExplore:focus-within{border-color:var(--green)}
+.pairNext .pairContinue{background:var(--surface);border-color:color-mix(in srgb,var(--green) 45%,var(--border))}
+.pairKicker,.pairDateActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;color:var(--green);font-size:13px;font-weight:650}
+.pairKicker{justify-content:space-between;margin-bottom:8px;min-height:23px}
+.pairKicker span{font-size:12px;border-radius:5px;background:var(--selected);padding:3px 8px}
+.pairNext p{margin:8px 0 12px}
+.pairNext [role=group] button{flex:1;line-height:1.45}
+.pairNext form{margin-top:14px}
+.pairNext [role=group]+form{border-top:1px solid var(--border);padding-top:12px}
+.pairDates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pairDateActions:not(:empty){margin-top:8px}
+.pairDateActions button{min-height:32px;gap:5px}
+.pairDateActions button:not(.labPrimary):hover{text-decoration:underline;text-underline-offset:3px}
+.studyGuide .pairContinue .labPrimary{width:100%;min-height:42px}
+html:not([data-theme=dark]) .studyGuide .pairContinue a.labPrimary:hover{color:#fff}
+.studyGuide .pairContinue a.labPrimary:hover{text-decoration:none}
+.pairShortcut{display:none}
+.studyGuide .pairedStudy [role=group]{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.studyGuide .pairedStudy button.secondary{min-height:34px;padding:6px 12px}
+.pairFinding{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:12px 20px;background:var(--selected);border-radius:12px;padding:16px 20px;margin-top:14px}
+.pairFinding div{display:grid;gap:5px}
+.pairFinding div:nth-child(2){text-align:end}
+.pairFinding .pairPrevious{flex-basis:100%;font-size:13px;border-top:1px solid color-mix(in srgb,var(--green) 24%,transparent);padding-top:10px}
+.pairFinding span{font-weight:500;font-size:13px}
+.pairFinding strong{font:750 22px var(--title);color:var(--green)}
+.pairViews{margin:16px 0 12px}
+.pairedTrend{min-width:0;max-width:100%;font-variant-numeric:tabular-nums}
+.pairedTrend svg{display:block;touch-action:pan-y;cursor:crosshair;overflow:visible}
+.pairedTrend svg:focus-visible,.pairedStudy .labTable:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pairedTrend svg .x,.pairedTrend svg .y{color:var(--series)}
+.pairedTrend svg text{font-size:11px;fill:var(--muted)}
+.pairLegend{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;margin:16px 0 8px;font-size:13px}
+.studyGuide .pairLegend select{width:auto;height:32px}
+.pairLegend strong{color:var(--series);font-size:15px}
+.studyGuide .pairedStudy table{max-width:none;font-variant-numeric:tabular-nums}
+.studyGuide .pairedStudy table :is(th,td){text-align:right}
+.studyGuide .pairedStudy table th:first-child{text-align:left;width:22%}
+.studyGuide .pairedStudy thead th{position:sticky;top:0;z-index:1}
+.studyGuide .pairedStudy tbody th{background:inherit;color:var(--muted)}
+.studyGuide .pairedStudy tbody tr:first-child{background:var(--selected)}
+@container pair (max-width:850px){
+  .pairLayout{grid-template-columns:minmax(0,1fr);gap:16px}
+  .pairShortcut{display:flex;align-items:center}
+  .pairShortcut :is(a,button){min-height:38px;color:var(--green);font-size:13px;font-weight:640;text-align:left}
+  .pairShortcut button:hover{text-decoration:underline;text-underline-offset:3px}
+  .pairViews{margin-top:6px}
+  .pairNext{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .pairSteps li>span,.pairSteps li>button,.studyGuide .pairSteps a{font-size:13px;padding:5px 8px;gap:5px}
+}
+@container pair (max-width:620px){
+  .pairNext{grid-template-columns:minmax(0,1fr)}
+  .pairNext section{padding:14px}
+  .pairSteps{padding:7px 0;margin-bottom:14px}
+  .pairSteps li>span,.pairSteps li>button,.studyGuide .pairSteps a{width:100%;flex-direction:column;font-size:12px;gap:4px;padding:6px 0}
+  .pairSteps :is(button,a) svg{display:none}
+  .pairSteps li>svg{top:12px}
+  .pairSteps b{width:21px;height:21px}
+  .studyGuide .pairedStudy .pairNext button.secondary{padding-inline:6px;min-height:40px}
+}
+@media(max-width:620px){
+  .pairFinding{padding:13px}
+  .pairFinding strong{font-size:18px}
+  .pairFinding div:nth-child(2){text-align:start}
+  .pairFinding span{font-size:12px}
+  .pairLegend{gap:8px;display:grid}
+  .pairLegend strong{margin-left:auto}
+  .pairLegend select{justify-self:start}
+  .studyGuide .pairedStudy button.secondary{font-size:12px;padding:6px 8px}
+}

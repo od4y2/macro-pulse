@@ -1,0 +1,5 @@
+{
+  "entry": ["src/main.tsx", "src/initial*.js", "tests/*.{cjs,mjs}", "vite.workspace.mjs"],
+  "project": ["src/**/*.{ts,tsx,js}", "tests/*.{cjs,mjs}", "vite.workspace.mjs"],
+  "vite": false
+}

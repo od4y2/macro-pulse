@@ -1,0 +1,9 @@
+{
+  "name": "macropulse-quality",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Isolated developer tools for MacroPulse quality checks",
+  "devDependencies": {
+    "knip": "6.58.0"
+  }
+}

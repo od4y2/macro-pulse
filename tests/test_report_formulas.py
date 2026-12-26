@@ -99,8 +99,7 @@ def test_registry_key_without_entry_is_reported() -> None:
     finally:
         del registry["synthetic_relationship"]
     assert any(
-        "digital.RELATIONSHIPS key 'synthetic_relationship' has no typeset entry"
-        in p
+        "digital.RELATIONSHIPS key 'synthetic_relationship' has no typeset entry" in p
         for p in problems
     )
 
@@ -170,8 +169,7 @@ def test_notation_symbol_absent_from_latex_is_reported() -> None:
     finally:
         TYPESET["youth_ratio"] = original
     assert any(
-        "youth_ratio: notation symbol 'q_t' not in the latex" in p
-        for p in problems
+        "youth_ratio: notation symbol 'q_t' not in the latex" in p for p in problems
     )
 
 

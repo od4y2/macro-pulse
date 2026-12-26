@@ -19,7 +19,8 @@ Interactive docs at `/docs` (FastAPI auto-generated).
 |---|---|
 | `src/macropulse/api/main.py` | `create_app()` factory, `/health` |
 | `src/macropulse/api/deps.py` | per-request DB session dependency (`get_session`, `DbSession`) |
-| `src/macropulse/api/routes.py` | data endpoints |
+| `src/macropulse/api/routes.py` | data endpoints (R04: snapshot-guarded) |
+| `src/macropulse/api/snapshot.py` | R04 dataset-revision pin/409 guard, `/dataset-revision`, `/diagnostics` |
 | `src/macropulse/api/methodology.py` | methodology endpoints |
 | `src/macropulse/api/briefing.py` | briefing generation + audit-read endpoints |
 | `src/macropulse/api/schemas.py` | S03-pinned response shapes (unchanged) |
@@ -39,6 +40,25 @@ docs/AIBriefing.md).
 - `X-Total-Count` response header — unpaginated count of the filtered set
 - Ordering is deterministic (e.g. observations by indicator, country,
   period, vintage, id), so paging is stable
+
+### Pagination and version consistency
+
+The service sends `X-Total-Count` for each page. The client checks the
+total, page size, row identities and data revision before returning a list.
+An unbound read can restart from page one once after a revision conflict.
+A pinned request must be restarted by its caller. The application does
+not retry briefing requests. A legacy server with no version permits
+exploratory reads only. Enable `MACROPULSE_ALLOW_LEGACY_API=1` only for
+older servers without pagination counts.
+
+The health endpoint returns `X-Dataset-Revision`. The dashboard uses that
+token for its safe-read cache. The web workspace reads `/dataset-revision`
+before and after loading a batch. Each list request can send the token
+in `X-Dataset-Revision-Pin`. The service checks it before serving rows and
+returns HTTP 409 on conflict. The token changes with writes to the seven
+tables listed in `src/macropulse/db/revision.py`. It detects drift and
+cannot reconstruct earlier releases. Rotate the dataset namespace on
+restore. See [DatabaseContract.md](DatabaseContract.md).
 
 ## Endpoints
 
@@ -76,11 +96,27 @@ Filters:
 | `latest_vintage` | keep only the newest vintage per (indicator, country, period, source) **among rows matching the other filters** — filters restrict which vintages compete, they are not applied after the fact |
 
 ### `GET /metrics`
-Derived metrics with `formula_ref` and the **latest recorded version**.
-Filters: `metric_key`, `country_iso3`, `period_start`, `period_end`.
-A derived row with no recorded `metric_versions` row is skipped rather
-than served with an invented version (sanctioned write paths always
-record one).
+
+Only published rows with a version are counted and returned. Supports
+`metric_key`, `country_iso3`, `period_start` and `period_end` filters.
+The response carries the latest recorded version and formula reference.
+
+### `GET /dataset-revision`
+
+Returns `revision`, `namespace` and `generation` as a single snapshot with a
+matching `X-Dataset-Revision` header. Treat the namespace as opaque.
+
+### `GET /diagnostics`
+R04. The service's **own** sanitized identity + sentinel:
+`{"source": "query-service", "revision": str, "sentinel": {...}}`. The
+sentinel is `build_sentinel(engine)` against the service's own bound engine
+(the unchanged `ops/db_sentinel` allowlist: alias/branch/host_tail/dbname +
+optional alembic_head/normalized_observations/preserved_md5). When the engine
+cannot be resolved or the database is unreachable, `sentinel` is omitted and a
+`note` names the reason. No client-supplied URL/engine/target — the service
+exposes only its own allowlisted identity; no secrets. Snapshot-guarded (a pin
+mismatch answers `409`). The separate local database diagnostic in
+Streamlit refers to that process's configured database.
 
 ### `GET /methodology/formulas`
 The implemented formula registry (`FORMULAS`), sorted; optional `name`
@@ -93,44 +129,13 @@ version first — the per-metric audit trail. `404` when the key has no
 recorded definitions (an unknown key must not read as "no methodology").
 
 ### `POST /briefing`
-Generate a structured briefing for **one country** on demand (S16
-pipeline + LLM prose source; see docs/AIBriefing.md). Request body:
 
-```json
-{"country_iso3": "USA"}
-```
-
-- `422` when the iso3 is not exactly 3 characters (schema validation) or
-  when the facts contract rejects the rows (e.g. duplicate latest
-  vintages) — the contract failure is loud, never silently deduped
-- `404` when the country is unknown to the panel
-
-The endpoint reads the country's latest-vintage observations, commits
-the read transaction **before** any LLM call (the session is not held
-across it), builds/adjudicates claims, and either serves the LLM draft
-(only after it passes every gate) or the deterministic template. It
-**always returns `200` with a document** once the country exists —
-LLM failure is not an HTTP error; it is a fallback:
-
-```json
-{
-  "id": 12, "created_at": "...", "model": "gpt-...", "prompt_version": "llm-v3",
-  "status": "completed", "claims": [{"claim_text": "...", "evidence_refs": [...], "validated": true}],
-  "country_iso3": "USA", "prose": "# MacroPulse briefing — United States (USA)\n\nScope: ...\n\n## Headlines\n...",
-  "used_llm": true, "warning": null
-}
-```
-
-On fallback: `status="fallback"`, `model="deterministic-template"`,
-`prompt_version="s16-v1"`, `used_llm=false`, and `warning` names the
-reason from the closed vocabulary (`llm_not_configured`,
-`llm_transport_error`, `llm_response_error`, `banned_phrase`,
-`fabricated_number`, `frame_conflict`, `empty_llm_prose`,
-`no_validated_statements`).
-Every attempt appends a `briefing_runs` row (append-only audit); the
-response `id` is that row. `evidence_refs` are full fact references
-(indicator, country, period, vintage, source system/code) — provenance
-travels with the prose too.
+Submit `{"country_iso3":"USA"}` to request the free, deterministic
+template. An unrecognized country returns 404. An invalid country code or
+ambiguous evidence returns 422. A stale pin returns 409. The service
+records the accepted facts and rejected claims with their references.
+A model key alone cannot enable paid generation. See the
+[briefing contract](AIBriefing.md) for the offline simulator.
 
 ### `GET /briefing/{run_id}`
 Read a persisted run back: `{id, created_at, model, prompt_version,

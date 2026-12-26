@@ -39,7 +39,8 @@ def report_for(points_spec: dict[int, float | None], frequency="annual"):
 
     pts = [
         SeriesPoint(
-            period=date(y, 1, 1), value=v,
+            period=date(y, 1, 1),
+            value=v,
             missing_reason=None if v is not None else "not_available",
         )
         for y, v in points_spec.items()
@@ -81,7 +82,10 @@ def test_too_few_observations_fails():
 
 def test_not_real_evidence_fails():
     report = report_for({2020: 1.0, 2021: 2.0, 2022: 3.0})
-    records = [LatestRow(date(2020, 1, 1)), LatestRow(date(2021, 1, 1), evidence_label="mocked")]
+    records = [
+        LatestRow(date(2020, 1, 1)),
+        LatestRow(date(2021, 1, 1), evidence_label="mocked"),
+    ]
     result = evaluate_gate("x/USA", report, records)
     assert "not_real_evidence" in result.reasons
     evidence_check = next(c for c in result.checks if c.name == "evidence")
@@ -118,7 +122,9 @@ def test_multiple_failures_list_every_reason():
     ]
     result = evaluate_gate("x/USA", report, records)
     assert set(result.reasons) >= {
-        "coverage_below_minimum", "not_real_evidence", "impossible_chronology",
+        "coverage_below_minimum",
+        "not_real_evidence",
+        "impossible_chronology",
     }
 
 
@@ -180,9 +186,7 @@ def test_full_slice_passing_series(session, seeded):
     result = evaluate_gate("gdp_real_growth/USA", report, records)
     assert result.published
 
-    standardized = standardize_series(
-        points, 5, "higher_is_better", "annual"
-    )
+    standardized = standardize_series(points, 5, "higher_is_better", "annual")
     id_map = observation_id_map(session, "gdp_real_growth", "USA")
     written = persist_derived(
         session, "gdp_real_growth.robust_z5", "USA", standardized, "robust_z", id_map
@@ -190,9 +194,7 @@ def test_full_slice_passing_series(session, seeded):
     session.commit()
 
     # 2018/2019 lack window history; 2020-2024 are written.
-    assert [w.period for w in written] == [
-        date(y, 1, 1) for y in range(2020, 2025)
-    ]
+    assert [w.period for w in written] == [date(y, 1, 1) for y in range(2020, 2025)]
     from macropulse.db.models import DerivedMetric
 
     rows = session.query(DerivedMetric).order_by(DerivedMetric.period).all()

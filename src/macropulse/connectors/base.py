@@ -44,7 +44,7 @@ class FetchedPoint:
 
 @dataclass(frozen=True)
 class FetchedSeries:
-    system: str  # "fred" | "world_bank" | "ilostat"
+    system: str  # "fred" | "world_bank" | "ilostat" | "bis"
     series_id: str
     country_iso3: str
     evidence_label: str  # "real" (live) or "mocked" (deterministic fixture)

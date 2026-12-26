@@ -1,0 +1,59 @@
+.chartSlot{position:relative;flex:none}
+.chartToolEntry{position:relative;color:#e1edf8}
+.chartToolTrigger,.pickRange,.chartZoomActions button,.chartCompareActions button{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:32px;padding:0 8px;border:1px solid #7590aa66;border-radius:7px;color:inherit;
+  background:#173149;font-size:12px;font-weight:620;white-space:nowrap
+}
+.chartToolTrigger:hover,.chartToolTrigger[aria-expanded=true],.chartZoomActions button:hover,.chartCompareActions button:hover:not(:disabled){
+  background:#29475f;color:#fff
+}
+.chartToolPanel{
+  position:absolute;z-index:6;right:0;top:calc(100% + 6px);width:max-content;min-width:154px;
+  padding:5px;display:grid;gap:3px;border:1px solid #59728b;border-radius:9px;background:#142d43;
+  box-shadow:0 8px 24px #06192977
+}
+.chartToolPanel button{
+  min-height:31px;display:flex;align-items:center;gap:6px;padding:0 9px;text-align:left;
+  border-radius:5px;color:#e0ecf7;font-size:12px
+}
+.chartToolPanel button:hover:not(:disabled),.chartToolPanel button[aria-pressed=true]{background:#294a62;color:#fff}
+.chartToolPanel button[aria-pressed=true]::after{content:'✓';margin-left:auto;color:#91ead2}
+.chartToolPanel small{padding-inline:9px;color:#b9cad9}
+.chartToolPanel button:disabled,.chartCompareActions button:disabled{opacity:.48;cursor:default}
+.chartTip{display:grid;gap:2px;width:max-content;max-width:218px;white-space:normal;z-index:2}
+.chartTip span{font-size:11px;font-weight:500;color:#405974;overflow-wrap:anywhere}
+.chartTip strong{font-size:12px}
+.chartMeanLine{stroke:#ffe39a;stroke-width:1.25;stroke-dasharray:5 4}
+.chartExtremeDot,.chartSelectedDot{fill:none;stroke:#ecc9ff;stroke-width:1.7}
+.chartSelectedDot{stroke:#91ead2;stroke-width:2}
+.chartStats,.chartCompare{
+  color:#d9e7f4;font-size:12px;padding:7px 0 0;line-height:1.45;overflow-wrap:anywhere
+}
+.chartStats,.chartSelection,.chartCompareActions{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.chartStatMean{color:#ffe39a}
+.chartStatExtreme{color:#ecc9ff}
+.chartCompareActions{margin-top:5px;gap:5px}
+.chartZoomDialog{
+  position:fixed;inset:0;margin:auto;padding:0;width:min(1080px,calc(100% - 24px));max-width:none;
+  max-height:calc(100% - 24px);color:#f8fbff;background:#112438;
+  border:1px solid #546d85;border-radius:15px;box-shadow:0 18px 66px #05132399;
+  overscroll-behavior:contain
+}
+.chartZoomDialog::backdrop{background:#091320bd}
+.chartZoomSurface{
+  display:flex;flex-direction:column;gap:12px;padding:clamp(12px,3vw,28px);color:#f8fbff;background:#112438;
+  overflow:auto;overscroll-behavior:contain
+}
+.chartZoomSurface:fullscreen{min-height:100dvh}
+.chartZoomSurface .plot{min-height:min(50dvh,560px)}
+.chartZoomSurface:fullscreen .plot{flex:1;min-height:0}
+.chartZoomBar,.chartZoomActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.chartZoomBar{justify-content:space-between}
+.chartZoomBar h2{margin:0;font-size:clamp(18px,3vw,25px);line-height:1.2}
+.chartZoomBar small,.chartFullscreenStatus{color:#c4d7e7;font-size:12px}
+.chartZoomPlaceholder{pointer-events:none}
+@media(max-width:400px){
+  .chartToolTrigger{padding:0 5px;gap:3px;font-size:11px}
+  .chartToolTrigger svg{width:12px}
+}

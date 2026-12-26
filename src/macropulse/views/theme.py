@@ -50,6 +50,22 @@ mirrored in ``.streamlit/config.toml``). ``COUNTRY_COLORS`` is UNCHANGED
 hexes, so that validation's chrome rows are stale for them; a re-run of
 the palette validator is a noted follow-up, and the relief rule above
 now ships per-country texture as well as legend, hover and table.
+
+U16.3 DESIGN refresh (2026-12-16, prompts/MacroPulse_Review/DESIGN.md):
+the chrome tokens now carry the DESIGN palette - ACCENT #1956A3 (hover
+#134A8C), PAGE #F6F8FB, SURFACE #FFFFFF, INK #14283F, INK_SECONDARY
+#43566D, SELECTED #E7EEF7, BORDER #D8DEE7 - mirrored in
+``.streamlit/config.toml`` at a 16px root. GRID / BASELINE keep their
+cool hairlines. ``COUNTRY_COLORS``, ``RELIEF_DASH`` and ``RELIEF_SYMBOL``
+are UNCHANGED: the entity hues still carry identity exactly as validated
+in ``evidence/S18/palette-validation.txt``. ``HEATMAP_COLORSCALE`` stays
+token-derived, but the refresh made INK_SECONDARY darker than ACCENT, so
+its dark end now runs ACCENT -> ACCENT_HOVER to keep the ramp strictly
+light-to-dark (still one cool blue family; the missing != zero rule still
+starts the ramp at tinted SELECTED, not white SURFACE - see the comment
+below). As after the first round, the recorded validation's chrome rows
+are stale for the new hexes; a re-run of the palette validator remains a
+noted follow-up.
 """
 
 from __future__ import annotations
@@ -93,17 +109,17 @@ COUNTRY_COLORS: dict[str, str] = {
 RELIEF_DASH: dict[str, str] = {"ZAF": "dash", "MEX": "dot"}
 RELIEF_SYMBOL: dict[str, str] = {"ZAF": "diamond", "MEX": "square"}
 
-# --- brand accent (ink blue) ------------------------------------------------------
-ACCENT = "#2457A7"  # primary actions, active tab, single-series focus line
-ACCENT_HOVER = "#1D4687"  # hover/pressed state for accent surfaces
-SELECTED = "#EAF0FA"  # selected_background (multiselect tags, selected rows)
+# --- brand accent (ink blue; U16.3 DESIGN hexes, see module docstring) -------------
+ACCENT = "#1956A3"  # primary actions, active tab, single-series focus line
+ACCENT_HOVER = "#134A8C"  # hover/pressed state for accent surfaces
+SELECTED = "#E7EEF7"  # selected_background (multiselect tags, selected rows)
 
 # --- chart chrome and ink (light mode; cool-white tones) --------------------------
-PAGE = "#F8FAFC"  # page plane (also the Streamlit background)
+PAGE = "#F6F8FB"  # page plane (also the Streamlit background)
 SURFACE = "#FFFFFF"  # card/plot plane (chart plotting area is white)
-BORDER = "#DCE2EA"  # hairline borders on chrome elements
-INK = "#17212F"  # primary text
-INK_SECONDARY = "#526174"  # titles, captions, legend text
+BORDER = "#D8DEE7"  # hairline borders on chrome elements
+INK = "#14283F"  # primary text
+INK_SECONDARY = "#43566D"  # titles, captions, legend text
 GRID = "#E7EBF0"  # hairline gridlines (chart_grid)
 BASELINE = "#DCE2EA"  # axis lines and the zero line
 
@@ -111,6 +127,43 @@ BASELINE = "#DCE2EA"  # axis lines and the zero line
 # (chart_context at 18%) that carries no status or polarity meaning and
 # never obscures observations (bands are drawn below the traces).
 EPISODE_WASH = "rgba(154, 166, 181, 0.18)"
+
+# --- U05 sequential heatmap scale (magnitude, one cool hue family) --------------
+#
+# A sequential, muted ramp built ONLY from the chrome tokens above - no
+# new hue families, no new hexes. Light -> dark in the cool blue family
+# the chrome wears (OKLab lightness L, U16.3 DESIGN tokens):
+#
+#   stop 0.0   SELECTED      #E7EEF7  L=0.9464  (lightest cool wash)
+#   stop 1/3   BORDER        #D8DEE7  L=0.8987  (cool hairline gray-blue)
+#   stop 2/3   ACCENT        #1956A3  L=0.4594  (brand ink blue)
+#   stop 1.0   ACCENT_HOVER  #134A8C  L=0.4131  (deep ink blue)
+#
+# U16.3 note: the DESIGN refresh made INK_SECONDARY (#43566D, L=0.4468)
+# DARKER than ACCENT (L=0.4594), so the first-round dark end
+# (INK_SECONDARY -> ACCENT) would no longer be monotonic. The dark end
+# now runs ACCENT -> ACCENT_HOVER: still one cool blue family, strictly
+# light-to-dark, no new hue families.
+#
+# Lightness is strictly monotonic (the sequential-ramp check; a categorical
+# CVD validator does not apply to a sequential ramp). The token set has no
+# cool tone between L 0.90 and 0.46, so the pale->blue transition carries
+# the middle of the value range - documented, not hidden.
+#
+# Deliberate deviation from the contract's illustrative "SURFACE -> ... ->
+# ACCENT" example: the ramp starts at SELECTED, NOT SURFACE. The plot area
+# is SURFACE white, and a missing cell is a BLANK (None) cell - if the
+# lowest observed value also rendered white, a real 0.0 would be visually
+# indistinguishable from missing, violating the stronger missing != zero
+# rule. SELECTED is the lightest cool token that is visibly tinted against
+# the white surface, so every observed cell reads as colored and every
+# blank cell reads as missing.
+HEATMAP_COLORSCALE = [
+    [0.0, SELECTED],
+    [1 / 3, BORDER],
+    [2 / 3, ACCENT],
+    [1.0, ACCENT_HOVER],
+]
 
 # --- typography -----------------------------------------------------------------
 #
@@ -141,6 +194,14 @@ LINE_WIDTH_CONTEXT = 1.75
 # spec above still holds - this only rescues points a line cannot reach).
 MARKER_SIZE_ISOLATED = 8
 MARKER_OUTLINE_WIDTH = 1.25
+
+# U04.1 visual-only bridges (the connect_all display mode): a thin dashed
+# connector between two GENUINE observed endpoints across a missing
+# interval. The thin weight distinguishes a bridge from ZAF's relief dash
+# (which rides the focus/context line width); MEX's relief "dot" stays
+# distinct from the bridge "dash". The analytical line is untouched.
+BRIDGE_DASH = "dash"
+BRIDGE_WIDTH = 1.25
 
 TITLE_SIZE = 16
 TICK_SIZE = 11
@@ -198,14 +259,26 @@ def focus_label_point(xs: list, ys: list) -> tuple | None:
     return None
 
 
-def layout_update(title: str, yaxis_title: str) -> dict[str, Any]:
+def layout_update(
+    title: str, yaxis_title: str, *, height: int | None = None
+) -> dict[str, Any]:
     """The shared layout: sans left-aligned title in primary ink, hairline
     cool grid, recessive axes, white plotting area on the cool-white page.
 
     Applied via ``fig.update_layout(**layout_update(...))``; one axis
     only (a second y-scale is banned by method, not preference).
+
+    U16.4 shared presentation (additive; every builder gets it uniformly
+    through this one path): a HORIZONTAL legend below the plot (identity
+    reads left-to-right under the data, never crowding the plot area),
+    the bottom margin widened to seat it, and ``autosize`` so the figure
+    fills its container width. ``height`` is the caller's height token
+    (the charts builders pass their shared 420; the heatmap sizes by row
+    count); None omits the key and leaves Plotly's default sizing.
+    Per-trace ``showlegend`` semantics are unchanged - the legend box
+    only shows what the traces already name.
     """
-    return {
+    layout: dict[str, Any] = {
         "title": {
             "text": title,
             "font": {
@@ -244,17 +317,35 @@ def layout_update(title: str, yaxis_title: str) -> dict[str, Any]:
         "font": {"family": FONT_SANS, "color": INK_SECONDARY},
         "paper_bgcolor": "rgba(0,0,0,0)",  # margins blend into the page
         "plot_bgcolor": SURFACE,  # plotting area is white (surface token)
+        # U16.4: horizontal legend BELOW the plot, anchored at the left
+        # edge of the plot area (x=0/xanchor left) with its top at
+        # y=-0.18 paper - series names read left-to-right under the data
+        # instead of stacking beside it. Text inherits the layout font
+        # (system sans, secondary ink); 11px matches the tick size.
+        "legend": {
+            "orientation": "h",
+            "yanchor": "top",
+            "y": -0.18,
+            "x": 0.0,
+            "xanchor": "left",
+            "font": {"size": 11},
+        },
         # Top margin headroom (second-round refinement): fits a wrapped
         # two-line title (16px) AND the episode callout strip that now
         # renders above the plot area (annotations.CALLOUT_Y), so
-        # neither crosses the data or each other.
-        "margin": {"l": 56, "r": 24, "t": 88, "b": 40},
+        # neither crosses the data or each other. Bottom margin (U16.4,
+        # 40 -> 76) seats the horizontal legend below the x ticks.
+        "margin": {"l": 56, "r": 24, "t": 88, "b": 76},
+        "autosize": True,  # U16.4: fill the container width
         "hoverlabel": {
             "font": {"family": FONT_SANS, "size": 12, "color": INK},
             "bgcolor": SURFACE,
             "bordercolor": BORDER,
         },
     }
+    if height is not None:
+        layout["height"] = height
+    return layout
 
 
 __all__ = [
@@ -262,11 +353,14 @@ __all__ = [
     "ACCENT_HOVER",
     "BASELINE",
     "BORDER",
+    "BRIDGE_DASH",
+    "BRIDGE_WIDTH",
     "COUNTRY_COLORS",
     "EPISODE_WASH",
     "FONT_DISPLAY",
     "FONT_SANS",
     "GRID",
+    "HEATMAP_COLORSCALE",
     "INK",
     "INK_SECONDARY",
     "LINE_WIDTH_CONTEXT",

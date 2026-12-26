@@ -43,6 +43,7 @@ FULL_NAME = "Account ownership at a financial institution or mobile-money provid
         ("percent_of_adults", "% of adults"),
         ("percent_of_gdp", "% of GDP"),
         ("per_100_people", "per 100 people"),
+        ("constant_local_currency", "constant LCU"),
     ],
 )
 def test_unit_display_maps_catalog_tokens(token: str, expected: str) -> None:

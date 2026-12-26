@@ -1,0 +1,93 @@
+dialog.judgment{width:min(620px,100vw)}
+dialog.judgment .panelHead{border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:1}
+dialog.judgment .dialogContent{scroll-padding:84px 0 20px}
+.jChoice{margin-top:20px;padding-top:12px;border-top:1px solid var(--border)}
+.jChoice .labActions .secondary{min-height:42px;flex:1 1 142px}
+.jResearchLinks{display:flex;align-items:center;justify-content:flex-end;gap:8px 18px;flex-wrap:wrap;margin:16px 0}
+.jResearchLinks .reviewLink{margin:0}
+.jDesk{display:flex;align-items:center;justify-content:flex-end;padding:12px 0 0}
+.jLink,.jUi a{color:var(--green);font-weight:610;font-size:13px;gap:6px;min-height:35px;text-decoration:underline;text-underline-offset:4px}
+.jUi{font-size:14px;line-height:1.65;min-width:0;overflow-wrap:anywhere;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;color:var(--text)}
+.jUi *{min-width:0}
+.jCompose{padding:12px clamp(14px,4vw,25px) 32px}
+.jCompose>.jRow:first-child{justify-content:space-between}
+.jUi .jRow,.jHeading,.jUi h2,.jUi .jCheck,.jDue{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.jHeading,.jEntry>.jRow:first-child,.jReceipt>.jRow{justify-content:space-between}
+.jUi p,.jUi blockquote{margin:6px 0;white-space:pre-wrap}
+.jUi blockquote{font-weight:610;font-size:16px}
+.jUi h3{margin:8px 0;font-size:18px;line-height:1.48}
+.jUi h2{font-size:23px}
+.jUi small,.jUi .jMeta,.jHeading p,.jUi dt{color:var(--muted);font-size:13px}
+.jUi .jMeta{font-family:ui-monospace,monospace;font-size:12px}
+.jUi .jFocus:focus{outline:0}
+.jUi button:not(.preferences button),.jUi input:not([type=checkbox]),.jUi textarea,.jUi select{
+  background:var(--surface);border:1px solid var(--border);border-radius:9px;color:var(--text);
+  padding:8px 13px;min-height:40px;max-width:100%;font:inherit;font-size:13px;font-weight:570
+}
+.jUi button:not(.preferences button):hover{border-color:var(--green);color:var(--green)}
+.jUi button:not(.preferences button)[aria-pressed=true]{background:var(--selected);color:var(--green);border-color:var(--green)}
+.jUi button.jPrimary:not(.preferences button){background:#08634f;color:white;border-color:#08634f}
+.jUi button.jPrimary:not(.preferences button):hover{background:#074d40}
+.jUi button:disabled{opacity:.55;cursor:default}
+.jUi form,.jBackup{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.jUi label{font-size:13px;font-weight:610;display:grid;gap:5px}
+.jUi .jRow label{flex:1 1 148px}
+.jOptional{padding:8px 12px;border-radius:9px;background:var(--surface-muted)}
+.jOptional summary{color:var(--green);cursor:pointer;font-size:13px;font-weight:600;line-height:1.65;padding:5px 0}
+.jOptional>label,.jOptional>.jRow{margin-block:8px}
+.jUi input:not([type=checkbox]),.jUi textarea,.jUi select{width:100%;font-size:14px;font-weight:440;padding:9px 10px;border-color:color-mix(in srgb,var(--border),var(--muted) 23%)}
+.jUi input::placeholder,.jUi textarea::placeholder{color:var(--muted)}
+.jUi textarea{resize:vertical;min-height:76px;line-height:1.55}
+.jUi :is(input,textarea,summary,select):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.jUi .jCheck{flex-wrap:nowrap;align-items:flex-start}
+.jUi .jCheck input{width:18px;height:18px;flex-shrink:0;margin:1px 0;accent-color:var(--green)}
+.jUi details{border-top:1px solid var(--border);margin-top:10px}
+.jUi summary{cursor:pointer;font-weight:620;font-size:13px;color:var(--green);padding:11px 0}
+.jTag,.jDue{font-weight:620;font-size:12.5px;background:var(--selected);color:var(--green);border-radius:6px;padding:3px 9px}
+.jUi .jWarning,.jDue,.judgment .jWarning{color:var(--warning-text);background:var(--warning-surface);padding:12px;border-radius:9px}
+.jUi .jRaw,.jAdvice,.jOriginal,.jReceipt,.jReflection,.jCompare>div,.jBackup{background:var(--surface-muted);padding:16px;border-radius:12px}
+.jUi .jReceipt,.jUi .jOriginal{margin:10px 0;border-inline-start:3px solid var(--green)}
+.jUi .jReceipt small,.jUi .jReceipt a{display:flex;justify-content:flex-start}
+.jAdvice .jRow small{flex:1 1 220px}
+.jUi .jNext{border-inline-start:2px solid var(--green);padding-inline-start:12px;font-size:13px;color:var(--muted)}
+.jUi .jCite{font-size:13px;line-height:1.6;margin:6px 0}
+.jCite b{color:var(--green)}
+.jRaw table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:12px 0;font-size:14px}
+.jRaw :is(th,td){text-align:right;padding:9px 2px;border-bottom:1px solid var(--border)}
+.jRaw th:first-child{text-align:left}
+.jDetails dl>div{display:grid;grid-template-columns:36px 1fr;margin:6px 0;font-size:13px}
+.jDetails dd{margin:0}
+.jUi .jPanel{background:var(--surface);border:1px solid var(--border);padding:clamp(14px,2vw,24px);border-radius:14px;box-shadow:var(--shadow)}
+.jJournal{max-width:1000px;margin:20px auto 50px;width:100%}
+.jUi .jSearch{position:relative}
+.jUi .jSearch svg{position:absolute;top:14px;left:12px;color:var(--muted)}
+.jUi .jSearch input{padding-left:36px}
+.jEmpty{text-align:center}
+.jUi .jCompare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0}
+.jEntry>.jRow,.jEntry form,.jTransfer>label,.jUi .jBackup{margin-top:12px}
+.jEntry>.jRow:first-child{margin-top:0}
+.jUi .jManage{justify-content:flex-end}
+.jUi .jManage button:not(.preferences button){background:transparent;color:var(--muted);border-color:transparent}
+.jUi .jManage .jWarning button{color:var(--text);border-color:var(--border);margin-right:5px}
+.jUi .jVersion{padding:16px 0;border-top:1px solid var(--border)}
+.jUi .jTransfer{margin:0;padding-block:8px}
+@media(max-width:650px){
+ .jUi .jCompare{grid-template-columns:1fr}
+ .jUi .jRaw,.jUi .jAdvice,.jUi .jOriginal,.jUi .jReceipt,.jUi .jReflection,.jUi .jCompare>div,.jUi .jBackup{padding:12px}
+ .jUi input:not([type=checkbox]),.jUi textarea,.jUi select{font-size:16px}
+ .jUi button:not(.preferences button),.jUi summary,.jLink,.jUi a{min-height:44px}
+ .jUi .jTools label{flex-basis:100%}
+ .jUi .jTools button{flex:auto}
+ .jUi .jRaw table{font-size:13px}
+ .jUi .jRow{gap:7px}
+}
+.curveContributions{margin-block:12px;font-size:13px}
+.curvePart{display:grid;grid-template-columns:minmax(72px,1fr) 40% 3.3em;gap:8px;align-items:center;margin-top:7px}
+.curvePart b{text-align:right;font-variant-numeric:tabular-nums}
+.curveAxis{position:relative;display:block;background:var(--surface-muted);height:9px}
+.curveAxis:before{position:absolute;content:"";width:1px;top:-2px;bottom:-2px;left:50%;background:var(--muted)}
+.curveAxis i{position:absolute;top:0;bottom:0;background:var(--green);border-radius:2px}
+.curvePart:last-child i{background:var(--dailyB,#8474c7)}
+.savedFinding .findingCheck{border-top:1px solid var(--border);padding-top:14px;margin-top:14px}
+.savedFinding .findingHistory section{background:var(--surface-muted);padding:12px;border-radius:8px}
+.savedFinding .jWarning{display:block;margin:8px 0}

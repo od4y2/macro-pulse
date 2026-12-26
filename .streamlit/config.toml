@@ -1,28 +1,29 @@
-# MacroPulse dashboard theme (first-round UI visual refinement, 2026-11-01).
+# MacroPulse dashboard theme (first-round UI visual refinement, 2026-11-01;
+# U16.3 DESIGN refresh, 2026-12-16: prompts/MacroPulse_Review/DESIGN.md).
 #
 # Pinned to light: the validated token set in src/macropulse/views/theme.py
 # is light-mode only by decision (a dark variant would be its own validated
 # palette, not an automatic flip).
 #
-# Palette: ink-blue + cool-white. The hexes below mirror the single source of
-# truth in views/theme.py (ACCENT / PAGE / SURFACE / BORDER / INK / ...);
-# change both together. Streamlit-native chrome (widgets, tabs, buttons,
-# links, dataframes) is themed here; scoped component CSS lives in
-# views/chrome_css.py.
+# Palette: ink-blue + cool-white (DESIGN.md hexes as of U16.3). The hexes
+# below mirror the single source of truth in views/theme.py (ACCENT / PAGE /
+# SURFACE / BORDER / INK / ...); change both together. Streamlit-native
+# chrome (widgets, tabs, buttons, links, dataframes) is themed here; scoped
+# component CSS lives in views/chrome_css.py.
 [theme]
 base = "light"
-primaryColor = "#2457A7"             # accent: active tab, primary button, focus ring
-backgroundColor = "#F8FAFC"          # page background
-secondaryBackgroundColor = "#F0F3F7" # widget/input surfaces
-textColor = "#17212F"                # text_primary
-borderColor = "#DCE2EA"              # hairline borders (widgets, expanders, cards)
-linkColor = "#2457A7"
-baseFontSize = 15                    # body/controls ~15px; captions scale to ~13px
+primaryColor = "#1956A3"             # accent: active tab, primary button, focus ring
+backgroundColor = "#F6F8FB"          # page background
+secondaryBackgroundColor = "#EEF2F7" # widget/input surfaces
+textColor = "#14283F"                # text_primary
+borderColor = "#D8DEE7"              # hairline borders (widgets, expanders, cards)
+linkColor = "#1956A3"
+baseFontSize = 16                    # DESIGN body/controls 16px; captions ~14px
 baseRadius = "0.375rem"              # unified 6px corners
 showWidgetBorder = true              # consistent hairline on inputs
 showSidebarBorder = true
 codeBackgroundColor = "#F0F3F7"      # sidebar service address: low visual weight
-codeTextColor = "#526174"            # text_secondary
+codeTextColor = "#43566D"            # text_secondary
 dataframeHeaderBackgroundColor = "#F0F3F7"
 dataframeBorderColor = "#DCE2EA"
 # h1 34px (page title), h2 19px / h3 18px (module titles); px so the sizes
@@ -30,10 +31,19 @@ dataframeBorderColor = "#DCE2EA"
 headingFontSizes = ["34px", "19px", "18px"]
 
 [theme.sidebar]
-backgroundColor = "#F0F3F7"          # sidebar_background
-textColor = "#17212F"
-borderColor = "#DCE2EA"
+backgroundColor = "#EEF2F7"          # sidebar_background (mirrors secondaryBackgroundColor)
+textColor = "#14283F"
+borderColor = "#D8DEE7"
 
 [server]
 # Charts and tables carry data; keep the header clean for the wide layout.
 headless = true
+
+fileWatcherType = "none"
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

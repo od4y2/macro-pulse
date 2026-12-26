@@ -22,4 +22,18 @@ logs/
 .neon
 node_modules/
 .claude/
+/.codex/
+/output/
+/publish/restore/*.zip
+**/web/.cache/
 skills-lock.json
+# Local editor state, generated prompt archives and raw test transcripts.
+*.swp
+/prompts/MacroPulse_*.zip
+/evidence/**/*.log
+/evidence/**/pytest-full*.txt
+/evidence/**/ruff-run.txt
+/evidence/**/browser-*-run.txt
+/evidence/**/browser-*-rerun.txt
+/evidence/**/attempt*-run.txt
+/evidence/**/smoke.txt

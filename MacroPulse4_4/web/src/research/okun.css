@@ -1,0 +1,13 @@
+.okunStudy{max-width:1100px;margin-inline:auto;overflow-wrap:anywhere}
+.okunStudy>section{padding:clamp(14px,2.5vw,30px);background:var(--surface);border:1px solid var(--border);line-height:1.65}
+.okunStudy p{margin:10px 0}
+.okunStudy .guideTitle{align-items:start;flex-wrap:wrap}
+.okunStudy .guideTitle h2{max-width:760px;font:650 clamp(19px,2vw,26px)/1.45 var(--reading)}
+.okunFields{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-block:14px}
+.okunFields label{display:grid;gap:4px;font-size:13px}
+.okunFields input{width:100px}
+.okunFields :is(select,input){background:var(--surface-muted);color:var(--text);border:1px solid var(--border);border-radius:8px;min-height:44px;padding:6px 9px}
+.okunInputs small{display:block;color:var(--muted)}
+.okunInputs summary{cursor:pointer;min-height:44px;padding-block:10px}
+.okunStudy .labPrimary{margin:14px 0}
+.studyHome .okunLink{display:inline-flex;min-height:44px;align-items:center;color:var(--green);text-decoration:underline}

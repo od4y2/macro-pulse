@@ -1,0 +1,252 @@
+/* Start with the finding. Keep the entire country picker immediately available. */
+.cmp[data-reading] { gap: 10px; }
+.app .cmp[data-rates] .cmp-choice {
+  padding: 0; background: transparent; border: 0;
+}
+.cmp[data-reading] .cmp-result .economyAnswer {
+  margin: 0;
+  padding: 6px 0 18px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+}
+.finding41 .insightStamp {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+}
+.cmp[data-reading] .finding41 .insightStamp {
+  color: var(--muted);
+  font-weight: 500;
+}
+.finding41 .insightStamp strong {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--green);
+  color: var(--green);
+  font-weight: 700;
+}
+.cmp[data-reading] .summaryText h3 {
+  color: var(--ink);
+  font: 680 clamp(24px,2.15vw,36px)/1.35 var(--title);
+  text-wrap: balance;
+  letter-spacing: -.022em;
+  margin: 6px 0;
+}
+.cmp[data-reading] .summaryText h3 strong { font-weight: inherit; color: var(--green); }
+.finding41 .summaryText h3 small {
+  display: block;
+  font: 600 13px/1.65 var(--title);
+  letter-spacing: normal;
+  color: var(--green);
+}
+.cmp[data-reading] .summaryText h3:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.cmp[data-reading] .summaryText p {
+  margin: 0;
+  color: var(--text);
+  font: 450 clamp(16px,1.2vw,18px)/1.7 var(--reading);
+  text-wrap: pretty;
+}
+.cmp[data-reading] .summaryText p+p { margin-top: 2px; }
+.cmp[data-reading] .cmp-result:has(.gapYears) {
+  border-top:2px solid var(--ink); border-start-start-radius:0; border-start-end-radius:0;
+}
+.cmp .gapYears {
+  display:grid;
+  grid-template-columns:auto auto auto;
+  align-items:end;
+  gap:6px 12px;
+  background:color-mix(in srgb,var(--selected) 62%,var(--surface));
+  color:var(--muted);
+  padding:14px 20px;
+  font:550 14px/1.45 var(--title);
+}
+.cmp .gapYears>span:first-child { grid-column:1/-1; color:var(--green); font-weight:650; }
+.cmp .gapYears b { display:block; font:630 clamp(20px,2.1vw,32px)/1.3 var(--digits); letter-spacing:-.03em; }
+.cmp .gapYears div:last-of-type b { color:var(--ink); }
+.cmp .gapYears [aria-hidden] { align-self:end; font-size:20px; line-height:1.6; }
+@media(min-width:1090px) {
+  .cmp .finding41[data-gap-years] {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:24px; align-items:center;
+  }
+  .cmp .finding41[data-gap-years] .gapYears { grid-area:1/2/3/3; }
+}
+@media(max-width:1089px) {
+  .cmp .gapYears {
+    display:flex; flex-wrap:wrap; gap:4px 8px; padding:6px 10px; margin-top:8px;
+    font-size:13px; align-items:baseline;
+  }
+  .cmp .gapYears>span:first-child { margin-inline-end:auto; }
+  .cmp .gapYears div { display:flex; align-items:baseline; gap:4px; }
+  .cmp .gapYears b { font-size:16px; }
+  .cmp .gapYears [aria-hidden] { line-height:1; font-size:16px; align-self:center; }
+}
+.cmp .cmp-chart .seriesEnd text { font-size:12px; font-weight:650; fill:var(--ink); }
+.cmp .cmp-chart .seriesEnd tspan { font-variant-numeric:tabular-nums; font-weight:550; }
+/* Keep the API's dotted and dashed textures. Darken their two low-contrast
+   inks on light paper, including leaders, point markers and legend keys. */
+html[data-theme=light] .cmp {
+  --amber-line:#a98627;
+  --teal-line:#12808a;
+}
+html[data-theme=light] .cmp-chart path[stroke="#b8912a"] { stroke:var(--amber-line); }
+html[data-theme=light] .cmp-chart path[stroke="#17a6b3"] { stroke:var(--teal-line); }
+html[data-theme=light] .cmp-chart circle[fill="#b8912a"] { fill:var(--amber-line); }
+html[data-theme=light] .cmp-chart circle[fill="#17a6b3"] { fill:var(--teal-line); }
+html[data-theme=light] .cmp :is(.cmp-legend i,.readingName i,.cmp-bars b)[style*="rgb(184, 145, 42)"] {
+  box-shadow:inset 0 0 0 12px var(--amber-line);
+}
+html[data-theme=light] .cmp :is(.cmp-legend i,.readingName i,.cmp-bars b)[style*="rgb(23, 166, 179)"] {
+  box-shadow:inset 0 0 0 12px var(--teal-line);
+}
+.cmp .readingName i,.cmp-series[data-pair] .cmp-legend i {
+  display: inline-block;
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  flex: none;
+}
+.cmp .readingName i { margin-inline-end: 8px; vertical-align: middle; }
+.cmp .findingActions { gap: 0 20px; margin-block-start: 0; }
+.cmp .findingNext {
+  display: flex;
+  gap: 4px 20px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.cmp .findingNext a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 600 14px/1.5 var(--title);
+  color: var(--green);
+}
+.cmp .findingNext a:hover { text-decoration: underline; }
+.cmp .findingNext button { min-height: 44px; }
+.cmp .findingActions button { text-decoration: none; }
+.cmp .findingActions button:hover { text-decoration: underline; }
+.cmp[data-rates] .cmp-choice>.cmp-head { margin-top: 0; }
+.cmp[data-rates] .cmp-choice>.cmp-head h3 { font-size: 14px; font-weight: 550; }
+.cmp[data-rates] .cmp-choice>.cmp-pills { margin-top: 0; gap: 3px; }
+@media(min-width:1230px) {
+  .cmp[data-rates] .cmp-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+  .cmp[data-rates] .cmp-choice>.cmp-pills button { padding-inline: 7px; gap: 5px; }
+  .cmp[data-rates] .cmp-choice>.cmp-pills img { width: 16px; }
+  .cmp[data-rates] .cmp-choice>.cmp-head { gap: 8px; flex: 1 0 auto; }
+  .cmp[data-rates] .cmp-choice .cmp-presets { padding: 0; }
+  .cmp[data-rates] .cmp-choice .cmp-presets button { padding-inline: 7px; }
+  .cmp[data-rates] .cmp-choice>:not(.cmp-head,.cmp-pills,.cmp-summary:empty) { flex-basis: 100%; }
+}
+.cmp[data-rates] .cmp-choice>.cmp-pills [aria-pressed=false]:not(:hover,:focus-visible,[data-empty]) {
+  border-color: transparent; background: transparent; color: var(--muted);
+}
+.cmp[data-reading] .cmp-result { padding-top: 14px; }
+@media(min-width:901px){
+  .cmp .cmp-choice .economyAnswer h3 { font: 650 clamp(21px,1.8vw,30px)/1.4 var(--title); }
+  .cmp .cmp-summary :is(.cmp-value,.cmp-gap) b { font-size: 18px; }
+}
+.cmp[data-reading] .cmp-result>.cmp-head { margin-top: 12px; }
+.cmp[data-reading] .cmp-result>.cmp-head h2 { font: 630 20px/1.4 var(--title); }
+.cmp[data-reading] .cmp-result>.cmp-head+p { margin-top: 2px; color: var(--muted); }
+.cmp[data-reading] .cmp-result .cmp-pills { gap: 3px; }
+.cmp[data-reading] .cmp-result .cmp-pills button:not(:hover,:focus-visible) { border-color: transparent; }
+
+/* The cursor owns the space next to the plot. Export and notes follow the evidence. */
+.cmp .cmp-series[data-pair] {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(200px,17vw,265px);
+  align-items: center;
+  gap: 4px 18px;
+  margin-top: 0;
+}
+.cmp-series[data-pair] .cmp-chart { min-width: 0; }
+.cmp .cmp-series[data-pair] .cmp-chart svg { height: auto; }
+.cmp-series[data-pair] .cmp-legend {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  gap: 14px;
+  padding: 0 0 0 clamp(16px,1.75vw,30px);
+  border-inline-start: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.cmp-series[data-pair] .cmp-legend time { color: var(--ink); font: 650 20px/1.3 var(--digits); }
+.cmp-series[data-pair] .cmp-legend span { gap: 6px; color: var(--muted); font-size: 12px; }
+.cmp-series[data-pair] .cmp-legend small { color: var(--text); font-size: 14px; }
+.cmp-series[data-pair] .cmp-legend span b { color: var(--ink); font-size: 17px; margin-inline-start: auto; }
+.cmp .cursorGap { padding-top: 12px; color: var(--muted); border-top: 1px solid var(--border); }
+.cmp .cursorGap b { font: 650 26px/1.4 var(--digits); letter-spacing: -.02em; color: var(--ink); }
+.cmp-series[data-pair] .observedInputs { grid-column: 1 / -1; }
+.cmp .cmp-inspect input[type=range] {
+  appearance: none; background: transparent; margin: 0 7px; min-height: 44px; min-width: 0;
+}
+.cmp .cmp-inspect input::-webkit-slider-runnable-track { height: 3px; background: var(--border); border-radius: 2px; }
+.cmp .cmp-inspect input::-moz-range-track { height: 3px; background: var(--border); }
+.cmp .cmp-inspect input::-webkit-slider-thumb {
+  appearance: none; width: 14px; height: 14px; margin-top: -5.5px;
+  border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--selected);
+}
+.cmp .cmp-inspect input::-moz-range-thumb { background: var(--green); border-color: var(--surface); }
+.cmp .cmp-inspect input:focus-visible { outline: 2px solid var(--focus); }
+.app .cmp-result .instrument { background: transparent; }
+.app .cmp-result .instrument .mpStrip { padding-inline: 0; border-bottom: 0; }
+.app .cmp-result .mpStrip b { flex-basis: auto; margin-right: auto; color: var(--muted); font-weight: 500; }
+.app .cmp-result .instrument .mpStrip button { font-size: 13px; border-radius: var(--control-radius); }
+.app .cmp-result .instrument .chartDesk { border: 0; box-shadow: none; padding-inline: 0; }
+.app .cmp-result .instrument>small { padding-inline: 0; }
+.app .cmp-result .chartDesk .viewNotes { color: var(--green); background: var(--surface); border-color: var(--border); }
+@media(min-width:900px){
+  .cmp .instrument .chartDesk:not(:has(.notebook)) { display: flex; gap: 16px; align-items: center; }
+  .cmp .instrument .workHead { justify-content: flex-start; }
+  .app .cmp .instrument .viewNotes { margin: 0 0 0 auto; flex: none; }
+}
+@media(max-width:840px){
+  .cmp .cmp-series[data-pair] { grid-template-columns: minmax(0,1fr); }
+  .cmp-series[data-pair] .cmp-legend {
+    grid-column: 1; grid-row: 2; grid-template-columns: auto 1fr 1fr;
+    padding: 8px 0; border: 0; gap: 6px 14px;
+  }
+  .cmp-series[data-pair] .cmp-legend time { font-size: 15px; }
+  .cmp .cursorGap { display: flex; align-items: center; justify-content: space-between; gap: 3px; grid-column: 1/-1; padding: 4px 0 0; }
+  .cmp .cursorGap b { font-size: 17px; }
+  .cmp-series[data-pair] .cmp-legend span b { margin: 0; }
+  .cmp-series[data-pair] .cmp-chart { order: 0; grid-area: 1/1; }
+  .cmp-series[data-pair] .cmp-inspect { grid-row: 3; }
+}
+@media(max-width:620px){
+  .cmp[data-reading] { gap: 4px; }
+  .app[data-page=comparison] .canvas>.catalogBar:has(>.copy) { padding-top:4px; margin-bottom:5px; row-gap:4px; }
+  .cmp[data-reading] .finding41[data-gap-years] .summaryText h3 { margin:4px 0; line-height:1.3; }
+  .cmp[data-reading] .finding41[data-gap-years] .summaryText h3 strong { display:inline-block; max-width:100%; }
+  .cmp[data-reading] .finding41[data-gap-years] .summaryText p { line-height:1.5; }
+  html:lang(en) .cmp[data-reading] .finding41[data-gap-years] .summaryText p { line-height:1.44; }
+  .cmp .gapYears { padding:5px 8px; margin-top:6px; gap:3px 6px; font-size:12px; }
+  .cmp[data-reading] .cmp-result { padding-top: 4px; }
+  .cmp[data-reading] .cmp-result .economyAnswer { padding-block: 6px 10px; }
+  .cmp[data-reading] .cmp-result .economyAnswer:has(.gapYears) { padding-block:5px 7px; }
+  .cmp[data-reading] .summaryText h3 { font-size: 22px; margin-block: 6px; }
+  .cmp[data-reading] .summaryText p { font-size: 15px; line-height: 1.6; }
+  .cmp[data-reading] .finding41 .insightStamp { font-size: 12px; gap: 0 5px; }
+  .cmp[data-reading] .insightStamp strong { padding-inline-start: 5px; margin-inline-end: 2px; }
+  .cmp[data-reading] .cmp-result>.cmp-head { margin-top: 3px; }
+  .cmp[data-reading] .cmp-result>.cmp-head h2 { font-size: 16px; }
+  .cmp[data-reading] .cmp-result>.cmp-head+p { font-size: 12px; margin: 0; }
+  .cmp[data-reading] .cmp-result .cmp-pills { width: auto; }
+  .cmp[data-reading] .cmp-result .cmp-pills button { padding-inline: 5px; }
+  .cmp[data-rates] .cmp-choice>.cmp-head { padding-inline: 4px; }
+  .cmp[data-rates] .cmp-choice>.cmp-pills { gap: 7px; }
+  .cmp .findingActions { column-gap: 10px; }
+  .cmp .findingActions button[aria-controls] { flex: 1; justify-content: flex-start; text-align: start; }
+  .cmp .findingActions button[aria-controls]:first-child { flex: 0 1 auto; max-width: 45%; }
+  .cmp .findingActions button { line-height: 1.4; padding-block: 3px; }
+  .cmp .readingName i,.cmp-series[data-pair] .cmp-legend i { width: 12px; }
+  .cmp-series[data-pair] .cmp-legend span b { font-size: 15px; }
+  .cmp-series[data-pair] .cmp-legend small { font-size: 12px; }
+
+  /* Keep the date, both live values and their difference together. Long country
+     names and zoomed text wrap within their own column. */
+  .cmp-series[data-pair] .cmp-legend { padding:3px 0 5px; gap:3px 8px; grid-template-columns:auto repeat(2,minmax(0,1fr)); }
+  .cmp-series[data-pair] .cmp-legend span { min-width:0; gap:3px 4px; }
+  .cmp-series[data-pair] .cursorGap { padding-top:2px; flex-wrap:wrap; }
+}

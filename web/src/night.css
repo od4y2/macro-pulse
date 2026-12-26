@@ -1,0 +1,427 @@
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #101820;
+  --surface: #182430;
+  --surface-muted: #202e3b;
+  --hover: #273847;
+  --selected: #1c3b38;
+  --border: #344757;
+  --text: #e7eef5;
+  --muted: #acbfd0;
+  --green: #73ddbc;
+  --focus: #84c9ff;
+  --shadow: 0 2px 6px #03080f38;
+  --warning-text: #ffd897;
+  --warning-surface: #3b2e20;
+  --warning-border: #705636;
+  --active-border: #4e847d;
+  --chart-grid: #384d61;
+  --chart-axis: #91a7bb;
+  --control-border: #63798c;
+  background: var(--canvas);
+  color: var(--text);
+  scrollbar-color: var(--control-border) var(--canvas);
+}
+
+/* Workspace chrome, controls and panels */
+html[data-theme="dark"] :is(aside, header, dialog, kbd, .secondary, .sort, .tile, .gridTable, .metricStrip, .metricLibrary) {
+  background-color: var(--surface);
+}
+
+html[data-theme="dark"] :is(h4, h1 svg, nav > button, .railFoot button, .context, .row .change) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] :is(.secondary, .sort, .input input) {
+  color: var(--text);
+}
+
+html[data-theme="dark"] :is(.secondary, .sort, .input) {
+  border-color: var(--control-border);
+}
+
+/* The embedded SVG should follow the workspace even when the OS theme differs. */
+.brand img { color-scheme: light; }
+html[data-theme="dark"] .brand img { color-scheme: dark; }
+
+html[data-theme="dark"] dialog::backdrop {
+  background: #070d17b8;
+}
+
+html[data-theme="dark"] button.search {
+  background: var(--surface-muted);
+  color: var(--muted);
+  border-color: var(--control-border);
+}
+
+html[data-theme="dark"] :is(.icon:hover, .secondary:enabled:hover, .sort:enabled:hover, button.search:hover, nav > button:hover, .railFoot button:hover, .results button:enabled:hover, .metricChoice button:hover, .batchTools button:hover) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+html[data-theme="dark"] nav > button[aria-current=true] {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+html[data-theme="dark"] :is(nav > button[aria-current=page], .metricChoice button[aria-pressed=true], .metricAll[aria-expanded=true], .scope button[aria-pressed=true], .languageSwitch button[aria-pressed=true]) {
+  background: var(--selected);
+  color: var(--green);
+}
+
+html[data-theme="dark"] :is(.scope, .languageSwitch) {
+  background: var(--surface-muted);
+}
+
+html[data-theme="dark"] :is(.scope button, .languageSwitch button, .metricChoice button, .metricGroup button) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] :is(.metricChoice .metricAll:not([aria-expanded=true]), .languageSwitch button:hover) {
+  color: var(--text);
+}
+
+html[data-theme="dark"] .metricChoice button small {
+  color: var(--warning-text);
+}
+
+html[data-theme="dark"] :is(.divider, .row, .story, .dailyTabs, .ideaBody, .libraryRow, .sourceRow, .deskCountries > div) {
+  border-color: var(--border);
+}
+
+html[data-theme="dark"] :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible,
+html[data-theme="dark"] :is(.deskBody, .brPage, .metricChoice) :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+html[data-theme="dark"] :is(.input, .libraryFilters label):focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--focus);
+  box-shadow: none;
+}
+
+html[data-theme="dark"] :is(.input, .libraryFilters label) input:focus-visible {
+  outline: none;
+}
+
+html[data-theme="dark"] :is(.notice, .cmp .notice, .deskBody .deskNotice, .studyGuide .guideTag, .idea h3 small) {
+  background: var(--warning-surface);
+  border-color: var(--warning-border);
+  color: var(--warning-text);
+}
+
+html[data-theme="dark"] .notice :is(a, button) {
+  color: inherit;
+}
+
+html[data-theme="dark"] .toast {
+  background: var(--hover);
+  border: 1px solid var(--control-border);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+html[data-theme="dark"] .lead .tip {
+  background: #e4eff7;
+  color: #162c40;
+  box-shadow: 0 3px 12px #03080f6b;
+}
+
+/* Overview charts keep their metric hues on the dark surfaces. */
+html[data-theme="dark"] :is(.tile, .gridTable) {
+  --metric-readable: color-mix(in oklab, var(--ink), white 42%);
+}
+
+html[data-theme="dark"] :is(.tileMeta, .tile:hover .tileTop > svg) {
+  color: var(--metric-readable);
+}
+
+html[data-theme="dark"] .tile:enabled:hover {
+  border-color: var(--metric-readable);
+  box-shadow: var(--shadow);
+}
+
+html[data-theme="dark"] .row.columns {
+  background: var(--surface-muted);
+}
+
+html[data-theme="dark"] button.row:hover {
+  background: var(--hover);
+}
+
+html[data-theme="dark"] .row[aria-current=true] {
+  background: color-mix(in oklab, var(--ink) 19%, var(--surface));
+  color: var(--metric-readable);
+}
+
+html[data-theme="dark"] :is(.bar, .cmp-bars > div > div) {
+  background: var(--surface-muted);
+}
+
+html[data-theme="dark"] :is(.bar, .row[aria-current=true] .bar) i {
+  background: var(--metric-readable);
+}
+
+html[data-theme="dark"] :is(.tile, .gridTable) .spark [stroke] {
+  stroke: var(--metric-readable);
+}
+
+html[data-theme="dark"] :is(.tile, .gridTable) .spark circle {
+  fill: var(--metric-readable);
+}
+
+html[data-theme="dark"] :is(.tile, .gridTable) .spark stop {
+  stop-color: var(--metric-readable);
+}
+
+html[data-theme="dark"] :is(.noData, .tile:disabled, .sourceFact small, .evidenceStudy small) {
+  color: var(--muted);
+}
+
+/* Comparison, provenance and research */
+html[data-theme="dark"] :is(.cmp section:not(.cmp-trend), .mpLab .labBox, .brPanel, .studyGuide.guideLinks a:last-child) {
+  background: var(--surface);
+}
+
+html[data-theme="dark"] .mpLab iframe {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] :is(.cmp p, .cmp details, .cmp label, .cmp-pills button, .mpLab label, .mpLab code, .studyGuide .guideInputs > div) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] :is(.mpLab p, .cmp-scroll td button, .studyGuide .guideInputs strong, .studyGuide.guideLinks a:last-child) {
+  color: var(--text);
+}
+
+html[data-theme="dark"] :is(.cmp-trend small, .cmp-trend h4, .cmp-trend p, .mpLab .labPlot small) {
+  color: #c3d7e2;
+}
+
+html[data-theme="dark"] :is(.cmp select, .mpLab select, .mpLab input:not([type=checkbox]), .dailyTrial select, .dailyTrial textarea, .libraryFilters label, .libraryFilters select, .deskEdit input) {
+  background: var(--surface-muted);
+  color: var(--text);
+  border-color: var(--control-border);
+}
+
+html[data-theme="dark"] :is(.cmp-pills button[aria-pressed=true], .sourceBanner, .evidenceRule, .studyGuide.guideLinks a) {
+  color: var(--green);
+  background: var(--selected);
+  border-color: var(--active-border);
+}
+
+html[data-theme="dark"] :is(.sourceTools a:hover, .sourceBanner a:hover, .mpLab a:hover, .mpLab .labActions a:not(.secondary):hover, .reviewLink a:hover, .evidenceStudy .evidenceRule p) {
+  color: var(--text);
+}
+
+html[data-theme="dark"] :is(.mpLab .labStats, .mpLab .labCalendar, .brProof, .studyGuide .guideAxis, .studyGuide .guideInputs > div) {
+  background: var(--surface-muted);
+}
+
+html[data-theme="dark"] .studyGuide .guideIssues {
+  background: var(--warning-surface);
+}
+
+html[data-theme="dark"] :is(.cmp-scroll th, .mpLab th) {
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+
+html[data-theme="dark"] :is(.cmp-scroll .cmp-selected, .mpLab tbody tr:hover) {
+  background: var(--selected);
+}
+
+html[data-theme="dark"] .cmp-bars i {
+  background: var(--chart-axis);
+}
+
+html[data-theme="dark"] :is(.cmp-chart svg, .mpLab .labCalendar svg) {
+  fill: var(--muted);
+}
+
+html[data-theme="dark"] :is(.cmp-chart [stroke="#dfe6eb"], .labCalendar [stroke="#d2dce2"]) {
+  stroke: var(--chart-grid);
+}
+
+html[data-theme="dark"] :is(.cmp-chart [stroke="#526577"], .labCalendar [stroke="#8498a5"]) {
+  stroke: var(--chart-axis);
+}
+
+/* Lift the darkest API colors across lines, markers and inline swatches. */
+
+html[data-theme="dark"] .cmp-chart :is([stroke="#9d2244"], [fill="#9d2244"]),
+html[data-theme="dark"] :is(.cmp-legend i, .cmp-bars b)[style*="rgb(157, 34, 68)"] {
+  --country-mark: color-mix(in oklab, #9d2244, white 30%);
+}
+
+html[data-theme="dark"] .cmp-chart :is([stroke="#a5760d"], [fill="#a5760d"]),
+html[data-theme="dark"] :is(.cmp-legend i, .cmp-bars b)[style*="rgb(165, 118, 13)"] {
+  --country-mark: color-mix(in oklab, #a5760d, white 30%);
+}
+
+html[data-theme="dark"] .cmp-chart :is([stroke="#7a4a9e"], [fill="#7a4a9e"]),
+html[data-theme="dark"] :is(.cmp-legend i, .cmp-bars b)[style*="rgb(122, 74, 158)"] {
+  --country-mark: color-mix(in oklab, #7a4a9e, white 30%);
+}
+
+html[data-theme="dark"] .cmp-chart :is([stroke="#c05a2e"], [fill="#c05a2e"]),
+html[data-theme="dark"] :is(.cmp-legend i, .cmp-bars b)[style*="rgb(192, 90, 46)"] {
+  --country-mark: color-mix(in oklab, #c05a2e, white 30%);
+}
+
+html[data-theme="dark"] .cmp-chart :is([stroke="#3a66c4"], [fill="#3a66c4"]),
+html[data-theme="dark"] :is(.cmp-legend i, .cmp-bars b)[style*="rgb(58, 102, 196)"] {
+  --country-mark: color-mix(in oklab, #3a66c4, white 30%);
+}
+
+html[data-theme="dark"] .cmp-chart :is([stroke="#a0447c"], [fill="#a0447c"]),
+html[data-theme="dark"] :is(.cmp-legend i, .cmp-bars b)[style*="rgb(160, 68, 124)"] {
+  --country-mark: color-mix(in oklab, #a0447c, white 30%);
+}
+
+html[data-theme="dark"] .cmp-chart :is([stroke="#4c8a4f"], [fill="#4c8a4f"]),
+html[data-theme="dark"] :is(.cmp-legend i, .cmp-bars b)[style*="rgb(76, 138, 79)"] {
+  --country-mark: color-mix(in oklab, #4c8a4f, white 30%);
+}
+
+html[data-theme="dark"] .cmp-chart path[fill="none"]:is(
+  [stroke="#9d2244"], [stroke="#a5760d"], [stroke="#7a4a9e"], [stroke="#c05a2e"],
+  [stroke="#3a66c4"], [stroke="#a0447c"], [stroke="#4c8a4f"]
+) {
+  stroke: var(--country-mark);
+}
+
+html[data-theme="dark"] .cmp-chart circle:is(
+  [fill="#9d2244"], [fill="#a5760d"], [fill="#7a4a9e"], [fill="#c05a2e"],
+  [fill="#3a66c4"], [fill="#a0447c"], [fill="#4c8a4f"]
+) {
+  fill: var(--country-mark);
+}
+
+html[data-theme="dark"] :is(.cmp-legend i, .cmp-bars b) {
+  box-shadow: inset 0 0 0 12px var(--country-mark, transparent);
+}
+
+html[data-theme="dark"] .labCalendar [fill="#08755d"] {
+  fill: var(--green);
+}
+
+html[data-theme="dark"] .labCalendar [stroke="#447486"] {
+  stroke: #72a7bf;
+}
+
+/* Daily reader, archived records and trial replies */
+html[data-theme="dark"] :is(.daily, .dailyDetails) {
+  --dailyA: #70dbb9;
+  --dailyB: #bda5ff;
+}
+
+html[data-theme="dark"] :is(.dailyEmpty h2, .ideaBody h4, .interpret p, .nextItem p, .record p:not(.notice), .detailMetric b) {
+  color: var(--text);
+}
+
+html[data-theme="dark"] :is(.detailMetric, .record .relatedIndicator p, .interpret .progressNote, .story > svg, .libraryRow > svg) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] :is(.newsToggle, .dailyTabs span, .evidence > button, .record .dailyChart, .reviewPair > div, .dailyVerdict) {
+  background: var(--surface-muted);
+}
+
+html[data-theme="dark"] :is(.newsToggle button[aria-pressed=true], .dailyTabs button[aria-pressed=true] span, .record .linkedQuestion, .reviewPair .dailyVerdict, .conditions > div) {
+  background: var(--selected);
+}
+
+html[data-theme="dark"] :is(.newsToggle button[aria-pressed=true], .conditions h4, .reviewPair strong, .dailyVerdict strong, .evidence .researchDaily) {
+  color: var(--green);
+}
+
+html[data-theme="dark"] .conditions > div + div {
+  background: var(--warning-surface);
+}
+
+html[data-theme="dark"] :is(.conditions > div + div h4, .sourceRow .gap) {
+  color: var(--warning-text);
+}
+
+html[data-theme="dark"] :is(.idea h3 button:hover, .evidence > button:hover, .libraryRow:hover) {
+  background: var(--hover);
+}
+
+html[data-theme="dark"] .evidence > button {
+  color: var(--text);
+}
+
+/* My workspace */
+html[data-theme="dark"] :is(.deskNav, .deskSub, .deskCounters > div, .deskBody .deskEmpty) {
+  background: var(--surface-muted);
+  border-color: var(--control-border);
+}
+
+html[data-theme="dark"] :is(.deskSection h3, .deskSection h4, .deskTitle, .deskPairs dd, .deskCounters dd) {
+  color: var(--text);
+}
+
+html[data-theme="dark"] :is(.deskBody .deskNav button, .deskSection p, .deskSection .deskMeta, .deskPairs dt, .deskCounters dt, .deskEdit, .deskCheck, .deskBody .deskEmpty, .deskPreviewList) {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .deskBody .deskNav button[aria-current] {
+  color: var(--green);
+  background: var(--selected);
+  border-color: var(--active-border);
+}
+
+html[data-theme="dark"] .deskBody .deskNav button:hover {
+  color: var(--green);
+  background: var(--hover);
+}
+
+html[data-theme="dark"] .deskRow {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+html[data-theme="dark"] :is(.deskRow:has(> summary[aria-expanded=true]), .deskRow[open]) {
+  border-color: var(--active-border);
+}
+
+html[data-theme="dark"] :is(.deskRow > summary, .deskSub summary, .deskBody .deskLink) {
+  color: var(--green);
+}
+
+html[data-theme="dark"] .deskBody .deskButton {
+  background: var(--surface-muted);
+  border-color: var(--control-border);
+  color: var(--green);
+}
+
+html[data-theme="dark"] .deskBody .deskButton:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+html[data-theme="dark"] .deskBody .deskQuiet {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] :is(.mpLab .labPrimary, .mpLab button[aria-pressed=true], .deskBody .deskPrimary) {
+  background: var(--green);
+  border-color: var(--green);
+  color: #0d2929;
+}
+
+html[data-theme="dark"] :is(.mpLab .labPrimary:hover, .mpLab button[aria-pressed=true]:hover, .deskBody .deskPrimary:hover) {
+  background: #a0e8d2;
+  color: #0d2929;
+}
+
+@media (max-width: 710px) {
+  html[data-theme="dark"] button.search {
+    background: transparent;
+    color: var(--text);
+  }
+}

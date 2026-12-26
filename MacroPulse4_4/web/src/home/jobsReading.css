@@ -1,0 +1,79 @@
+/* A dated employment study sits below the latest readings. */
+html[data-theme=light] .storySheet[data-jobs-findings]{--ink:#152c40}
+.app [data-jobs-findings] .markets{
+  background:color-mix(in srgb,var(--selected) 62%,var(--surface));
+  padding-block:10px;border:0
+}
+.app [data-jobs-findings] .marketTitle{padding-inline:16px 6px}
+.app [data-jobs-findings] .marketTitle>small:first-of-type,
+.app [data-jobs-findings] .marketLink span+span{color:var(--green);font-weight:600}
+.app [data-jobs-findings] .feature{border-radius:0;border-top:2px solid var(--ink)}
+.app [data-jobs-findings] .storyMeta>span:first-child{color:var(--ink);font-weight:650;gap:5px}
+.app [data-jobs-findings] .storyMeta .storyDate{color:inherit;font-weight:inherit}
+.app [data-jobs-findings] .storyMeta button{min-height:44px}
+
+.app [data-jobs-findings] .storyFinding{
+  display:grid;gap:6px;align-items:center;color:var(--ink);
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+.app [data-jobs-findings] .storyFinding .storyQuestion{margin:0}
+.app [data-jobs-findings] .storyQuestion .executiveLabel{
+  border:0;padding:0;margin-inline-end:6px
+}
+.app [data-jobs-findings] .storyCopy .storyFinding h1{
+  display:block;grid-area:auto;margin:0;font:700 clamp(24px,6.3cqw,34px)/1.24 var(--title);
+  letter-spacing:-.02em;text-wrap:balance
+}
+.app [data-jobs-findings] .storyFinding h1 span{color:var(--green)}
+.app [data-jobs-findings] .storyFinding .storyAnswer{font-size:15px;line-height:1.5}
+.app [data-jobs-findings] .storyFinding .storyAnswer strong{font-weight:650}
+.app [data-jobs-findings] .storyFinding .storyProof{
+  display:grid;align-content:center;gap:3px;padding:5px 0;line-height:1.45;
+  border-top:1px solid var(--border);text-decoration:none
+}
+.app [data-jobs-findings] .storyProof>span:last-child{font-weight:550}
+.app [data-jobs-findings] .storyProof svg{vertical-align:middle}
+.app [data-jobs-findings] .storyProof:hover>span:last-child{text-decoration:underline}
+.app [data-jobs-findings] .storyProof .storyGap{
+  margin:0;color:var(--ink);font:500 15px/1.45 var(--title)
+}
+.app [data-jobs-findings] .storyGap span{display:inline-block}
+.app [data-jobs-findings] .storyGap b{color:var(--green);font:700 1.2em/1 var(--digits)}
+.app [data-jobs-findings] .laborFigureRange{min-height:44px}
+
+/* The headline and the change in the gap share a baseline on wide reports. */
+@container report (min-width:655px){
+  .app [data-jobs-findings] .storyFinding:has(.storyProof){
+    grid-template-columns:minmax(0,1.5fr) minmax(250px,1fr);
+    gap:8px 24px;padding-block:8px 13px
+  }
+  .app [data-jobs-findings] .storyFinding .storyProof{
+    grid-area:1/2/4/3;align-self:stretch;border:0;border-left:1px solid var(--border);
+    padding:0 0 0 clamp(16px,3cqw,32px);gap:9px
+  }
+  .app [data-jobs-findings] .storyProof .storyGap{color:var(--muted);font-size:15px}
+  .app [data-jobs-findings] .storyGap span{display:block;color:var(--ink);margin-top:7px}
+  .app [data-jobs-findings] .storyGap b{font-size:clamp(32px,5cqw,52px);letter-spacing:-.035em}
+  .app [data-jobs-findings] .storyCopy .storyFinding h1{font-size:clamp(29px,4.4cqw,42px)}
+  .app [data-jobs-findings] .storyFinding h1 span{display:block}
+}
+@container story (min-width:776px) and (max-width:1049px){
+  .app [data-jobs-findings] .feature .storyHero{grid-template-columns:1fr;gap:10px}
+  .app [data-jobs-findings] .storyHero .storyCopy{display:contents}
+  .app [data-jobs-findings] .storyHero .storyFinding{grid-row:1}
+  .app [data-jobs-findings] .storyHero .storySummary{grid-row:5}
+}
+@container story (max-width:775px){
+  .app [data-jobs-findings] .markets{padding-block:2px;margin-top:0}
+  .app [data-jobs-findings] .storyFinding{gap:5px}
+  .app [data-jobs-findings] .storyFinding .storyAnswer{font-size:14px}
+  .app [data-jobs-findings] .storyFinding h1 span{display:block}
+  .app [data-jobs-findings] .storyProof .storyGap{font-size:14px}
+  .app [data-jobs-findings] .storyHero .storyWindow{justify-content:flex-end}
+}
+@container story (max-width:365px){
+  html:lang(en) .app [data-jobs-findings] .storyMeta>span:first-child{
+    flex-direction:column;align-items:start;gap:0
+  }
+  html:lang(en) .app [data-jobs-findings] .storyFinding{gap:3px}
+}

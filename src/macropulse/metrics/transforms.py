@@ -47,7 +47,9 @@ def percent_change(current: float, previous: float) -> float:
     return 100.0 * (current / previous - 1.0)
 
 
-def weighted_coverage(available_weights: list[float], all_weights: list[float]) -> float:
+def weighted_coverage(
+    available_weights: list[float], all_weights: list[float]
+) -> float:
     """Scalar weighted coverage (audit-era helper, kept for compatibility)."""
     total = sum(all_weights)
     if total <= 0:
@@ -65,9 +67,7 @@ class SeriesPoint:
 
     def __post_init__(self) -> None:
         if self.value is None and not self.missing_reason:
-            raise ValueError(
-                f"missing value at {self.period} needs a missing_reason"
-            )
+            raise ValueError(f"missing value at {self.period} needs a missing_reason")
         if self.value is not None and self.missing_reason:
             raise ValueError(
                 f"point at {self.period} has both a value and a missing_reason"
@@ -149,9 +149,7 @@ def _validate_points(points: list[SeriesPoint]) -> None:
         seen.add(p.period)
 
 
-def pct_change_series(
-    points: list[SeriesPoint], lag_months: int
-) -> list[DerivedPoint]:
+def pct_change_series(points: list[SeriesPoint], lag_months: int) -> list[DerivedPoint]:
     """Percent change of each point vs. the point ``lag_months`` earlier.
 
     Output period set = input period set (in input order). ``lag_months``
@@ -172,9 +170,7 @@ def pct_change_series(
                 DerivedPoint(p.period, None, "insufficient_history", (base_period,))
             )
         elif base.value is None:
-            out.append(
-                DerivedPoint(p.period, None, "input_missing", (base_period,))
-            )
+            out.append(DerivedPoint(p.period, None, "input_missing", (base_period,)))
         elif p.value is None:
             out.append(DerivedPoint(p.period, None, "input_missing", (p.period,)))
         elif base.value == 0:
@@ -185,9 +181,7 @@ def pct_change_series(
             )
         else:
             value = PERCENT_SCALE * (p.value / base.value - 1.0)
-            out.append(
-                DerivedPoint(p.period, value, None, (base_period, p.period))
-            )
+            out.append(DerivedPoint(p.period, value, None, (base_period, p.period)))
     return out
 
 
@@ -201,9 +195,7 @@ def mom(points: list[SeriesPoint]) -> list[DerivedPoint]:
     return pct_change_series(points, 1)
 
 
-def pp_change_series(
-    points: list[SeriesPoint], lag_months: int
-) -> list[DerivedPoint]:
+def pp_change_series(points: list[SeriesPoint], lag_months: int) -> list[DerivedPoint]:
     """Percentage-point change: v_t - v_{t-L}. Defined for any input sign;
     only absent/NULL inputs can make an output missing."""
     if lag_months <= 0:
@@ -220,14 +212,14 @@ def pp_change_series(
                 DerivedPoint(p.period, None, "insufficient_history", (base_period,))
             )
         elif base.value is None:
-            out.append(
-                DerivedPoint(p.period, None, "input_missing", (base_period,))
-            )
+            out.append(DerivedPoint(p.period, None, "input_missing", (base_period,)))
         elif p.value is None:
             out.append(DerivedPoint(p.period, None, "input_missing", (p.period,)))
         else:
             out.append(
-                DerivedPoint(p.period, p.value - base.value, None, (base_period, p.period))
+                DerivedPoint(
+                    p.period, p.value - base.value, None, (base_period, p.period)
+                )
             )
     return out
 
@@ -258,16 +250,12 @@ def annualized_pct_series(
     for step in steps:
         if step.value is None:
             out.append(
-                DerivedPoint(
-                    step.period, None, step.missing_reason, step.input_periods
-                )
+                DerivedPoint(step.period, None, step.missing_reason, step.input_periods)
             )
         else:
             growth = 1.0 + step.value / PERCENT_SCALE
             annual = (growth**steps_per_year - 1.0) * PERCENT_SCALE
-            out.append(
-                DerivedPoint(step.period, annual, None, step.input_periods)
-            )
+            out.append(DerivedPoint(step.period, annual, None, step.input_periods))
     return out
 
 
@@ -282,9 +270,7 @@ def rolling_mean(
     window is complete and fully non-NULL gets a value.
     """
     if frequency not in FREQUENCY_STEP_MONTHS:
-        raise ValueError(
-            f"frequency must be one of {sorted(FREQUENCY_STEP_MONTHS)}"
-        )
+        raise ValueError(f"frequency must be one of {sorted(FREQUENCY_STEP_MONTHS)}")
     if window < 1:
         raise ValueError("window must be >= 1")
     _validate_points(points)

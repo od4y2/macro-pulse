@@ -21,16 +21,10 @@ from macropulse.api.main import create_app
 from macropulse.briefing import DETERMINISTIC_MODEL, LLMTransportError
 from macropulse.db.models import Country, NormalizedObservation
 
-# llm-v3 draft shape: exactly '## Overview' + '## Statements', only
+# llm-v4 statement selection: exactly '## Overview' + '## Statements', only
 # claim-backed numbers, no banned phrases, no machine-frame headings.
 CLEAN_PROSE = (
-    "## Overview\n"
-    "Real GDP growth for USA was 2.9 percent_per_year in 2025-01-01, "
-    "up from 2.8 in 2024-01-01.\n"
-    "\n"
-    "## Statements\n"
-    "- **Real GDP growth [gdp_real_growth]**: 2.9 percent_per_year in "
-    "2025-01-01, up from 2.8 in 2024-01-01 (world_bank NY.GDP.MKTP.KD.ZG)."
+    "## Overview\n[level:gdp_real_growth]\n\n## Statements\n[change:gdp_real_growth]"
 )
 
 
@@ -110,20 +104,27 @@ def seeded_real(session, seeded):
 
 
 def _client(session, source: FakeSource | None = None) -> TestClient:
-    app = create_app(llm_source_factory=(lambda: source) if source else None)
+    from macropulse.briefing.guard import OfflinePolicy
+
+    policy = (
+        OfflinePolicy("fixture", source.model, source.prompt_version, 1, 10, 1)
+        if source
+        else None
+    )
+    app = create_app(
+        llm_source_factory=(lambda: source) if source else None, offline_policy=policy
+    )
 
     def _override():
         yield session  # conftest owns closing the shared test session
 
     app.dependency_overrides[get_session] = _override
-    return TestClient(app)
+    return TestClient(app, headers={"Idempotency-Key": "first"})
 
 
 def test_post_briefing_llm_success(session, seeded_real) -> None:
     fake = FakeSource()
-    response = _client(session, fake).post(
-        "/briefing", json={"country_iso3": "USA"}
-    )
+    response = _client(session, fake).post("/briefing", json={"country_iso3": "USA"})
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "completed"
@@ -132,7 +133,10 @@ def test_post_briefing_llm_success(session, seeded_real) -> None:
     assert body["model"] == "fake-llm"
     assert body["prompt_version"] == "llm-v1"
     assert body["country_iso3"] == "USA"
-    assert CLEAN_PROSE in body["prose"]
+    assert (
+        "2.9 percent_per_year in 2025-01-01, up from 2.8 in 2024-01-01" in body["prose"]
+    )
+    assert "[change:gdp_real_growth]" not in body["prose"]
     assert body["prose"].startswith("# MacroPulse briefing — United States (USA)")
     assert "## Headlines" in body["prose"]  # the machine frame is present
     assert "Limitations" in body["prose"]
@@ -154,9 +158,7 @@ def test_post_briefing_llm_success(session, seeded_real) -> None:
 
 def test_post_briefing_llm_failure_falls_back(session, seeded_real) -> None:
     fake = FakeSource(exc=LLMTransportError("connection reset"))
-    response = _client(session, fake).post(
-        "/briefing", json={"country_iso3": "USA"}
-    )
+    response = _client(session, fake).post("/briefing", json={"country_iso3": "USA"})
     assert response.status_code == 200  # a fallback is an answer, not an error
     body = response.json()
     assert body["status"] == "fallback"
@@ -183,9 +185,7 @@ def test_post_briefing_no_factory_falls_back_unconfigured(
 
 def test_post_briefing_empty_scope_never_calls_llm(session, seeded_real) -> None:
     fake = FakeSource()
-    response = _client(session, fake).post(
-        "/briefing", json={"country_iso3": "ZAF"}
-    )
+    response = _client(session, fake).post("/briefing", json={"country_iso3": "ZAF"})
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "fallback"
@@ -228,5 +228,68 @@ def test_get_briefing_run_unknown_404(session, seeded_real) -> None:
 def test_two_posts_append_two_runs(session, seeded_real) -> None:
     client = _client(session, FakeSource())
     first = client.post("/briefing", json={"country_iso3": "USA"}).json()
-    second = client.post("/briefing", json={"country_iso3": "USA"}).json()
+    assert client.post("/briefing", json={"country_iso3": "USA"}).json() == first
+    second = client.post(
+        "/briefing", json={"country_iso3": "USA"}, headers={"Idempotency-Key": "second"}
+    ).json()
     assert second["id"] > first["id"]  # append-only: no reuse, no update
+
+
+def test_offline_reservation_fences_dispatch_across_connections(postgres_engines):
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from macropulse.briefing.generate import BriefingOutcome
+    from macropulse.briefing.guard import (
+        OfflinePolicy,
+        ReservationError,
+        guarded_generation,
+        reconcile,
+    )
+    from macropulse.db.models import GenerationReservation
+
+    engine = postgres_engines["test_main"]
+    policy = OfflinePolicy("offline", "sim", "v4", 1, 1, 1)
+    calls = []
+    with (
+        engine.connect() as left,
+        engine.connect() as right,
+        Session(left) as a,
+        Session(right) as b,
+    ):
+
+        def submit(db, key="test", rev="1", owner=policy):
+            return guarded_generation(db, owner, key, "USA", rev, dispatch)
+
+        def dispatch():
+            calls.append(1)
+            assert not a.in_transaction()
+            with pytest.raises(ReservationError, match="pending"):
+                submit(b)
+            with pytest.raises(ReservationError, match="capacity"):
+                submit(b, "other")
+            return BriefingOutcome(
+                prose="fallback",
+                model="sim",
+                prompt_version="v4",
+                status="fallback",
+                used_llm=False,
+                warning="llm_transport_error: timeout",
+            )
+
+        with pytest.raises(ReservationError, match="disabled"):
+            submit(b, owner=None)
+        assert submit(a) == submit(b)
+        with pytest.raises(ReservationError, match="conflict"):
+            submit(b, rev="2")
+        with a.begin():
+            receipt = a.execute(
+                select(
+                    GenerationReservation.id, GenerationReservation.digest
+                ).filter_by(principal="offline", state="unknown")
+            ).one()
+        assert reconcile(b, *receipt, charged=True)
+        assert not reconcile(b, *receipt, charged=True)
+        with pytest.raises(ReservationError, match="capacity"):
+            submit(a, "other")
+        assert calls == [1]

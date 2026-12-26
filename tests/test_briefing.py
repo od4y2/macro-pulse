@@ -782,3 +782,14 @@ def test_check_numeric_fidelity_no_claims_flags_every_number() -> None:
 def test_check_numeric_fidelity_dedupes_repeated_fabrication() -> None:
     prose = "A 3.5 figure and again 3.5 and yet 9.9."
     assert check_numeric_fidelity(prose, _validated_3y()) == ["3.5", "9.9"]
+
+
+def test_prose_must_preserve_the_sign_of_a_claim() -> None:
+    facts = BriefingFacts.from_observations([obs(value=-2.8)])
+    claims = [
+        c for c, result in adjudicate_all(build_claims(facts), facts) if result.validated
+    ]
+    assert check_numeric_fidelity("Growth was +2.8 in 2025-01-01.", claims) == ["+2.8"]
+    assert check_numeric_fidelity("Growth was 2.8.", claims) == ["2.8"]
+    assert check_numeric_fidelity("Growth was −2.80 in 2025-01-01.", claims) == []
+    assert check_numeric_fidelity("Growth was -2.8.", _validated_3y()) == ["-2.8"]

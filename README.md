@@ -1,36 +1,19 @@
-# MacroPulse BigBang Project System
+# MacroPulse 4.4
 
-## Project identity
-MacroPulse is a global macroeconomic monitoring and statistical-blind-spot analysis platform. It combines traceable public macroeconomic data, transparent derived metrics, structured AI briefings, and explicit methodology/limitations.
+[打开 MacroPulse](https://macropulse-production-ccc51b9c.up.railway.app/) · [中美失业率比较](https://macropulse-production-ccc51b9c.up.railway.app/?country=CHN&metric=unemployment_rate&range=10Y&page=comparison&peer=USA) · [进入研究室](https://macropulse-production-ccc51b9c.up.railway.app/?page=research&guide=1&country=CHN) · [最新日报](https://macropulse-production-ccc51b9c.up.railway.app/?daily=1)
 
-## Locked schedule
-- Vibe Coding environment setup: **2 hours**, separate from core instruction.
-- Core tutoring and implementation: **20 sessions x 60 minutes**.
-- Software contingency: **2 hours**, used only for integration, API, deployment, or recovery work.
-- Total planned envelope: **24 hours**.
+MacroPulse is a bilingual workspace for exploring macroeconomic indicators across ten economies. Compare time series, inspect original observations, test a hypothesis and save the evidence behind a conclusion. The core research tools work without a model.
 
-## Prepared-starter route
-The repository in this pack is already initialized. **Do not rerun INIT.**
+## 从一个问题开始
 
-1. Extract `MacroPulse_Starter_Repository.zip`.
-2. Open a terminal in the extracted folder.
-3. Create a baseline Git commit.
-4. Paste `prompts/WORKSPACE_AUDIT.md` into the coding assistant once.
-5. Execute `prompts/S01_Research_Scope_and_Claims.md` only.
-6. After acceptance, update evidence and state files, commit, and stop.
+在研究室输入“中国和日本过去十年通胀率谁高？”，确认指标和年份，查看共同年份的读数和差距。切换样本或分段年份，检查结论对区间和反例是否敏感。保存研究后，可以从工作台回到原图和数据来源。
 
-## Delivery boundaries
-- No fabricated macroeconomic values, release dates, citations, or test results.
-- AI generates prose only from validated structured inputs.
-- No investment advice, price targets, or causal claims unsupported by evidence.
-- Real, synthetic, mocked, cached, and externally sourced data must be labelled separately.
+4.4 整合了专题摘要、跨国比较、研究判断、公开数据修订提示与日报。手机上可直接操作图表和复算，桌面与手机都支持中英文和明暗主题。收藏、草稿和判断记录保存在当前浏览器，换设备前请导出备份。
 
-## Baseline commands
-```bash
-cp .env.example .env
-docker compose up -d db
-python -m venv .venv
-python -m pip install -e '.[dev]'
-python -m pytest
-python -m macropulse.smoke
-```
+## Source and deployment
+
+- [MacroPulse 4.4](MacroPulse4_4/) contains the current UI and analysis extensions. [Shared Python code](src/macropulse/) provides the data and analysis layer.
+- [Production release](publish/RELEASE-4.4.md) documents the verified build, input checks, Docker upload and rollback. The [health endpoint](https://macropulse-production-ccc51b9c.up.railway.app/ready) reports the live release and collection status.
+- [Data definitions](docs/NormalizationRules.md), [Daily](docs/Daily.md) and [research reports](docs/ResearchReport.md) cover methodology and limitations. The [earlier local workspace](web/README.md) remains available for development.
+
+The public repository contains source, dependency locks, tests and fingerprints. The operator keeps the Docker archive, frozen inputs, service credentials and live data volume separately. The website runs the 4.4 release bundle. The root Streamlit entry remains available for compatibility.

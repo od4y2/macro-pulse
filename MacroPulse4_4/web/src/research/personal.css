@@ -1,0 +1,75 @@
+.localTools {
+  container:csv / inline-size;
+  min-width:0;
+  background:var(--surface);
+  border:1px solid color-mix(in srgb,var(--green) 42%,var(--border));
+  border-radius:var(--panel-radius)
+}
+.localEntry {
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:18px 20px; border-radius:inherit;
+  background:linear-gradient(105deg,var(--selected),color-mix(in srgb,var(--selected) 35%,var(--surface)))
+}
+.localToggle { text-align:left; gap:14px; justify-content:flex-start; min-width:0; min-height:44px; flex:1 }
+.localToggle>svg { width:46px; height:46px; padding:10px; color:var(--green); background:var(--surface); border-radius:10px }
+.localToggle strong { display:flex; gap:6px; align-items:center; font:650 19px/1.4 var(--title) }
+.localToggle strong svg,.localToggle:hover strong { color:var(--green) }
+.localToggle[aria-expanded=true] strong svg { transform:rotate(180deg) }
+.localToggle span span { display:block; margin-top:4px; font-size:14px; line-height:1.55; color:color-mix(in srgb,var(--text) 65%,var(--muted)) }
+.localActions { flex:none; display:flex; gap:10px }
+.localActions button,.localStudy .localRun { min-height:44px; border:1px solid var(--green); border-radius:var(--control-radius); padding:8px 16px; font-weight:600; background:var(--surface); color:var(--green) }
+.localActions .csvImport,.localStudy .localRun { background:var(--green); color:var(--surface) }
+.localActions button:hover,.localStudy .localRun:hover { background:var(--ink); color:var(--surface); border-color:var(--ink) }
+.localTools .localStudy { padding:18px 20px; border:0; background:none }
+.localTools .entryStatus:not(:empty) { padding:10px 16px; color:var(--warning-text) }
+.localStudy h3 { margin-block:0 8px }
+.localStudy fieldset { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; padding:0; margin:12px 0; border:0 }
+.localStudy fieldset h3 { margin:6px 0 0; padding-top:16px; border-top:1px solid var(--border) }
+.localStudy fieldset :is(button,select,input,textarea) { border-radius:var(--control-radius); min-height:42px }
+.localStudy .localRaw textarea { border:1px solid var(--border); resize:vertical }
+.localStudy .localGrid+p { margin-top:10px; color:var(--muted) }
+.localStudy .localReadings { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+.sampleReading strong { font-size:18px }
+.sampleReading p { margin-top:6px; color:var(--green) }
+.csvSources { display:flex;gap:6px;flex-wrap:wrap }
+.canvas>.csvSources,.canvas>.csvAnalysis { margin:14px var(--gutter,16px) }
+.csvAnalysis { border:1px solid var(--border);border-radius:var(--panel-radius) }
+.csvAnalysis h2 { margin:16px 0 4px;font:600 clamp(20px,2vw,26px)/1.4 var(--title) }
+.csvAnalysis .csvBar { justify-content:space-between;color:var(--muted) }
+.csvSources button,.localStudy .csvNext,.csvAnalysis .csvBar button { min-height:44px;flex:none;padding:6px 10px;border-radius:var(--control-radius);border:1px solid var(--border) }
+.csvSources button[aria-pressed=true],.localStudy .csvNext { background:var(--selected);color:var(--green) }
+.csvSettings,.csvAnalysis .localReadings { margin-top:14px;border-top:1px solid var(--border) }
+.csvAnalysis .csvStat { font:600 16px/1.6 var(--digits);color:var(--green);margin-top:12px }
+.csvTerms,.localRows { overflow:auto }
+.csvTerms table { table-layout:auto }
+.csvTerms :is(td,th) { text-align:right;overflow-wrap:normal }
+.csvTerms th:first-child { text-align:left }
+@container csv (max-width:690px) {
+  .localEntry { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding:14px }
+  .localToggle { align-items:start; gap:10px }
+  .localToggle>svg { width:36px; height:36px; padding:7px }
+  .localToggle strong { font-size:17px; justify-content:space-between }
+  .localToggle>span { flex:1 }
+  .localToggle span span { font-size:13px }
+  .localActions button { flex:1; padding:7px 4px; font-size:13px; gap:5px }
+  .localTools .localStudy { padding:14px }
+}
+.localStudy label { min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+/* Let long model timestamps and imported column names wrap inside the closed picker. */
+.localStudy select:not([multiple],[size]) { white-space:normal; overflow-wrap:anywhere; height:auto }
+.localStudy input[type=range] { width:100%; max-width:590px; margin:auto; accent-color:var(--green) }
+.localStudy output { display:block; font-variant-numeric:tabular-nums }
+.localStudy circle { cursor:pointer }
+.localRows { margin-bottom:14px }
+.localRows table { border-collapse:collapse; font:13px/1.5 var(--digits); width:100% }
+.localRows :is(th,td) { padding:5px 8px; border-bottom:1px solid var(--border); text-align:right }
+.localRows:focus-visible { outline:2px solid var(--focus) }
+.localStudy .localGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:8px }
+.localStudy .localGrid label { display:grid; gap:4px }
+.localStudy .localGrid :is(select,input),.localStudy .mpStrip label { min-width:0; max-width:100% }
+.localStudy .localGrid select { width:100% }
+.localStudy .mpStrip { border:0; padding:0; gap:10px }
+.localStudy .mpStrip+.mpStrip { padding-top:14px; border-top:1px solid var(--border) }
+.localStudy .mpStrip input[type=checkbox] { min-height:0 }
+.localStudy .localRows :is(th,td) { max-width:200px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.localStudy svg { display:block; margin:auto; max-width:590px; max-height:270px; font-family:var(--digits) }

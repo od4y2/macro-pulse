@@ -1,0 +1,279 @@
+--- a/web/combined.py
++++ b/web/combined.py
+@@ -87,5 +87,5 @@
+ 
+ 
+-def application(port=PORT):
++def application(port=PORT, *, origin=None):
+     classic = st.App(Path(__file__).resolve().parents[1] / "app" / "dashboard.py")
+     app = Starlette(
+@@ -97,6 +97,10 @@
+         ],
+     )
+-    app.add_middleware(LocalOrigin, port=port)
+-    app.state.workspace = SimpleNamespace(server_port=port, store=Store())
++    if origin:
++        from publish.hosted import PublicOrigin
++        app.add_middleware(PublicOrigin, port=port, origin=origin)
++    else:
++        app.add_middleware(LocalOrigin, port=port)
++    app.state.workspace = SimpleNamespace(server_port=port, store=Store(), public_origin=origin)
+     return app
+ 
+--- a/web/preview4.py
++++ b/web/preview4.py
+@@ -7,5 +7,5 @@
+ 
+ 
+-def preview(port):
++def preview(port, *, origin=None):
+     os.environ.update(
+         MACROPULSE_API_URL=f"http://127.0.0.1:{port}/frozen",
+@@ -19,5 +19,5 @@
+     from macropulse.analysis.vintage import latest_by_indicator
+ 
+-    app = application(port)
++    app = application(port, origin=origin)
+     store = app.state.workspace.store = frozen()
+     doc = json.loads(CACHE.read_bytes())["payload"]
+--- a/web/server.py
++++ b/web/server.py
+@@ -126,7 +126,7 @@
+         self.respond(status, body, headers)
+ 
+-    def review_request(self, host, query):
++    def review_request(self, host, query, origin=None):
+         if (
+-            self.headers.get("Origin") != "http://" + host
++            self.headers.get("Origin") != (origin or "http://" + host)
+             or self.headers.get("X-MacroPulse-Intent") != "review"
+             or self.headers.get("Content-Type") != "application/octet-stream"
+@@ -152,5 +152,9 @@
+             )
+             if query == "report=pdf":
+-                pdf = research_pdf.render(result["html"])
++                if getattr(getattr(self, "server", None), "public_origin", None):
++                    from publish.printing import render_pdf
++                    pdf = render_pdf(result["html"])
++                else:
++                    pdf = research_pdf.render(result["html"])
+                 run = result["run"]
+                 run_id = run["research_run_id"]
+@@ -183,5 +187,7 @@
+ 
+     def handle_request(self):
+-        host = f"127.0.0.1:{self.server.server_port}"
++        public = getattr(self.server, "public_origin", None)
++        origin = public or f"http://127.0.0.1:{self.server.server_port}"
++        host = urlsplit(origin).netloc
+         if (
+             self.headers.get("Host") != host
+@@ -190,5 +196,5 @@
+                 and self.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site")
+             )
+-            or self.headers.get("Origin", "http://" + host) != "http://" + host
++            or self.headers.get("Origin", origin) != origin
+         ):
+             return self.reply(403, {})
+@@ -197,5 +203,5 @@
+         if path == "/api/personal":
+             if (self.command != "POST" or url.query
+-                or self.headers.get_all("Origin") != ["http://" + host]
++                or self.headers.get_all("Origin") != [origin]
+                 or self.headers.get_all("X-MacroPulse-Intent") != ["calculate"]
+                 or self.headers.get_all("Content-Type") != ["application/json"]
+@@ -233,5 +239,5 @@
+             if self.command != "POST":
+                 return self.reply(405, {})
+-            return self.review_request(host, url.query)
++            return self.review_request(host, url.query, origin)
+         analyze = path == "/api/brief-topics/analysis"
+         generate = analyze or path == "/api/briefing/ai"
+@@ -272,8 +278,8 @@
+                 )
+         ai = getattr(self.server, "briefing_ai", None)
+-        if getattr(getattr(self.server.store, "batch", None), "frozen", False) is True:
++        if not public and getattr(getattr(self.server.store, "batch", None), "frozen", False) is True:
+             ai = None
+         if self.command == "POST" and (
+-            self.headers.get_all("Origin") != ["http://" + host]
++            self.headers.get_all("Origin") != [origin]
+             or self.headers.get_all("X-MacroPulse-Intent") != [
+                 "interpret-once" if analyze else "generate-once" if generate else "preview"
+@@ -306,5 +312,5 @@
+             if ref != self.headers["X-MacroPulse-Report"] or store.warning or store.batch.batch_id != pin:
+                 return self.reply(409, {})
+-            if not brief_analysis.current(store.batch):
++            if not (public and getattr(store.batch, "frozen", False)) and not brief_analysis.current(store.batch):
+                 return self.reply(409, {})
+             task = {"country": params["country"], "topic": topic, "lang": lang}
+--- a/web/src/Personal.tsx
++++ b/web/src/Personal.tsx
+@@ -149,7 +149,7 @@
+         return
+       }
+-      if(location.hostname!=='127.0.0.1')throw Error()
++      if(!window.isSecureContext)throw Error()
+       if(settings.formula!=='blend')settings.weight=50
+-      const res=await fetch('/api/personal',{method:'POST',headers:{'Content-Type':'application/json','X-MacroPulse-Intent':'calculate','X-MacroPulse-Batch':queryId(snapshot)},body:JSON.stringify({...settings,...mapped}),signal:AbortSignal.timeout(12000),redirect:'error'})
++      const res=await fetch('/api/personal',{method:'POST',headers:{'Content-Type':'application/json','X-MacroPulse-Intent':'calculate','X-MacroPulse-Processing':'memory-only','X-MacroPulse-Batch':queryId(snapshot)},body:JSON.stringify({...settings,...mapped}),signal:AbortSignal.timeout(12000),redirect:'error'})
+       if(res.status===409){say(zh?'批次已变化，请更新数据再确认':'Batch changed. Refresh and confirm again.');return}
+       if(!res.ok)throw Error()
+@@ -167,5 +167,5 @@
+       }
+       show(data)
+-    }catch{say(reopen?(zh?'副本缺失、复算不一致或服务不可用，已保留当前内容':'Missing copy, mismatch or offline. Current inputs retained.'):(zh?'核对 CSV、大小与本机服务后重试':'Check CSV, size and loopback service'))}
++    }catch{say(reopen?(zh?'副本缺失、复算不一致或服务不可用，已保留当前内容':'Missing copy, mismatch or offline. Current inputs retained.'):(zh?'请核对 CSV 和文件大小后重试':'Check the CSV and its size, then try again'))}
+     finally{wait(false)}
+   }
+@@ -191,5 +191,5 @@
+   }
+   return <section className="localStudy">
+-    <p>{zh?'仅发给本机计算服务，不写入服务器。SYN 为合成示例。单一经济体、年度、百分数，缺值留空。保存含原始 CSV，重开时本机复算。':'Loopback only. No server storage. SYN is synthetic. One economy, annual %, blanks for gaps. Saved copies include CSV. Reopening recalculates locally.'}</p>
++    <p>{zh?'点「确认并复算」或「重开副本」时，选中列和计算条件将发至本站服务器，在内存中计算，不保存、不发给 AI。请勿上传敏感数据。另存副本含原始 CSV，仅存于此浏览器。SYN 为合成示例。单一经济体、年度、百分数，缺值留空。':'Calculate and Reopen send selected columns and settings to this server for in-memory processing. No server storage or AI processing. Avoid sensitive data. Saved copies include the original CSV in this browser. SYN is synthetic. One economy, annual %, blanks for gaps.'}</p>
+     <fieldset disabled={busy}>
+       <input aria-label="CSV" type="file" accept=".csv" onChange={async e=>{
+--- a/web/src/Review.tsx
++++ b/web/src/Review.tsx
+@@ -32,6 +32,6 @@
+   const timeout=AbortSignal.timeout(45000)
+   if(!first.size||first.size>max||(second&&(!second.size||second.size>max)))throw Error('size')
+-  const res=await fetch('/api/review'+reportQuery[format],{method:'POST',cache:'no-store',
+-    headers:{'Content-Type':'application/octet-stream','X-MacroPulse-Intent':'review','X-MacroPulse-Split':String(first.size),'X-MacroPulse-View':view},
++  const res=await fetch('/api/review'+reportQuery[format],{method:'POST',cache:'no-store',redirect:'error',
++    headers:{'Content-Type':'application/octet-stream','X-MacroPulse-Intent':'review','X-MacroPulse-Processing':'memory-only','X-MacroPulse-Split':String(first.size),'X-MacroPulse-View':view},
+     body:second?new Blob([first,second]):first,signal:signal?AbortSignal.any([signal,timeout]):timeout})
+   if(!res.ok){
+@@ -47,6 +47,6 @@
+   if(reason instanceof Error&&reason.message==='size')return zh?'每份 ZIP 需非空且不超过 32 MiB。':'Choose non-empty ZIPs up to 32 MiB each.'
+   if(reason instanceof Error&&reason.message==='invalid')return zh?'复核未通过。文件损坏、被改写或格式不兼容，请重新选择原始研究 ZIP。':'Verification failed. Select an intact, compatible original research ZIP.'
+-  if(reason instanceof Error&&reason.message==='pdf')return zh?'PDF 排版失败。可先下载 HTML，或检查本机 Chrome 后重试。':'PDF rendering failed. Try HTML or check the local Chrome installation.'
+-  return zh?'本机复核服务暂时不可用，请重试。':'The local verifier is unavailable. Please retry.'
++  if(reason instanceof Error&&reason.message==='pdf')return zh?'PDF 排版失败，请稍后重试或先下载 HTML。':'PDF rendering failed. Retry later or download HTML.'
++  return zh?'复核服务暂时繁忙，请稍后重试。':'The verifier is unavailable. Please retry.'
+ }
+ 
+@@ -267,5 +267,5 @@
+       <h2>{zh?'复核研究包':'Verify research ZIPs'}</h2>
+       <p>{zh?'导入并复核 ZIP 后可下载 PDF 或 HTML。还没有 ZIP？打开研究室运行配对研究，在「保存与报告」里选择格式。':'Verify a ZIP to download a PDF or HTML report. Without a ZIP, run a paired study in the research lab and choose a format under Save and report.'}</p>
+-      <p>{zh?'选择原始研究 ZIP。在本机内存中重建样本、回归和清单内的区间，逐字节核对两个 CSV 与清单。每份最多 32 MiB。文件不写入工作台。':'Select the original ZIP. Rebuild the sample, fit and included windows in local memory. Both CSVs and the manifest must match byte for byte. Up to 32 MiB per file. No files are saved.'}</p>
++      <p>{zh?'点复核或下载报告时，原始 ZIP 会发送至本站服务器，在内存中重建样本、回归和分段，逐字节核对 CSV 与清单。每份最多 32 MiB。不保存、不发给 AI，请勿上传敏感资料。':'Verify and report downloads send the original ZIP to this server for in-memory reconstruction of the sample, fit and windows. Both CSVs and the manifest must match byte for byte. Up to 32 MiB each. No storage or AI use. Avoid sensitive data.'}</p>
+       <p>{zh?'核验只确认包内一致性。来源真实性、另存的第二滞后及 HAC 推断需独立核实。':'This checks internal consistency only. Verify source authenticity, separate second-lag and HAC results independently.'}</p>
+       {!!saved.length&&<label>{zh?'与已存计算核对（可选）':'Check against saved run (optional)'}<select value={target} onChange={e=>pick(e.target.value)}>
+--- a/web/src/DailyBrief.tsx
++++ b/web/src/DailyBrief.tsx
+@@ -126,9 +126,9 @@
+ function aiNote(ai:Exclude<Ai,{state:'completed'}>|{state:'pending'},zh:boolean){
+   switch(ai.state){
+-    case 'ready': return zh?'确认后仅向阿里云百炼发送本期已核对的公开指标陈述，不发送私人记录。调用可能产生费用。':
+-      'Confirm to send only verified public statements from this report to Alibaba Cloud Model Studio. Private records stay local. Charges may apply.'
++    case 'ready': return zh?'免费，无需注册。每个经济体每天可新生成一次要点或解读。点击仅将本期已核对的公开指标发给阿里云百炼，费用由本站承担。同一份简报共享结果。':
++      'Free, no account needed. One new selection or analysis per economy per day. Only verified public statements go to Alibaba Cloud Model Studio. MacroPulse pays and shares each result.'
+     case 'pending': return zh?'正在从已核对的陈述中选取要点…':'Selecting highlights from verified statements…'
+     case 'busy': return zh?'已有请求正在处理。稍后重新核对数据即可查看状态。':'A request is in progress. Recheck the sources later for its status.'
+-    case 'limit': return zh?'已达到 AI 调用上限，仍可查看本地简报。':'AI request limit reached. The local briefing remains available.'
++    case 'limit': return zh?'本经济体今日的新生成额度已用完，明天北京时间零点恢复。已有解读和原文仍可查看。':'New requests for this economy resume at midnight Beijing time. Saved analyses and reports remain available.'
+     case 'invalid':
+     case 'unconfigured': return zh?
+@@ -136,8 +136,8 @@
+       (ai.state==='invalid'?'Invalid configuration. ':'Not configured. ')+'Run Configure-Briefing.command in the project folder with your own pay-as-you-go API key for Beijing, then recheck the sources.'
+     case 'failed':
+-      if(ai.reason==='auth')return zh?'百炼拒绝了请求。请检查北京区密钥、模型权限、免费额度和账户余额。':'Bailian refused the request. Check your Beijing key, model access, free quota and account balance.'
+-      if(ai.reason==='timeout')return zh?'请求超时，费用状态未知。已保留本地简报，未自动重试。':'Request timed out. Billing status unknown. The local briefing is available. No automatic retry.'
+-      if(ai.reason==='validation')return zh?'AI 结果未通过核对，仅显示本地简报。':'The AI selection could not be verified. Showing the local briefing only.'
+-      return zh?'暂时无法获取 AI 要点。已保留本地简报，未自动重试。':'AI highlights unavailable. The local briefing is available. No automatic retry.'
++      if(ai.reason==='auth')return zh?'AI 服务暂时不可用，可继续阅读原文。':'AI unavailable. You can still read the report.'
++      if(ai.reason==='timeout')return zh?'请求超时。已保留数据简报，未自动重试。':'Request timed out. The data briefing is available. No automatic retry.'
++      if(ai.reason==='validation')return zh?'AI 结果未通过核对，仅显示数据简报。':'The AI selection could not be verified. Showing the data briefing only.'
++      return zh?'暂时无法获取 AI 要点。已保留数据简报，未自动重试。':'AI highlights unavailable. The data briefing is available. No automatic retry.'
+   }
+ }
+@@ -176,12 +176,12 @@
+         {tr(metrics[entry.indicator_id].label)} <ArrowRight size={13}/>
+       </button>)}
+-      <small>{zh?'qwen4-max 仅筛选本地指标，国别专题独立编写':'qwen4-max selects local indicators only. The feature is separately authored.'}</small>
++      <small>{zh?'qwen4-max 仅筛选已核对指标，国别专题独立编写':'qwen4-max selects verified indicators only. The feature is separately authored.'}</small>
+     </div>:<div className="brAiHeading">
+       <div>
+-        <h3 className="brTag"><Sparkles size={16}/>{zh?'让千问筛选本地指标':'Select local indicators with Qwen'} · qwen4-max</h3>
++        <h3 className="brTag"><Sparkles size={16}/>{zh?'让千问筛选已核对指标':'Select verified indicators with Qwen'} · qwen4-max</h3>
+         <p id="brAiNote">{aiNote(ai.state==='completed'?{state:'failed',reason:'validation'}:ai,zh)}</p>
+       </div>
+       {state==='ready' && <button className="brAiGenerate" type="button" aria-describedby="brAiNote" onClick={generate}>
+-        {zh?'确认调用一次':'Confirm one request'}<ArrowRight size={16}/>
++        {zh?'免费获取 AI 要点':'Get free AI highlights'}<ArrowRight size={16}/>
+       </button>}
+     </div>}
+@@ -309,8 +309,8 @@
+           {snapshot.economies.map(e=><EconomyOption key={e.iso} iso={e.iso} name={tr(e.name)}/>)}
+         </select>
+-        <span className="brTag">{zh?'本地简报':'Local briefing'}{snapshot.cached?(zh?' · 缓存':' · Cached'):''}</span>
++        <span className="brTag">{zh?'数据简报':'Data briefing'}{snapshot.cached?(zh?' · 缓存':' · Cached'):''}</span>
+       </div>
+       <div className="brActions">
+-        <small>{frozen?(zh?'冻结快照 · 无在线调用':'Frozen snapshot · Offline')+' · '+snapshot.retrieved.slice(0,10):zh?'本地数据免费核对，调用 AI 需确认':'Free check · AI requires separate confirmation'}</small>
++        <small>{frozen?(zh?'数据快照':'Data snapshot')+' · '+snapshot.retrieved.slice(0,10):zh?'本地数据免费核对，调用 AI 需确认':'Free check · AI requires separate confirmation'}</small>
+         <button disabled={disabled} className="brAction" onClick={()=>setAttempt(n=>n+1)}>
+           <FileCheck2 size={16}/>{zh?attempt?'重新核对':'核对数据与来源':attempt?'Recheck sources':'Check data and sources'}
+--- a/web/src/BriefTopics.tsx
++++ b/web/src/BriefTopics.tsx
+@@ -91,4 +91,12 @@
+       })
+       const d=await r.json(),a=d.ai
++      if(r.ok&&a?.state==='limit'){
++        wait(zh?'本经济体今日的新生成额度已用完，明天北京时间零点恢复。原文仍可查看。':'New requests for this economy resume at midnight Beijing time. The report is still available.')
++        return
++      }
++      if(r.ok&&a?.state==='busy'){
++        wait(zh?'这一版正在生成，请稍后重开专题查看。':'In progress. Reopen the topic shortly to see the result.')
++        return
++      }
+       if(!r.ok||d.batch!==batch||d.country!==country||d.topic!==topic||d.lang!==lang||d.input_id!==note.input_id||
+         a.state!=='completed'||!['title','finding','limit','watch'].every(k=>typeof a.reading[k]==='string'&&a.reading[k].trim())||
+@@ -137,6 +145,6 @@
+     </div>
+     {canAsk&&chosen&&!online&&<div className="brAiHeading" role="status">
+-      {pending||<><p>{zh?'仅向百炼发送本专题公开序列，可能计费。':'Send public series to Bailian. Charges may apply.'}</p>
+-      <button className="brAiGenerate" onClick={ask}>{zh?'确认让千问分析一次':'Confirm one Qwen analysis'}</button></>}
++      {pending||<><p>{zh?'免费，无需注册。每个经济体每天可新生成一次要点或解读。点击仅将本专题公开序列发给阿里云百炼，费用由本站承担。同一专题、版本和语言共享结果。':'Free, no account needed. One new selection or analysis per economy per day. Only public series go to Alibaba Cloud Model Studio. MacroPulse pays. Results are shared by topic, edition and language.'}</p>
++      <button className="brAiGenerate" onClick={ask}>{zh?'免费获取 AI 解读':'Get free AI analysis'}</button></>}
+     </div>}
+     {view&&<details className="brDetails brMath">
+@@ -227,5 +235,5 @@
+         </div>
+         {!valid&&<p role="alert">{zh?'没有这个主题，已显示国别专题。':'Unknown topic. Showing the country feature.'}</p>}
+-        {active&&<Analysis key={topic+lang} canAsk={!!report.can_interpret&&!snapshot.frozen&&!snapshot.cached} note={active} topic={topic} filter={filter} batch={batch}/>}
++        {active&&<Analysis key={topic+lang} canAsk={!!report.can_interpret&&!snapshot.cached} note={active} topic={topic} filter={filter} batch={batch}/>}
+         {collection&&<article className="brPanel brCollection">
+           <div className="brTag">{zh?'有原刊依据的经济体':'Economies with cited coverage'}</div>
+--- a/web/src/App.tsx
++++ b/web/src/App.tsx
+@@ -834,5 +834,5 @@
+             <SeriesTools card={card} disabled={missingSeries} showData={()=>open('table')} showSource={()=>open('sources')}/>
+           </div>}
+-          <span className="snapshotStamp"><Database size={14}/> {tr("Local snapshot ·")} {tr(snapshotDate)} · {tr(snapshot.revision?'Pinned revision':'Unpinned revision')}
++          <span className="snapshotStamp"><Database size={14}/> {zh?"数据快照 ·":"Data snapshot ·"} {tr(snapshotDate)} · {tr(snapshot.revision?'Pinned revision':'Unpinned revision')}
+             {overview && <><small>{zh?'经典界面独立选数。返回时恢复国家、指标与时间范围。':'Classic has separate filters. Return to restore this economy, indicator and range.'}</small>
+               <a className="classicLink" href={'/classic/?'+new URLSearchParams({origin:'overview',...filter,
+@@ -840,4 +840,12 @@
+           </span>
+         </footer>}
++        <details className="mpTerms">
++          <summary>{zh?'数据来源与隐私':'Sources and privacy'} · {snapshot.retrieved.slice(0,10)} UTC</summary>
++          <p>{zh?'公开数据快照，观测期和版本以各图原值为准。简报和日报均保留原日期。仅供研究，不构成投资建议。':'Dated public snapshot. See each series for observation periods and revisions. Briefs and Daily retain their original dates. For research only.'}</p>
++          <p>{zh?'收藏、笔记和判断保存在当前浏览器。确认复算、重开 CSV 或核验报告会将选定的计算列或研究 ZIP 发送给本站服务器，仅在内存中处理。不会将这些内容交给 AI。本站托管平台可能保留连接和请求日志。':'Notes and saved studies stay in this browser. Recalculating, reopening CSV studies and verifying reports send selected columns or research ZIPs to the server for in-memory processing. These inputs never go to AI. Hosting may retain connection and request logs.'}</p>
++          <p>{zh?'使用免费 AI 时，仅将选定的公开资料发给百炼北京区。解读按版本共享，需自行核对。':'Free AI actions send only selected public data to Model Studio in Beijing. Results are shared by edition. Verify interpretations against the sources.'}</p>
++          <p>World Bank · WDI / Global Findex · <a href="https://data.bis.org/help/legal" rel="noreferrer" target="_blank">BIS</a> · {zh?'本译文并非国际清算银行官方翻译。':'This is not an official BIS translation.'}</p>
++          <p>This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. {zh?'使用本站即同意遵守':'By using this site you agree to the'} <a href="https://fred.stlouisfed.org/docs/api/terms_of_use.html" rel="noreferrer" target="_blank">FRED® API Terms of Use</a>.</p>
++        </details>
+         </>}
+       </div>
+--- a/web/vite.workspace.mjs
++++ b/web/vite.workspace.mjs
+@@ -9,4 +9,6 @@
+     outDir: '.cache/site',
+     target:'es2022',
++    minify:'terser',
++    terserOptions:{compress:{passes:2},format:{comments:'some'}},
+     cssCodeSplit:false,
+     rollupOptions:{output:{

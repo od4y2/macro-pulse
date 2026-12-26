@@ -1,0 +1,58 @@
+.shortMetric{display:none}
+.app .metricChoice :is(.metricStrip,.metricLibrary){border-radius:10px}
+.app .metricStrip .metricQuick button{color:var(--muted);border-radius:7px;min-height:36px}
+.app .metricStrip .metricQuick button::before{display:none}
+.app .metricStrip .metricQuick button:hover{background:var(--hover);color:var(--text)}
+.app .metricStrip .metricQuick button[aria-pressed=true]{background:var(--green);color:var(--surface);font-weight:650}
+.app .metricStrip .metricQuick button[aria-pressed=true] small{color:inherit}
+.app .metricStrip .metricAll{color:var(--green);background:var(--surface-muted);border-radius:7px}
+.app .metricStrip .metricAll:is(:hover,[aria-expanded=true]){color:var(--green);background:var(--selected)}
+.app .metricLibrary:not([hidden]){
+  padding:14px 16px 16px;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:12px 16px
+}
+.metricFilter,.metricFilter>div,.metricSection h3{display:flex;align-items:center;gap:8px}
+.metricFilter,.metricNoMatch{grid-column:1/-1;color:var(--muted);font-size:13px}
+.metricFilter{justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:12px}
+.metricFilter>div{flex:1;max-width:370px;min-width:min(100%,196px);border:1px solid var(--border);border-radius:8px;
+  background:var(--surface-muted);padding:0 5px 0 11px}
+.metricFilter>div:focus-within{background:var(--surface);border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.app .metricChoice .metricFilter input:focus-visible{outline:none}
+.metricFilter input{flex:1;min-width:0;color:var(--text);border:0;outline:none;background:none;min-height:38px;padding:0}
+.metricFilter input::placeholder{color:var(--muted);opacity:1}
+.app .metricFilter button{padding:0;min-height:30px;width:30px;color:var(--muted)}
+.metricSection h3{min-height:32px;font-size:13px;color:var(--green);letter-spacing:0;padding-inline:8px}
+.app .metricLibrary .metricSection button{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;justify-items:start;
+  width:100%;padding:8px;text-align:left;color:var(--text);font-weight:580;overflow-wrap:anywhere}
+.app .metricSection button:hover{background:var(--hover)}
+.app .metricSection button[aria-pressed=true]{background:var(--selected);color:var(--green)}
+.metricSection button em{margin-left:5px;color:var(--muted);font:500 11px var(--digits)}
+.metricSection button span svg{margin-left:6px;vertical-align:middle}
+.app .metricLibrary .metricSection button small{margin:0;color:var(--muted);font-weight:450;white-space:normal;font-size:12px;
+  display:flex;justify-content:space-between;align-items:center;gap:2px 8px;flex-wrap:wrap;width:100%}
+.metricSection small strong{color:var(--text);font-size:13px;font-weight:620}
+.metricSection.missing{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;
+  padding-top:10px;border-top:1px solid var(--border)}
+.app .metricSection.missing button{width:auto;max-width:100%;display:flex;flex-wrap:wrap;
+  justify-content:flex-start;gap:6px 10px;background:var(--surface-muted);font-weight:500}
+.app .metricSection.missing button:hover{background:var(--hover)}
+.app .metricSection.missing button[aria-pressed=true]{background:var(--selected)}
+.metricSection.missing h3{color:var(--muted)}
+.app .metricLibrary .metricSection.missing button small{width:auto}
+.metricNoMatch{text-align:center;padding-block:10px}
+@container (max-width:910px){
+  .app .metricLibrary:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:520px){
+  .app .metricLibrary:not([hidden]){grid-template-columns:1fr;padding:10px;gap:10px}
+  .metricFilter{gap:6px;padding-bottom:8px;font-size:12px}
+  .metricFilter input{font-size:16px}
+  .metricFilter>div{max-width:none}
+  .metricSection:not(.missing){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+  .metricSection:not(.missing) h3{grid-column:1/-1;background:var(--surface-muted);border-radius:6px}
+  .metricSection:not(.missing) button:only-of-type{grid-column:1/-1}
+  .app .metricLibrary .metricSection button{padding:7px 6px;min-height:44px}
+  .app .metricSection button small{align-self:end}
+}
+@media(pointer:coarse){
+  .app .metricStrip .metricQuick button,.metricFilter input,.app .metricSection button{min-height:44px}
+}

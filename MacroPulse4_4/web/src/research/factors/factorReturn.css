@@ -1,0 +1,7 @@
+.factorReturn,.factorReturnActions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.factorReturn{justify-content:space-between;overflow-wrap:anywhere;padding:16px 0;border-bottom:1px solid var(--border);line-height:1.55}
+.factorReturn>div{min-width:0}
+.factorReturn strong{color:var(--ink);font-size:16px}
+.factorReturn p,.factorReturnActions button,.factorReturnActions small{font-size:14px;color:var(--muted)}
+.factorReturnActions a,.factorReturnActions button{display:inline-flex;align-items:center;min-height:40px}
+.factorReturnActions a{color:var(--green);font-weight:650}

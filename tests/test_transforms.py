@@ -39,7 +39,8 @@ def pts(spec: dict[str, float | None], missing="not_available") -> list[SeriesPo
 def annual(values: dict[int, float | None]) -> list[SeriesPoint]:
     return [
         SeriesPoint(
-            period=date(y, 1, 1), value=v,
+            period=date(y, 1, 1),
+            value=v,
             missing_reason=None if v is not None else "not_available",
         )
         for y, v in values.items()
@@ -227,7 +228,9 @@ def test_rolling_mean_complete_window():
     assert by_period[date(2024, 2, 1)].value is None
     assert by_period[date(2024, 3, 1)].value == pytest.approx(3.0)
     assert by_period[date(2024, 3, 1)].input_periods == (
-        date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1),
+        date(2024, 1, 1),
+        date(2024, 2, 1),
+        date(2024, 3, 1),
     )
 
 
@@ -307,7 +310,14 @@ def test_series_point_rejects_value_with_reason():
 
 def test_formula_registry_covers_all_transforms():
     # Every transform family has a traceable definition text.
-    for name in ("pct_change", "yoy", "mom", "pp_change", "annualized_pct", "rolling_mean"):
+    for name in (
+        "pct_change",
+        "yoy",
+        "mom",
+        "pp_change",
+        "annualized_pct",
+        "rolling_mean",
+    ):
         assert name in FORMULAS
         assert len(FORMULAS[name]) > 40
 

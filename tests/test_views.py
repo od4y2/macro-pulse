@@ -17,6 +17,7 @@ from macropulse.views.assembly import (
     briefing_highlights,
     chart_traces,
     comparison_matrix,
+    connected_observed_pairs,
     country_view_rows,
     coverage_counts,
     isolated_point_indices,
@@ -181,11 +182,9 @@ def test_client_briefing_run_gets_path() -> None:
 
 
 def test_client_briefing_timeout_nesting_holds() -> None:
-    # D11 invariant: the LLM default (240 s) < client briefing timeout
-    # (300 s); ordinary GETs keep the short default.
-    from macropulse.briefing import LLM_TIMEOUT_SECONDS
+    from macropulse.briefing import LLM_TIMEOUT_MAX, LLM_TIMEOUT_SECONDS
 
-    assert LLM_TIMEOUT_SECONDS < BRIEFING_TIMEOUT
+    assert LLM_TIMEOUT_SECONDS <= LLM_TIMEOUT_MAX < BRIEFING_TIMEOUT
     assert REQUEST_TIMEOUT < BRIEFING_TIMEOUT
 
 
@@ -308,6 +307,16 @@ def test_provenance_rows_show_vintage_chain_and_flag_latest() -> None:
     assert latest_2023["value"] == repr(2.9)
     assert superseded_2023["is_latest_vintage"] is False
     assert rows[0]["is_latest_vintage"] is True  # sole vintage is latest
+
+
+def test_each_logical_source_has_its_own_latest_vintage():
+    first = obs(vintage="2024-01-26")
+    other = dict(
+        first, vintage="2024-02-26", source={**first["source"], "role": "fallback"}
+    )
+    rows = provenance_rows([first, other])
+    assert all(r["is_latest_vintage"] for r in rows)
+    assert len({r["source"] for r in rows}) == 2
 
 
 def test_provenance_rows_empty_input() -> None:
@@ -581,6 +590,43 @@ def test_isolated_points_interior_of_observed_run_is_not_isolated() -> None:
 def test_isolated_points_all_missing_or_empty() -> None:
     assert isolated_point_indices(["a", "b"], [None, None]) == []
     assert isolated_point_indices([], []) == []
+
+
+# --- assembly: the line-join rule (never bridge a missing period) --------------
+
+
+def test_join_pairs_observed_missing_observed_are_never_bridged() -> None:
+    # The regression the 2026-11-02 rework pins: a valid value, a missing
+    # period, a valid value yields NO join - the chart renders the two
+    # observations disconnected (isolated_point_indices gives them
+    # markers), and nothing is drawn across the gap.
+    ys = [1.0, None, 3.0]
+    assert connected_observed_pairs(ys) == []
+    assert isolated_point_indices(["a", "b", "c"], ys) == [0, 2]
+
+
+def test_join_pairs_dense_run_joins_adjacent_observed_only() -> None:
+    assert connected_observed_pairs([1.0, 2.0, 3.0]) == [(0, 1), (1, 2)]
+
+
+def test_join_pairs_run_then_gap_then_run_does_not_cross_the_gap() -> None:
+    # Two observed runs separated by one missing period: the join inside
+    # each run survives; the pair spanning the gap (1, 3) does not
+    # exist - pairs are adjacent indices only.
+    ys = [1.0, 2.0, None, 4.0, 5.0]
+    assert connected_observed_pairs(ys) == [(0, 1), (3, 4)]
+
+
+def test_join_pairs_survey_wave_stays_discrete() -> None:
+    # Findex shape: observed waves with recorded gaps between them -
+    # no joins at all, so the series renders as discrete points.
+    ys = [None, 60.0, None, None, 70.0, None, 74.0]
+    assert connected_observed_pairs(ys) == []
+
+
+def test_join_pairs_all_missing_or_empty() -> None:
+    assert connected_observed_pairs([None, None]) == []
+    assert connected_observed_pairs([]) == []
 
 
 def test_isolated_points_single_observation() -> None:

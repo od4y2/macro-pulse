@@ -1,8 +1,4 @@
-"""Integration tests against the live PostgreSQL instance (unit S03).
-
-Uses the shared `session` fixture (tests/conftest.py), which skips
-automatically when Postgres is unreachable.
-"""
+"""PostgreSQL integration tests using the disposable --postgres fixture."""
 
 from __future__ import annotations
 
@@ -23,16 +19,25 @@ def _seed_reference_data(s):
     s.add(Country(iso3="USA", name="United States", rationale="benchmark"))
     s.add(
         Indicator(
-            indicator_id="unemployment_rate", name="Unemployment rate",
-            module="traditional-indicators", unit="percent", frequency="annual",
-            seasonal_adjustment="varies", fallback_status="primary-and-fallback",
-            comparability_notes="n/a", limitations="n/a",
+            indicator_id="unemployment_rate",
+            name="Unemployment rate",
+            module="traditional-indicators",
+            unit="percent",
+            frequency="annual",
+            seasonal_adjustment="varies",
+            fallback_status="primary-and-fallback",
+            comparability_notes="n/a",
+            limitations="n/a",
         )
     )
     s.add(
         SourceCatalogEntry(
-            system="world_bank", code="SL.UEM.TOTL.ZS", role="primary",
-            verified="confirmed", coverage="all panel", indicator_id="unemployment_rate",
+            system="world_bank",
+            code="SL.UEM.TOTL.ZS",
+            role="primary",
+            verified="confirmed",
+            coverage="all panel",
+            indicator_id="unemployment_rate",
         )
     )
     s.commit()
@@ -41,13 +46,18 @@ def _seed_reference_data(s):
 
 def _observation(source_id: int, **overrides) -> NormalizedObservation:
     base = {
-        "indicator_id": "unemployment_rate", "country_iso3": "USA",
-        "period": dt.date(2024, 1, 1), "value": 4.1, "unit": "percent",
-        "frequency": "annual", "seasonal_adjustment": "varies",
+        "indicator_id": "unemployment_rate",
+        "country_iso3": "USA",
+        "period": dt.date(2024, 1, 1),
+        "value": 4.1,
+        "unit": "percent",
+        "frequency": "annual",
+        "seasonal_adjustment": "varies",
         "source_id": source_id,
         "release_time": dt.datetime(2025, 1, 15, tzinfo=dt.UTC),
         "retrieval_time": dt.datetime(2025, 2, 1, tzinfo=dt.UTC),
-        "vintage": dt.date(2025, 2, 1), "evidence_label": "real",
+        "vintage": dt.date(2025, 2, 1),
+        "evidence_label": "real",
         "quality_grade": "official",
     }
     base.update(overrides)

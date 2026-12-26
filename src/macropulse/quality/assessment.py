@@ -34,8 +34,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
-from macropulse.api.schemas import QUALITY_GRADES
 from macropulse.catalog import FREQUENCIES
+from macropulse.scope import QUALITY_GRADES
 
 FLAG_MISSING_VALUE = "missing_value"
 FLAG_SERIES_GAP = "series_gap"
@@ -142,7 +142,9 @@ def assess_series(
     gaps: tuple[date, ...] = ()
     if present:
         first, last = min(present), max(present)
-        gaps = tuple(p for p in expected_periods(frequency, first, last) if p not in present)
+        gaps = tuple(
+            p for p in expected_periods(frequency, first, last) if p not in present
+        )
 
     # Anchor each gap to the latest record before it (flag FK needs a row).
     gap_flags: dict[date, list[QualityFlag]] = {}
@@ -169,9 +171,7 @@ def assess_series(
         flags: list[QualityFlag] = list(gap_flags.get(r.period, ()))
         if r.value is None:
             flags.append(
-                QualityFlag(
-                    FLAG_MISSING_VALUE, _flag_description(FLAG_MISSING_VALUE)
-                )
+                QualityFlag(FLAG_MISSING_VALUE, _flag_description(FLAG_MISSING_VALUE))
             )
         if r.vintage < r.period:
             flags.append(
@@ -191,7 +191,9 @@ def assess_series(
             grade = "official"
 
         assessments.append(
-            RecordAssessment(period=r.period, vintage=r.vintage, grade=grade, flags=tuple(flags))
+            RecordAssessment(
+                period=r.period, vintage=r.vintage, grade=grade, flags=tuple(flags)
+            )
         )
 
     return SeriesAssessment(

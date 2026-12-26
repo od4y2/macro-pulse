@@ -94,6 +94,9 @@ NON_CLAIMS: tuple[str, ...] = (
     "Cross-country comparisons are descriptive, not rankings or scores of merit.",
 )
 
+# Shared vocabulary for the quality engine and query API.
+QUALITY_GRADES = ("ungraded", "official", "preliminary", "revised", "estimated", "flagged")
+
 # Data-source labels that must tag every dataset and observation
 # (docs/AuthoritativePlan.md delivery boundaries).
 EVIDENCE_LABELS: frozenset[str] = frozenset(
@@ -168,8 +171,15 @@ def validate_scope() -> list[str]:
         problems.append("evidence vocabulary missing required governance labels")
 
     required_provenance = {
-        "period", "release_time", "retrieval_time", "vintage", "unit",
-        "frequency", "seasonal_adjustment", "source", "quality_grade",
+        "period",
+        "release_time",
+        "retrieval_time",
+        "vintage",
+        "unit",
+        "frequency",
+        "seasonal_adjustment",
+        "source",
+        "quality_grade",
     }
     if not required_provenance.issubset(set(PROVENANCE_FIELDS)):
         problems.append("provenance vocabulary missing required fields")

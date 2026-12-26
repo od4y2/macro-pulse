@@ -1,0 +1,42 @@
+const {chromium}=require('playwright-core')
+const assert=require('node:assert/strict')
+const origin='http://127.0.0.1:'+Number(process.argv[2])
+;(async()=>{
+  const browser=await chromium.launch({channel:'chrome',args:['--disable-background-networking']})
+  try{
+    const p=await browser.newPage()
+    p.setDefaultTimeout(12000)
+    let runs=0
+    await p.route('**/*',r=>{
+      const req=r.request(),url=new URL(req.url())
+      if(url.origin!==origin||req.method()!=='GET')return r.abort()
+      if(url.pathname==='/api/research')runs++
+      return r.continue()
+    })
+    await p.goto(origin+'/?country=USA&page=research&lab=pair')
+    const guard=p.locator('.measureNote input')
+    await guard.waitFor()
+    await p.locator('.sourceAudit details').first().evaluate(e=>e.open=true)
+    const event=p.waitForEvent('download')
+    await p.locator('.sourceAudit button').first().click()
+    const audit=JSON.parse(require('node:fs').readFileSync(await (await event).path(),'utf8'))
+    assert.ok(audit.some(r=>r.indicator_id==='unemployment_rate' && r.denominator==='labor_force'))
+    assert.ok(audit.every(r=>r.batch_id && r.subject==='USA' && r.source_url))
+    await p.locator('.sourceAudit details').first().evaluate(e=>e.open=false)
+    const sample=()=>p.locator('.runVersion code,.mpLab .labStats').allTextContents()
+    const initial=await sample(), count=runs
+    assert.ok(initial.length && count)
+    await guard.check()
+    assert.match(await p.locator('.measureNote').innerText(),/就业人口占比.*劳动参与率.*100%.*年度模型/)
+    assert.deepEqual(await sample(),initial)
+    await guard.uncheck()
+    assert.deepEqual(await sample(),initial)
+    assert.equal(runs,count)
+    await p.locator('.languageSwitch [lang=en]').click()
+    await guard.check()
+    assert.match(await p.locator('.measureNote').innerText(),/labour force/)
+    await p.setViewportSize({width:390,height:844})
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    console.log('Same run and fit with definitions on/off, EN, 390px')
+  }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1})

@@ -1,0 +1,33 @@
+.finding41{min-width:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cmp .finding41 .insightStamp{letter-spacing:0}
+.finding41 small{color:var(--muted)}
+.findingActions{display:flex;align-items:center;gap:2px 18px;flex-wrap:wrap}
+.findingActions :is(button,a){font:600 13px/1.5 var(--title);color:var(--green);padding:8px 0;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.gapDetail{flex-basis:100%;order:5;min-width:0;background:var(--surface-muted);border-inline-start:3px solid var(--green);padding:4px 14px 14px}
+.gapDetail summary{cursor:pointer;min-height:44px;padding-block:10px}
+.cmp .gapDetail table{width:100%;min-width:0;max-width:680px;table-layout:fixed;border-collapse:collapse;margin:10px 0}
+.cmp .gapDetail :is(th,td,caption){font-size:13px;padding:6px 3px;text-align:right;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid var(--border)}
+.cmp .gapDetail :is(caption,th:first-child){text-align:left}
+.cmp .gapDetail [data-relevant]{background:var(--selected)}
+.cmp .gapDetail [data-relevant] th{box-shadow:inset 2px 0 var(--green);padding-inline-start:5px}
+@media(max-width:480px){.cmp .gapDetail{padding-inline:6px}.cmp .gapDetail :is(th,td){font-size:12px;padding-inline:1px}}
+.cmp-grid tr[data-finding] th{box-shadow:inset 3px 0 var(--green)}
+
+.annualEvidence { margin-block: 16px 6px; font-variant-numeric: tabular-nums; }
+.annualEvidence table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.annualEvidence caption { padding: 10px 0 4px; color: var(--ink); text-align: start; font: 620 16px/1.5 var(--title); }
+.annualEvidence :is(th,td) {
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  padding: 9px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.annualEvidence th:first-child { text-align: left; }
+.annualEvidence thead th,.annualEvidence small { color: var(--muted); font-size: 13px; font-weight: 500; }
+.annualEvidence>small { display: block; margin-top: 8px; line-height: 1.6; }
+.annualEvidence .gapHistory td { font-weight: 650; }
+@media(max-width:620px){
+  .annualEvidence :is(th,td),.annualEvidence thead th { font-size: 13px; }
+  .annualEvidence th small { display: block; font-size: 12px; }
+}

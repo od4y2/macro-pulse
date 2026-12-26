@@ -1,0 +1,207 @@
+.cmp{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-bottom:28px;overflow-wrap:anywhere}
+.cmp section{min-width:0;padding:clamp(16px,2vw,28px);border-radius:17px;background:white;border:1px solid var(--border);box-shadow:var(--shadow)}
+.cmp section>*+*{margin-top:16px}
+.cmp p,.cmp details,.cmp label{font-size:13px;line-height:1.55;color:#425769}
+.cmp summary{cursor:pointer;color:var(--green);font-weight:570}
+.cmp summary:hover,.cmp td button:hover{text-decoration:underline}
+.cmp details p{margin-top:9px;white-space:pre-line}
+.cmp .notice{background:#fff6e6;color:#7a501a}
+.cmp input{accent-color:var(--green);vertical-align:middle}
+.cmp input[type=checkbox]{width:16px;height:16px;cursor:pointer}
+.cmp select{max-width:100%;min-height:36px;border:1px solid #cfd9df;border-radius:8px;padding:6px 10px;color:#162c40;background:white;font:550 13px/1.5 Inter,sans-serif}
+.cmp-row,.cmp-pills,.cmp-presets,.cmp-legend,.cmp-legend span,.cmp-bars span,.cmp-inspect{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.cmp-row{justify-content:space-between;gap:14px}
+.cmp-head{gap:6px 12px}
+.cmp-head :is(h2,h3){margin-right:auto;scroll-margin-top:22px}
+.cmp-head :is(h2,h3):focus-visible{outline:2px solid var(--focus);outline-offset:4px}
+.cmp-head h3 small{font-size:13px;font-weight:550;color:var(--muted)}
+.cmp-jump{min-height:44px;font-size:13px;font-weight:650;gap:5px;color:var(--green);padding-inline:9px;border-radius:var(--control-radius)}
+.cmp-jump:enabled:hover{background:var(--hover)}
+.cmp-jump:disabled{color:var(--muted);opacity:.65;cursor:default}
+.cmp-choice .cmp-jump:enabled{background:var(--selected)}
+.cmp-choice .cmp-jump:enabled:hover{box-shadow:inset 0 0 0 1px currentColor}
+/* Keep the controls in place. Selections preview immediately, with a skip link
+   only on screens where the chart is typically below the fold. */
+.cmp .cmp-choice{padding-block:14px}
+.cmp-choice>.cmp-pills{margin-top:10px}
+.cmp .cmp-choice [hidden]{display:none}
+.cmp-choice .cmp-toggle{color:var(--green);border-radius:8px;min-width:44px;min-height:44px;padding:0 9px;font-size:13px;font-weight:600}
+.cmp-toggle svg,.cmp-toggle strong{display:none}
+.cmp-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.cmp-toggle:hover{background:var(--hover)}
+.cmp-restore{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 8px;font-size:13px}
+.cmp .cmp-names,.cmp .cmp-restore,.cmp .cmp-coverage,.cmp .cmp-copy{margin-top:8px;color:var(--muted);line-height:1.55}
+.cmp .cmp-copy{display:block;font-size:12px}
+/* A shared pair already lists both names alongside their values. Keep the list
+   for missing observations and larger selections. */
+.cmp-choice .cmp-names[data-pair=true]:has(~.cmp-summary .cmp-value){display:none}
+.cmp .cmp-coverage{color:var(--text)}
+.cmp .cmp-gaps,.cmp .cmp-reference,.cmp .cmp-yearly{border-top:1px solid var(--border);padding-top:14px}
+.cmp .cmp-gaps select,.cmp .cmp-reference select,.cmp .cmp-yearly summary{min-height:44px;line-height:1.55}
+.cmp .cmp-yearly summary{padding:10px 0}
+.cmp .cmp-gaps p,.cmp .cmp-reference .cmp-scroll{margin-top:9px}
+.cmp :is(.cmp-reference,.cmp-yearly) table{min-width:100%;font-variant-numeric:tabular-nums}
+.cmp :is(.cmp-reference,.cmp-yearly) :is(td,th){white-space:nowrap;font-size:13px;padding:10px 12px}
+.cmp :is(.cmp-reference,.cmp-yearly) td{text-align:right}
+.cmp :is(.cmp-reference,.cmp-yearly) th:not(:first-child){text-align:right}
+.cmp-choice .cmp-pills button[data-empty]{border-style:dashed}
+.cmp-choice .cmp-pills button[data-empty][aria-pressed=false]{opacity:.62}
+.cmp-choice .cmp-pills button[data-empty][aria-pressed=true]{color:var(--warning-text);background:var(--warning-surface);border-color:var(--warning-border)}
+.cmp-loading{min-height:70vh}
+.cmp-presets{gap:3px;padding:3px;border-radius:10px;background:var(--surface-muted)}
+.cmp-presets button{font-size:13px;font-weight:570;min-height:32px;min-width:44px;padding:0 12px;border-radius:7px;color:var(--muted)}
+.cmp-presets button:enabled:hover{color:var(--text);background:var(--hover)}
+.cmp-presets button:disabled{opacity:.5}
+.cmp-presets button[aria-pressed=true]{color:var(--green);background:var(--surface);box-shadow:var(--shadow)}
+.cmp-summary{display:flex;flex-wrap:wrap;align-items:center;margin-top:13px;padding-top:11px;border-top:1px solid var(--border);gap:5px 22px;font-size:13px;color:var(--muted)}
+.cmp-summary:empty{display:none}
+.cmp-summary b,.cmp-value{color:var(--text)}
+.cmp-summary b{font-weight:670;font-variant-numeric:tabular-nums}
+.cmp-value{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
+.cmp-value img{width:17px}
+.cmp-value span{color:var(--muted)}
+.cmp-gap b{color:var(--green)}
+.cmp-summary .cmp-formula{margin:0 0 0 auto;max-width:100%}
+.cmp-summary .cmp-formula[open]{flex-basis:100%;order:2}
+.cmp-formula summary{display:flex;align-items:center;justify-content:flex-end;gap:5px;padding:6px 0;min-height:44px}
+.cmp-formula summary::-webkit-details-marker{display:none}
+.cmp-formula-label{margin-left:10px}
+.cmp-formula[open] svg{transform:rotate(180deg)}
+.cmp .cmp-formula p{margin:0 0 5px;font-variant-numeric:tabular-nums}
+.cmp-summary #cmp-missing{color:var(--warning-text)}
+@media(min-width:901px) and (min-height:721px){
+  .cmp .cmp-jump{display:none}
+}
+@media(pointer:coarse),(max-width:900px){
+  .cmp-presets button{min-height:44px}
+}
+@media(max-width:620px){
+  .app[data-page=comparison] .catalogBar .metricStrip{display:flex;padding:2px}
+  .app[data-page=comparison] .metricQuick .metricTitle{display:none}
+  .app[data-page=comparison] .metricQuick .shortMetric{display:inline}
+  .app[data-page=comparison] .metricQuick button{min-width:44px;min-height:44px;padding-inline:2px}
+  .cmp-choice .cmp-head h3{flex:1;min-width:0}
+  .cmp-choice .cmp-head h3 small{white-space:nowrap}
+  .cmp-head .cmp-toggle span{display:none}
+  .cmp-head .cmp-toggle svg{display:block}
+  .cmp-head .cmp-toggle strong{display:block;font-weight:650}
+  .cmp-head .cmp-toggle[aria-expanded=false]{gap:4px;background:var(--selected)}
+  .cmp-choice:has(#cmp-countries[hidden]) .cmp-jump{background:transparent}
+  .cmp-presets{flex:1 0 100%;padding:0}
+  .cmp-presets button{padding-inline:4px;flex:1;font-size:12px}
+  .cmp-summary{font-size:12px;gap:5px 14px;margin-top:10px;padding-top:8px}
+  .cmp-date{order:-2}
+  .cmp-summary .cmp-formula{order:-1}
+  .cmp-formula-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .cmp-summary:has(.cmp-formula){padding-top:0;gap:2px 12px}
+  .cmp-summary:has(.cmp-value)::before{content:"";flex-basis:100%;margin-bottom:-2px}
+}
+.cmp-pills button{font-size:13px;font-weight:570;color:#425668;border-radius:9px;border:1px solid var(--border);padding:8px 12px;min-height:37px}
+.cmp-pills button[aria-pressed=true]{background:#e4f7ef;color:#085443;border-color:#a4d6c9}
+.cmp-pills button:enabled:hover{border-color:#638c89}
+.cmp-pills button:disabled{opacity:.5}
+.cmp-split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px}
+.cmp .cmp-trend{background:radial-gradient(ellipse at right top,#203c51,transparent 65%),#112438;color:white;display:flex;flex-direction:column}
+.cmp-trend small,.cmp-trend h4,.cmp-trend p{color:#c3d7e2}
+.cmp-trend h2{font-size:25px}
+.cmp .cmp-trend h4{line-height:1.5}
+.cmp-bars>div{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(48px,max-content);gap:12px;align-items:center;padding:9px 0;font-size:13px;font-weight:560}
+.cmp-bars span{gap:7px}
+.cmp-bars>div>div{position:relative;border-radius:4px;background:#f4f7f9;height:18px}
+.cmp-bars i,.cmp-bars b{display:block;position:absolute;height:100%}
+.cmp-bars i{width:1px;top:-3px;height:24px;background:#a7b7c3}
+.cmp-bars b{border-radius:3px}
+.cmp-bars details{margin-top:10px}
+.cmp-chart,.cmp-scroll{overflow:auto;overscroll-behavior-x:contain}
+.cmp-chart svg{width:100%;height:310px;touch-action:pan-y;cursor:crosshair;display:block;font:12px Inter,sans-serif;fill:#425769}
+.cmp-inspect{font-weight:580;gap:16px}
+.cmp-inspect input{flex:1;min-width:100px;cursor:ew-resize}
+.cmp-legend{gap:10px 20px;font-size:13px}
+.cmp-legend i{height:9px;width:9px;border-radius:50%}
+.cmp-scroll{max-height:445px;border:1px solid var(--border);border-radius:10px}
+.cmp-scroll table{table-layout:auto;min-width:620px;border-collapse:separate;border-spacing:0}
+.cmp-scroll .cmp-grid{min-width:auto;white-space:nowrap}
+.cmp-scroll td,.cmp-scroll th{padding:12px 14px;text-align:left;vertical-align:middle}
+.cmp-scroll tr:last-child td,.cmp-scroll tbody tr:last-child th{border-bottom:none}
+.cmp-scroll th{background:#f6f9fb;color:#405368;font-size:12px;font-weight:620}
+.cmp-scroll thead th{position:sticky;top:0;z-index:2;border-bottom:1px solid var(--border)}
+.cmp-scroll .cmp-grid th:first-child{position:sticky;left:0;border-right:1px solid var(--border)}
+.cmp-scroll .cmp-grid thead th:first-child{z-index:3}
+.cmp-scroll .cmp-grid :is(td,th):not(:first-child){text-align:right;min-width:112px}
+.cmp-scroll .cmp-selected{background:#f1faf7}
+.cmp-scroll td button{display:block;text-align:left;font-weight:620;color:#14344a}
+.cmp-scroll td summary{font-size:12px;font-weight:490;margin-top:4px}
+.cmp-scroll td details{min-width:130px;max-width:330px;overflow-wrap:anywhere}
+.cmp-scroll td details p{font-size:12px}
+@media(max-width:1100px){
+  .cmp-split{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:620px){
+  .cmp,.cmp-split{gap:12px}
+  .cmp section{padding:14px;border-radius:13px}
+  .cmp :is(.cmp-choice,.cmp-result){padding-top:8px}
+  .cmp-head{gap:6px}
+  .cmp-head h3{font-size:15px}
+  .cmp-jump{padding-inline:7px}
+  .cmp-choice>.cmp-pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));margin-top:10px}
+  .cmp-choice .cmp-pills button{min-height:44px;padding-inline:2px;gap:4px}
+  .cmp-result .cmp-pills{width:100%}
+  .cmp-result .cmp-pills button{min-height:44px;flex:auto}
+  .cmp-result .cmp-head+p{margin-top:8px}
+  .cmp h2{font-size:19px}
+  .cmp .cmp-trend h4{letter-spacing:.05em}
+  .cmp-pills{gap:6px}
+  .cmp-pills button{padding:7px 8px;font-size:12px}
+  .cmp-scroll td,.cmp-scroll th{padding:9px}
+  .cmp-bars>div{gap:9px}
+}
+
+.cmp-survey{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:13px}
+.cmp-survey span{flex:1 1 340px}
+.cmp-survey label{display:inline-flex;align-items:center;min-height:36px;gap:7px;cursor:pointer;font-weight:600}
+.cmp-survey input{width:16px;height:16px;margin:0}
+.cmp-series{display:flex;flex-direction:column;gap:16px}
+.cmp-survey+.cmp-series{margin-top:4px}
+@media(prefers-reduced-motion:no-preference){.cmp-chart [data-series]{transition:opacity .12s ease}}
+.cmp-legend:has(button){gap:5px}
+.cmp-legend button{min-height:36px;padding:0 8px;border-radius:7px;border:1px solid var(--border)}
+.cmp-legend button:hover{background:var(--hover)}
+.cmp-legend button[aria-pressed=true]{border-color:var(--green);background:var(--selected);color:var(--green)}
+@media(max-width:620px){
+  /* Keep the date and its legend together above the plot on phones. */
+  .cmp-result .cmp-series{margin-top:6px;gap:4px}
+  .cmp-series .cmp-chart{order:1}
+  .cmp-inspect input{min-height:44px}
+  .cmp-legend{font-variant-numeric:tabular-nums;gap:6px 16px}
+  .cmp-legend span{gap:6px}
+  .cmp-legend button{flex:auto;justify-content:center}
+  /* Stack each code and value within one tap target. Keep the date, missing
+     data note and all four survey readings above the phone navigation. */
+  .cmp-legend:has(>button:nth-child(4):last-child){
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    button{padding:2px;font-size:12px}
+    span{justify-content:center;gap:2px 4px}
+    b{flex-basis:100%}
+  }
+  .cmp .cmp-survey-period{font-size:12px;margin-top:4px}
+  .cmp[data-compact] .cmp-value{gap:4px}
+  .cmp[data-compact] .cmp-summary:has(.cmp-formula){column-gap:8px}
+  .cmp[data-compact] .cmp-choice{padding-bottom:10px}
+  .cmp[data-compact] .cmp-summary{margin-top:6px}
+  .cmp[data-compact] .cmp-names{margin-top:2px}
+  .cmp-result .cmp-survey{margin-top:2px}
+  .cmp-survey span{flex:1 1 160px}
+}
+@media(max-width:360px){
+  .cmp-choice .cmp-head h3{font-size:14px}
+  .cmp-result .cmp-pills button{flex:1 1 0;min-width:min-content;overflow-wrap:normal;padding:3px 2px}
+}
+@media(max-width:620px) and (min-height:700px){
+  .cmp[data-compact] .cmp-jump,.cmp[data-compact] .cmp-head .cmp-toggle strong{display:none}
+  .cmp[data-compact] .cmp-head .cmp-toggle span{display:inline}
+  .cmp[data-compact] .cmp-result h2{padding-block:3px}
+}
+@media(pointer:coarse),(max-width:620px){
+  .cmp-survey label,.cmp-legend button{min-height:44px}
+  .cmp-survey{font-size:12px}
+}

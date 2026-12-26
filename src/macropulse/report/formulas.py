@@ -82,9 +82,11 @@ TYPESET: dict[str, TypesetFormula] = {
             anchors=(
                 (
                     "metrics.FORMULAS",
-                    ("Percent change over a lag of L months: 100 * (v_t / "
-                    "v_{t-L} - 1). Requires a positive non-zero base; "
-                    "missing inputs stay missing."),
+                    (
+                        "Percent change over a lag of L months: 100 * (v_t / "
+                        "v_{t-L} - 1). Requires a positive non-zero base; "
+                        "missing inputs stay missing."
+                    ),
                 ),
             ),
         ),
@@ -98,9 +100,11 @@ TYPESET: dict[str, TypesetFormula] = {
             anchors=(
                 (
                     "metrics.FORMULAS",
-                    ("Year-over-year percent change: 100 * (v_t / v_{t-12m} - "
-                    "1), i.e. pct_change with L = 12 months. Same period "
-                    "one year earlier."),
+                    (
+                        "Year-over-year percent change: 100 * (v_t / v_{t-12m} - "
+                        "1), i.e. pct_change with L = 12 months. Same period "
+                        "one year earlier."
+                    ),
                 ),
             ),
         ),
@@ -114,9 +118,11 @@ TYPESET: dict[str, TypesetFormula] = {
             anchors=(
                 (
                     "metrics.FORMULAS",
-                    ("Month-over-month percent change: 100 * (v_t / v_{t-1m} - "
-                    "1), i.e. pct_change with L = 1 month. Monthly series "
-                    "only."),
+                    (
+                        "Month-over-month percent change: 100 * (v_t / v_{t-1m} - "
+                        "1), i.e. pct_change with L = 1 month. Monthly series "
+                        "only."
+                    ),
                 ),
             ),
         ),
@@ -131,9 +137,11 @@ TYPESET: dict[str, TypesetFormula] = {
             anchors=(
                 (
                     "metrics.FORMULAS",
-                    ("Percentage-point change over a lag of L months: v_t - "
-                    "v_{t-L}. For rate-type series where percent-of-percent "
-                    "is meaningless. Defined for any sign of input."),
+                    (
+                        "Percentage-point change over a lag of L months: v_t - "
+                        "v_{t-L}. For rate-type series where percent-of-percent "
+                        "is meaningless. Defined for any sign of input."
+                    ),
                 ),
             ),
         ),
@@ -147,10 +155,12 @@ TYPESET: dict[str, TypesetFormula] = {
             anchors=(
                 (
                     "metrics.FORMULAS",
-                    ("Annualized percent rate from a period-over-period "
-                    "percent change r (lag L months): (1 + r/100)^(12/L) - "
-                    "1, expressed in percent. Requires 12 % L == 0 (whole "
-                    "compounding periods per year)."),
+                    (
+                        "Annualized percent rate from a period-over-period "
+                        "percent change r (lag L months): (1 + r/100)^(12/L) - "
+                        "1, expressed in percent. Requires 12 % L == 0 (whole "
+                        "compounding periods per year)."
+                    ),
                 ),
             ),
         ),
@@ -165,10 +175,12 @@ TYPESET: dict[str, TypesetFormula] = {
             anchors=(
                 (
                     "metrics.FORMULAS",
-                    ("Trailing arithmetic mean over the last W consecutive "
-                    "periods (frequency step): sum(v) / W. Every window "
-                    "member must exist with a non-NULL value; partial "
-                    "windows are missing, never half-computed."),
+                    (
+                        "Trailing arithmetic mean over the last W consecutive "
+                        "periods (frequency step): sum(v) / W. Every window "
+                        "member must exist with a non-NULL value; partial "
+                        "windows are missing, never half-computed."
+                    ),
                 ),
             ),
         ),
@@ -180,7 +192,10 @@ TYPESET: dict[str, TypesetFormula] = {
                 r"{\operatorname{MAD}(W_t)}"
             ),
             notation=(
-                ("z_t", "robust standardized score (direction-adjusted so positive = favorable)"),
+                (
+                    "z_t",
+                    "robust standardized score (direction-adjusted so positive = favorable)",
+                ),
                 ("W_t", "the trailing N consecutive periods (frequency step)"),
                 ("\\operatorname{median}(W_t)", "window median"),
                 ("\\operatorname{MAD}(W_t)", "window median absolute deviation"),
@@ -188,12 +203,14 @@ TYPESET: dict[str, TypesetFormula] = {
             anchors=(
                 (
                     "metrics.FORMULAS",
-                    ("Robust fixed-window standardization (S09): "
-                    "(v_t - median(window)) / MAD(window) over the trailing "
-                    "N consecutive periods (frequency step), "
-                    "direction-adjusted so positive = favorable; window "
-                    "occupancy >= 3 non-missing members. Zero MAD is "
-                    "missing (zero_scale), never fabricated."),
+                    (
+                        "Robust fixed-window standardization (S09): "
+                        "(v_t - median(window)) / MAD(window) over the trailing "
+                        "N consecutive periods (frequency step), "
+                        "direction-adjusted so positive = favorable; window "
+                        "occupancy >= 3 non-missing members. Zero MAD is "
+                        "missing (zero_scale), never fabricated."
+                    ),
                 ),
             ),
         ),
@@ -209,16 +226,20 @@ TYPESET: dict[str, TypesetFormula] = {
             anchors=(
                 (
                     "metrics.FORMULAS",
-                    ("Youth unemployment minus headline unemployment, in "
-                    "percentage points (RQ1 divergence measure, S10 labor "
-                    "lens). Positive = youth fare worse than the headline. "
-                    "Only computed when both inputs exist; never imputed."),
+                    (
+                        "Youth unemployment minus headline unemployment, in "
+                        "percentage points (RQ1 divergence measure, S10 labor "
+                        "lens). Positive = youth fare worse than the headline. "
+                        "Only computed when both inputs exist; never imputed."
+                    ),
                 ),
                 (
                     "labor.RELATIONSHIPS",
-                    ("Youth unemployment minus headline unemployment, in "
-                    "percentage points (the RQ1 divergence measure). "
-                    "Positive = youth worse."),
+                    (
+                        "Youth unemployment minus headline unemployment, in "
+                        "percentage points (the RQ1 divergence measure). "
+                        "Positive = youth worse."
+                    ),
                 ),
             ),
         ),
@@ -233,9 +254,11 @@ TYPESET: dict[str, TypesetFormula] = {
             anchors=(
                 (
                     "labor.RELATIONSHIPS",
-                    ("Youth unemployment divided by headline unemployment "
-                    "(unitless multiple). Reported alongside the pp gap; "
-                    "level-dependent."),
+                    (
+                        "Youth unemployment divided by headline unemployment "
+                        "(unitless multiple). Reported alongside the pp gap; "
+                        "level-dependent."
+                    ),
                 ),
             ),
         ),
@@ -244,15 +267,20 @@ TYPESET: dict[str, TypesetFormula] = {
             latex=r"d_t = \mathrm{NEET}_t - u^{\mathrm{headline}}_t",
             notation=(
                 ("d_t", "withdrawn/discouraged component, in percentage points"),
-                ("\\mathrm{NEET}_t", "NEET rate (not in education, employment or training)"),
+                (
+                    "\\mathrm{NEET}_t",
+                    "NEET rate (not in education, employment or training)",
+                ),
                 ("u^{\\mathrm{headline}}_t", "headline unemployment rate"),
             ),
             anchors=(
                 (
                     "labor.RELATIONSHIPS",
-                    ("NEET rate minus headline unemployment, in percentage "
-                    "points. Measures the withdrawn/discouraged component "
-                    "of youth disengagement not visible in unemployment."),
+                    (
+                        "NEET rate minus headline unemployment, in percentage "
+                        "points. Measures the withdrawn/discouraged component "
+                        "of youth disengagement not visible in unemployment."
+                    ),
                 ),
             ),
         ),
@@ -268,11 +296,13 @@ TYPESET: dict[str, TypesetFormula] = {
             anchors=(
                 (
                     "digital.RELATIONSHIPS",
-                    ("Account ownership (adults) minus internet usage "
-                    "(population), in percentage points. Financial "
-                    "exclusion among the connected. Denominators differ "
-                    "(adults vs population) - a documented comparability "
-                    "limitation, reported unadjusted."),
+                    (
+                        "Account ownership (adults) minus internet usage "
+                        "(population), in percentage points. Financial "
+                        "exclusion among the connected. Denominators differ "
+                        "(adults vs population) - a documented comparability "
+                        "limitation, reported unadjusted."
+                    ),
                 ),
             ),
         ),
@@ -280,19 +310,24 @@ TYPESET: dict[str, TypesetFormula] = {
             key="gender_account_gap",
             latex=r"g_t = a^{\mathrm{female}}_t - a^{\mathrm{all\ adults}}_t",
             notation=(
-                ("g_t", "conservative gender gap, in percentage points (negative = women below the national average)"),
+                (
+                    "g_t",
+                    "conservative gender gap, in percentage points (negative = women below the national average)",
+                ),
                 ("a^{\\mathrm{female}}_t", "female account ownership"),
                 ("a^{\\mathrm{all\\ adults}}_t", "all-adult account ownership"),
             ),
             anchors=(
                 (
                     "digital.RELATIONSHIPS",
-                    ("Female account ownership minus all-adult account "
-                    "ownership, in percentage points. Conservative proxy "
-                    "for the female-male gap (the male series is not in the "
-                    "locked catalog; the all-adult average includes women, "
-                    "understating the female deficit). Negative = women "
-                    "below the national average."),
+                    (
+                        "Female account ownership minus all-adult account "
+                        "ownership, in percentage points. Conservative proxy "
+                        "for the female-male gap (the male series is not in the "
+                        "locked catalog; the all-adult average includes women, "
+                        "understating the female deficit). Negative = women "
+                        "below the national average."
+                    ),
                 ),
             ),
         ),
@@ -302,7 +337,10 @@ TYPESET: dict[str, TypesetFormula] = {
             latex=r"\rho = 1 - \frac{6 \sum_{i=1}^{n} d_i^2}{n\,(n^2 - 1)}",
             notation=(
                 ("\\rho", "Spearman rank correlation; always reported with n"),
-                ("d_i", "rank difference of the i-th economy (ties share average ranks)"),
+                (
+                    "d_i",
+                    "rank difference of the i-th economy (ties share average ranks)",
+                ),
                 ("n", "panel size (10 economies)"),
             ),
             code_anchors=("macropulse.lenses.digital.rank_covariation",),
@@ -376,10 +414,7 @@ def validate_typeset() -> list[str]:
         for label in entry.code_anchors:
             if label not in CODE_SOURCES or not callable(CODE_SOURCES[label]):
                 problems.append(f"{entry.key}: unresolvable code anchor {label!r}")
-        problems.extend(
-            f"{entry.key}: {problem}"
-            for problem in _latex_problems(entry)
-        )
+        problems.extend(f"{entry.key}: {problem}" for problem in _latex_problems(entry))
         for symbol, _ in entry.notation:
             if symbol not in entry.latex:
                 problems.append(

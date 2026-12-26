@@ -1,0 +1,81 @@
+.studyGuide .guideResult.economyResult{container:annual / inline-size;scroll-margin-top:100px;border-top:2px solid var(--green)}
+.studyGuide .economyResult:focus-visible{outline:2px solid var(--focus);outline-offset:5px}
+.economyAnswer{min-width:0;line-height:1.65;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.economyAnswer .insightStamp,.cmp .economyAnswer a{color:var(--green);font:600 13px/1.6 var(--title)}
+.economyAnswer.economyAnswer h3{margin:6px 0;font:650 clamp(19px,1.5vw,24px)/1.45 var(--reading);color:var(--text)}
+.economyAnswer.economyAnswer p{max-width:none;font-size:14px;line-height:1.65;margin:6px 0;color:var(--text)}
+.economyAnswer .gapCaveat{border-inline-start:2px solid var(--green);padding-inline-start:12px}
+.gapSegments span,.economyAnswer small{font-size:13px}
+.economyAnswer details,.economyAnswer .chartDesk{margin-top:12px}
+.economyAnswer>details>summary,.annualCheck>details>summary,.cmp .economyAnswer a{min-height:44px;padding-block:10px;cursor:pointer;color:var(--green);text-underline-offset:3px}
+.cmp .economyAnswer a{display:inline-block;text-decoration:underline}
+.studyGuide .economyAnswer .labTable table{max-width:none;table-layout:auto}
+.studyGuide .economyAnswer .labTable :is(td,th){white-space:nowrap;text-align:right;font-size:13px}
+.cmp .economyAnswer{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.cmp .economyAnswer h3{font-size:18px}
+.cmp .economyAnswer p{font-size:13px}
+
+/* Keep the observations and their sensitivity check in reading order. */
+.annualStudy{padding-bottom:18px;margin-bottom:12px;border-bottom:1px solid var(--border)}
+.annualStudy .finding41 .insightStamp{color:var(--muted);font-weight:500}
+.annualStudy .finding41 .summaryText h3{
+  font:680 clamp(22px,2.45cqi,32px)/1.38 var(--title);color:var(--ink);text-wrap:balance;margin:8px 0
+}
+.annualStudy .summaryText h3 strong{font-weight:inherit;color:var(--green)}
+.annualStudy .finding41 .summaryText p{
+  font:450 clamp(15px,1.42cqi,18px)/1.65 var(--reading);text-wrap:pretty;margin-block:4px
+}
+.annualStudy .annualEvidence{margin-block:16px 12px}
+.annualStudy .annualEvidence caption,.annualStudy .gapControls h4{
+  color:var(--ink);font:650 17px/1.5 var(--title);padding:0 0 8px;margin:0
+}
+.economyResult .annualStudy .annualEvidence table{max-width:none}
+.economyResult .annualStudy .annualEvidence :is(th,td){text-align:end;padding:9px 8px;vertical-align:middle}
+.economyResult .annualStudy .annualEvidence th:first-child{text-align:start}
+.annualStudy .annualEvidence thead th{color:var(--muted);background:var(--surface-muted);font-weight:550}
+.annualStudy .annualEvidence tbody th{color:var(--ink);background:transparent}
+.annualStudy .annualEvidence .gapHistory :is(th,td){color:var(--green);background:var(--selected)}
+.annualStudy .finding41 .saveFinding{min-height:44px;color:var(--green);margin-inline-end:12px}
+.annualStudy[data-paired] .annualCheck{margin-top:18px;border-top:1px solid var(--border);padding-top:16px}
+.annualCheck>h4{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;color:var(--green);font:700 13px/1.6 var(--title);margin:0 0 8px}
+.annualCheck>h4 span{color:var(--muted);font-weight:500}
+.annualCheck>strong{display:block;color:var(--ink);font:650 clamp(17px,1.75cqi,22px)/1.5 var(--title)}
+.annualStudy .annualCheck p{font-size:15px;text-wrap:pretty}
+.annualStudy .annualCheck .gapCaveat{margin-block:12px}
+.annualCheck .gapSplit{margin-top:16px;padding-top:12px;border-top:1px solid var(--border)}
+.annualCheck .gapControls,.annualCheck .gapControls label{
+  display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap
+}
+.annualStudy .gapControls h4{padding:0}
+.annualCheck .gapControls label{font-size:13px;color:var(--muted)}
+.studyGuide .annualCheck .gapControls select{width:auto;min-height:44px;font-size:15px;color:var(--ink);background-color:var(--surface);border-color:var(--border)}
+.annualCheck .gapSegments{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-block:12px;padding:12px 0;
+  background:var(--surface-muted)
+}
+.annualCheck .gapSegments>div{display:grid;align-content:start;gap:4px;padding-inline:14px}
+.annualCheck .gapSegments>div+div{border-inline-start:1px solid var(--border)}
+.annualCheck .gapSegments strong{font:650 16px/1.5 var(--title);color:var(--green);text-wrap:pretty}
+.annualCheck .gapSegments span{text-wrap:pretty}
+.annualCheck small,.economyResult .economyAnswer>small{display:block;color:var(--muted)}
+@container annual (min-width:880px){
+  .annualStudy[data-paired]{--space:clamp(20px,2.4cqi,36px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space)}
+  .annualStudy[data-paired] .annualCheck{margin:0;padding:0 0 0 var(--space);border:0;border-inline-start:1px solid var(--border)}
+}
+@container annual (max-width:520px){
+  .annualStudy .summaryText h3 strong{display:block}
+  .annualStudy .finding41 .insightStamp{font-size:12px;gap:3px 8px}
+  .annualStudy .finding41 .summaryText h3{font-size:21px}
+  .economyResult .annualStudy .annualEvidence :is(th,td){font-size:13px;padding:8px 3px}
+  .annualStudy .annualEvidence th small{font-size:12px;display:block}
+  .annualCheck .gapControls label{flex:1 1 100%}
+  .annualCheck .gapSegments>div{padding-inline:9px}
+  .annualCheck .gapSegments strong{font-size:15px}
+}
+@container annual (max-width:359px){
+  .annualCheck .gapSegments{grid-template-columns:minmax(0,1fr);padding:0}
+  .annualCheck .gapSegments>div{padding:10px 12px;grid-template-columns:auto 1fr;align-items:baseline;gap:2px 10px}
+  .annualCheck .gapSegments>div+div{border:0;border-top:1px solid var(--border)}
+  .annualCheck .gapSegments strong{text-align:end}
+  .annualCheck .gapSegments span{grid-column:1/-1}
+}

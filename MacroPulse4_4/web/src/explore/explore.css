@@ -1,0 +1,127 @@
+/* Explore one series over time, with the selected dates shared by the chart and ranking. */
+.app[data-page=overview] .countryBar{padding-block:13px}
+.app[data-page=overview] h1 button{font-size:25px}
+.app[data-page=overview] h1 .flag{width:31px}
+.app .dataModes.exploreLinks{margin:0 auto 0 6px;border:0;border-left:1px solid var(--border);padding-left:10px;gap:2px}
+.app .dataModes.exploreLinks button{border:0;border-radius:7px;font-size:13px;min-height:34px}
+.app[data-page=overview] .catalogBar{margin-bottom:16px}
+.charts .chartSlot{display:flex;align-items:center;gap:6px}
+.chartCompareActions .useDates{background:#a2ecd7;color:#102742;border-color:transparent}
+.charts:not(:has(.periodCard)){grid-template-columns:1fr}
+.app .charts:not(:has(.periodCard)) .lead{min-height:0;padding:20px;gap:6px}
+.app .charts .pickRange{color:#e1edf8}
+.app .charts .pickRange:hover{background:#29475f}
+.app .charts .lead:has(.dateBand) .pickRange{color:#a1f2dc}
+.periodCard{display:flex;flex-direction:column;gap:11px;min-width:0;padding:18px 20px;border:1px solid var(--border);
+  background:var(--surface);border-radius:var(--panel-radius);font-variant-numeric:tabular-nums;justify-content:space-between}
+.periodCard h2,.peerTable h2,.otherMeasures h2{font-size:19px;letter-spacing:-.02em}
+.periodCard .between button{color:var(--green);font-size:13px;gap:5px;margin:-7px 0;min-height:34px}
+.periodCard .between button:hover{text-decoration:underline}
+.periodCard select{width:100%;min-width:0;border-radius:var(--control-radius);font:inherit;font-size:14px;
+  background:var(--surface);color:var(--text);border:1px solid var(--border);height:40px;padding:0 8px;cursor:pointer}
+.dateBounds label select{padding:0;border:0;border-bottom:1px solid var(--border);background-color:transparent;
+  height:34px;font-weight:620;color:var(--green);border-radius:0}
+.periodCard select:hover{border-color:var(--green)}
+.dateBounds{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;color:var(--muted)}
+.dateBounds label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;font-size:12px;font-weight:550}
+.dateBounds b{font-size:17px;font-weight:660;color:var(--text);overflow-wrap:anywhere}
+.intervalDiff{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:13px;justify-content:space-between}
+.intervalDiff strong{font-size:29px;letter-spacing:-.04em;font-weight:680;line-height:1.28}
+.intervalDiff small{color:inherit;font-size:14px;letter-spacing:normal}
+.periodCard .intervalDiff>.rawDelta{font-size:12px;overflow-wrap:anywhere}
+.moveSummary{display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px;margin-bottom:10px;color:var(--muted)}
+.moveSummary span:first-child{margin-right:auto}
+.rangeContext{padding-block:11px;border-block:1px solid var(--border);font-size:13px}
+.rangeContext>.between{flex-wrap:wrap;gap:3px 10px}
+.rangeContext b{font-weight:620}
+.rangeContext .between b{color:var(--green);font-size:13px}
+.historyScale{position:relative;background:var(--border);height:5px;border-radius:3px;margin:21px 6px 14px}
+.historyScale i{position:absolute;top:50%;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:var(--green);
+  border:3px solid var(--surface);box-shadow:0 0 0 1px var(--green)}
+.historyExtremes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;color:var(--muted);font-size:12px;margin-top:11px}
+.historyExtremes span{text-align:center;overflow-wrap:anywhere}
+.historyExtremes span:first-child{text-align:left}
+.historyExtremes span:last-child{text-align:right}
+.historyExtremes b{display:block;color:var(--text);font-size:14px;margin-top:3px}
+.periodCard small{display:block}
+.periodCard .intervalDiff strong small{display:inline;margin-left:3px}
+.periodCard .intervalDiff>small{flex-basis:100%;text-align:right}
+.rangeContext>small,.pairExplore small{margin-top:7px}
+.pairExplore label{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
+.pairExplore>div{display:flex;gap:8px}
+.pairExplore a{border-radius:var(--control-radius);background:var(--green);color:var(--surface);font-size:13px;
+  font-weight:630;padding:0 12px;gap:5px;flex-shrink:0;min-height:40px}
+.pairExplore a:hover{filter:brightness(1.12)}
+.peerTable .sectionHeading{flex-wrap:wrap;margin:24px 0 12px}
+.peerTable .rankActions{gap:8px}
+.rankMode{display:flex;gap:2px;padding:3px;border-radius:9px;background:var(--surface);border:1px solid var(--border)}
+.rankMode button{padding:0 12px;font-weight:600;font-size:13px;border-radius:6px;color:var(--muted);height:31px}
+.rankMode button:hover{background:var(--hover)}
+.rankMode button[aria-pressed=true]{background:var(--selected);color:var(--green)}
+.peerTable .row{grid-template-columns:1.1fr 1.6fr 1fr .8fr 16px;gap:16px;overflow-wrap:anywhere}
+.peerTable .rowValue{min-width:0}
+.peerTable .rowValue .bar{width:auto;flex:1}
+.peerTable .rowValue[data-direction] .bar i{background:currentColor}
+.peerTable .row.columns{background:var(--surface-muted)}
+.peerTable .row{border-color:var(--border)}
+.otherMeasures{margin-top:26px}
+.otherMeasures .tiles{margin-top:14px}
+.otherMeasures .tile{--metric-readable:color-mix(in oklab,var(--ink) 76%,#071c2c);min-width:0}
+@media(min-width:901px){
+  .otherMeasures .tiles{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto}
+  .otherMeasures .tileDetail{grid-template-columns:minmax(0,auto) minmax(0,1fr);overflow-wrap:anywhere}
+  .otherMeasures .tileMeta{flex-wrap:wrap}
+}
+@media(max-width:1200px){
+  .periodCard{padding:17px 16px}
+  .pairExplore a{padding-inline:9px}
+  .pairExplore a svg:first-child{display:none}
+}
+@media(max-width:900px){
+  .app[data-page=overview] .countryBar{flex-wrap:wrap;row-gap:1px}
+  .app .dataModes.exploreLinks{display:flex;order:3;flex-basis:100%;margin:0;border:0;padding:0;gap:16px}
+  .app .dataModes.exploreLinks button{min-height:38px;padding-inline:0;color:var(--green)}
+  .periodCard{gap:13px}
+}
+@media(max-width:1100px){
+  .app[data-page=overview] header .crumb{display:flex}
+}
+@media(max-width:710px){
+  .app[data-page=overview] header .headerHome{display:none}
+  .app[data-page=overview] header .crumb{border:0;padding:0;font-size:clamp(12px,3.6vw,14px)}
+  .app[data-page=overview] .countryBar{padding-block:6px}
+  .app[data-page=overview] h1 button{font-size:clamp(17px,5vw,22px)}
+  .app[data-page=overview] .catalogBar{margin-bottom:6px}
+  .peerTable .row{grid-template-columns:minmax(0,1.2fr) 1fr 1fr;gap:8px;padding-inline:11px}
+  .peerTable .sectionHeading{margin-top:17px}
+  .peerTable .rankActions{width:100%;justify-content:flex-start}
+  .peerTable .rankActions .compareLink{order:1;margin-left:auto}
+  .peerTable .rankMode button{padding-inline:8px}
+  .peerTable .sort{background:none;border:0;padding:4px;gap:4px}
+  .peerTable .rowName{min-width:0}
+  .peerTable .rowValue{text-align:right;justify-content:flex-end}
+  .peerTable .row.columns span:nth-child(2){text-align:right}
+  .periodCard select{font-size:16px}
+}
+@media(max-width:590px){
+  .app[data-page=overview] .catalogBar .metricStrip{display:flex;padding:2px}
+  .app[data-page=overview] .metricQuick :is(.metricTitle,small){display:none}
+  .app[data-page=overview] .metricQuick .shortMetric{display:inline}
+  .app[data-page=overview] .metricQuick button{white-space:nowrap;padding-inline:3px}
+  .charts .pickRange{display:none}
+  .dateBounds{gap:6px}
+  .dateBounds b{font-size:16px}
+}
+@media(pointer:coarse){
+  .charts .pickRange{min-height:40px}
+  .periodCard select,.pairExplore a,.rankMode button,.peerTable .rankActions button,.periodCard .between button{min-height:44px}
+}
+
+.refSeries{margin:12px 0;padding:13px 16px;border:1px solid var(--border);border-left:3px solid var(--green);border-radius:5px;background:var(--surface);color:var(--ink);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.refSeries>div{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.refSeries strong{margin-right:auto}
+.refSeries select{min-height:38px;max-width:100%;padding:5px 26px 5px 9px}
+.refSeries b{font-size:19px;font-variant-numeric:tabular-nums}
+.refSeries a{color:var(--green);text-decoration:underline;text-underline-offset:3px}
+.refSeries p,.refSeries small{margin:4px 0 0;font-size:13px;line-height:1.6;color:var(--muted)}
+.macroBoard .refSeries{padding:9px 10px}

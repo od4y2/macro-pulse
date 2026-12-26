@@ -1,0 +1,171 @@
+/* Workspace navigation and shared actions */
+:root{--control-radius:8px;--panel-radius:11px;--control-height:38px}
+.app :is(aside,dialog.nav) nav{padding-top:18px}
+.app nav>h4{margin-bottom:7px;font-weight:550;letter-spacing:.065em}
+.app nav>button+h4{margin-top:22px}
+.app nav>button:is([data-view],[data-shortcut]){min-height:40px;font-size:14px;margin-bottom:2px;color:var(--muted)}
+.app nav>button:is([data-view],[data-shortcut]):hover{color:var(--text);background:var(--hover)}
+.app nav>button:is([data-view],[data-shortcut])[aria-current=page]{box-shadow:none;background:var(--selected);color:var(--green);font-weight:680}
+.app nav>button:is([data-view],[data-shortcut])[aria-current=page] svg{stroke-width:2.35}
+.app nav>button:is([data-view],[data-shortcut])[aria-current=page]::after{content:"";width:6px;height:6px;margin-left:auto;border-radius:50%;background:currentColor}
+.app nav .divider{margin:18px 10px 10px}
+.app nav>button:has(.flag){font-size:13px;margin-bottom:0;min-height:36px}
+.app :is(.railFoot button,nav>button:has(.flag)){color:var(--text)}
+.app .railFoot button{margin:0;padding-top:12px}
+.app .railFoot small{font-size:11.5px}
+.app .icon:hover{background:var(--hover);color:var(--text)}
+.app header button.search{color:var(--muted)}
+.app header button.search kbd{margin-left:auto;white-space:nowrap}
+.app header button.search:hover{color:var(--text);border-color:var(--muted)}
+@media(min-width:1001px){
+  .app header button.search{min-width:clamp(280px,25vw,420px);justify-content:flex-start}
+}
+@media(min-width:1101px){
+  .app main>header{height:59px}
+  .app aside>.brand img{width:161px}
+  .app header .icon{width:36px;height:36px}
+}
+.app button:not(:disabled):active,.app a:active{opacity:.8}
+.app .jResearchLinks{gap:6px 20px;margin:12px 0 18px;font-size:13px}
+.app .jResearchLinks .startPref{margin-right:auto;min-height:34px}
+.app .jResearchLinks a{min-height:34px}
+.app .batchSummary .outdated{color:var(--warning-text)}
+.app .batchTools button{color:var(--green)}
+.app .batchTools button:hover{background:var(--hover)}
+.app .countryName h1 button{padding:3px 5px;margin-inline-start:-5px;border-radius:var(--control-radius)}
+.app .countryName h1 button:hover{background:var(--hover)}
+.app .countryName h1 button svg{color:var(--muted)}
+.countryBar .actions .saveMetric{color:var(--green)}
+.countryBar .actions .saveMetric[data-saved=true]{background:var(--selected);border-color:transparent}
+.app .canvas>.catalogBar:has(>.copy){padding-top:16px}
+.app[data-page=comparison] .catalogBar .batchTools{margin-left:auto}
+.app .catalogBar>.copy{flex:none;color:var(--green)}
+.app .canvas>.notice:first-child{margin-top:14px}
+@media(max-width:1100px){
+  .app[data-page=comparison] header h1.crumb{display:flex}
+}
+@media(max-width:710px){
+  .app[data-page=comparison] .heading .headerHome{display:none}
+  .app[data-page=comparison] header h1.crumb{padding:0;border:0;height:auto;line-height:1.2;font-size:clamp(12px,3.8vw,14px)}
+  .app .canvas>.catalogBar:has(>.copy){padding-top:10px}
+}
+@media(pointer:coarse){
+  .app .catalogBar>.copy,.app .catalogBar .batchTools button{min-width:44px;min-height:44px}
+}
+@container (max-width:380px){
+  .app .catalogBar:has(>.copy) .batchSummary{display:grid;gap:0;line-height:1.35}
+  .app .catalogBar:has(>.copy) .batchSummary time{padding-left:0;border:0}
+  .app[data-page=comparison] .catalogBar .batchSummary time{display:none}
+}
+@container (max-width:330px){
+  .app[data-page=comparison] .catalogBar .batchTools .batchSummary{display:none}
+}
+.phoneBar{display:none}
+@media(max-width:710px){
+  html:has(.phoneBar){scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  .saveMetric span{display:none}
+  .countryBar .actions .saveMetric{width:35px;padding:0}
+  .app>main{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
+  .phoneBar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;inset:auto 0 0;
+    border-top:1px solid var(--border);background:var(--surface);z-index:4;padding:0 4px env(safe-area-inset-bottom);
+    box-shadow:0 -4px 14px #112a3b06}
+  .phoneBar button{flex-direction:column;min-height:58px;gap:3px;font-size:12px;color:var(--muted);font-weight:520}
+  .phoneBar button[aria-current]{color:var(--green);font-weight:700}
+  .phoneBar button[aria-current] svg{stroke-width:2.4}
+  .phoneBar button:hover{background:var(--surface-muted)}
+  .app>.toast{bottom:calc(68px + env(safe-area-inset-bottom))}
+  .app main:has(:is(input:not([type=range],[type=checkbox],[type=radio]),textarea):focus)~.phoneBar{display:none}
+  html:lang(en) .app .countryName h1 button{font-size:clamp(17px,5.2vw,24px);gap:5px;padding-right:0}
+  .app .headerTools .preferences button{min-width:32px}
+  .app .heading .mobile.brand img{max-width:100%}
+  .app .headerTools button.search{width:36px;height:36px}
+  .app .jResearchLinks{justify-content:start;gap:2px 14px}
+}
+@media(pointer:coarse){
+  .app :is(.scope button,.interval button,.sort,.secondary,.railFoot button,nav>button:is([data-view],[data-shortcut]),.seriesTools button){min-height:40px}
+  .app .headerTools .preferences{--control-height:40px}
+  .app .charts .leadTop .interval button{min-height:35px}
+  .app .headerTools .languageSwitch button{height:auto}
+  .app .leadFoot{height:auto;min-height:46px}
+}
+
+@media(max-width:359px){
+  html:lang(en) .app .countryName .flag{display:none}
+}
+@media(max-width:480px) and (max-height:680px){
+  .app[data-page=overview] .charts .lead{min-height:365px;padding-top:8px}
+  .app[data-page=overview] .charts .lead h2{margin-top:4px;font-size:17px}
+  .app[data-page=overview] .charts .reading{margin-block:4px}
+  .app[data-page=overview] .charts .leadFoot{margin-top:4px}
+  .app[data-page=overview] .charts .plot{min-height:178px}
+}
+
+/* Navigation search */
+dialog.search{width:min(555px,94vw)}
+dialog:is(.search,.country){height:fit-content;max-height:94dvh;margin:clamp(3dvh,calc(24dvh - 95px),120px) auto auto}
+dialog:is(.search,.country) .dialogContent{height:auto;max-height:82dvh}
+.app :is(aside,dialog.nav) nav{flex-shrink:0}
+.app aside>.brand{height:59px}
+@media(min-width:1101px) and (max-height:960px){
+  .app nav>button+h4{margin-top:14px}
+  .app nav>button:is([data-view],[data-shortcut]){min-height:37px}
+  .app nav>button:has(.flag){min-height:34px}
+  .app nav .divider{margin:10px}
+  .app nav .between{margin-bottom:3px}
+}
+dialog:is(.search,.country) .panelHead{padding-block:17px 12px}
+dialog:is(.search,.country) h2{font-size:18px}
+.picker .input{margin-bottom:8px;color:var(--muted);border-color:var(--border);background:var(--surface-muted)}
+.picker .input:focus-within{border-color:var(--green);background:var(--surface)}
+.picker .input input{color:var(--text);font-size:15px}
+.picker .results{overscroll-behavior:contain;max-height:min(52dvh,460px)}
+.picker .results button{min-height:43px;padding-block:8px;overflow-wrap:anywhere}
+.picker .results h4{letter-spacing:.03em;font-size:12px}
+.picker .results small{max-width:42%;flex-shrink:0;text-align:right;font-weight:450}
+.picker .results small b{font-size:13px;color:var(--text);font-weight:620}
+.picker .results small time{display:block;font-size:11.5px}
+.picker .results .lucide-corner-down-left{margin-left:auto;color:var(--muted)}
+.picker .results button:focus-visible{background:var(--hover);outline:2px solid var(--green)}
+.pickerKeys{display:flex;align-items:center;color:var(--muted);font-size:12px;gap:6px;border-top:1px solid var(--border);
+  padding:12px 5px 0;margin-top:6px}
+.pickerKeys kbd{margin:0;background:var(--surface-muted)}
+.pickerKeys kbd:nth-child(n+3){margin-inline-start:10px}
+@media(max-width:540px),(pointer:coarse){
+  .pickerKeys{display:none}
+  .picker .input input{font-size:16px}
+  .picker{padding-inline:9px}
+  .picker .results button{gap:7px;padding-inline:8px;font-size:13px;min-height:46px}
+  dialog:is(.search,.country) .panelHead{padding-block:10px}
+  .picker .results{max-height:min(58dvh,calc(100dvh - 150px))}
+}
+
+/* Country and comparison */
+.tileSource{justify-self:end;font-weight:550}
+.rankActions,.rankNote{display:flex;align-items:center;gap:10px}
+.rankActions{flex-wrap:wrap}
+.rankActions button{height:36px;font-size:13px}
+.rankActions .compareLink{color:var(--green)}
+.rankNote{margin:-2px 0 16px;flex-wrap:wrap;gap:4px 9px;font-size:13px;color:var(--muted)}
+.rankNote strong{color:var(--green);font-weight:640}
+.rankNote img{width:18px}
+@media(max-width:610px){
+  .comparison .sectionHeading{flex-wrap:wrap;margin-bottom:12px}
+  .rankActions{width:100%;justify-content:space-between}
+  .rankNote{font-size:12px}
+  .rankActions button{height:39px}
+}
+
+/* Keep the primary chart and its controls above the persistent phone bar. */
+@media(max-width:480px) and (max-height:710px){
+  .app[data-page=overview] .catalogBar .metricStrip{display:flex;padding:2px}
+  .app[data-page=overview] .metricQuick :is(.metricTitle,small){display:none}
+  .app[data-page=overview] .metricQuick .shortMetric{display:inline}
+  .app[data-page=overview] .metricQuick button{min-height:40px;white-space:nowrap;padding-inline:3px}
+  .app[data-page=overview] .countryBar{min-height:44px;padding-block:2px}
+  .app[data-page=overview] .charts .lead{min-height:354px}
+  .app[data-page=overview] .charts .leadFoot{min-height:42px;height:auto}
+  .phoneBar button{min-height:52px}
+}
+
+.deskBody .deskCountries .deskLink{flex:1;justify-content:flex-start;min-width:44px;min-height:44px}
+.deskBody .deskCountries .deskButton{min-width:44px;min-height:44px}

@@ -18,7 +18,8 @@ from macropulse.metrics.transforms import SeriesPoint
 def annual(values: dict[int, float | None]) -> list[SeriesPoint]:
     return [
         SeriesPoint(
-            period=date(y, 1, 1), value=v,
+            period=date(y, 1, 1),
+            value=v,
             missing_reason=None if v is not None else "not_available",
         )
         for y, v in values.items()
@@ -31,7 +32,8 @@ def monthly(spec: dict[str, float | None]) -> list[SeriesPoint]:
         y, m = key.split("-")
         out.append(
             SeriesPoint(
-                period=date(int(y), int(m), 1), value=v,
+                period=date(int(y), int(m), 1),
+                value=v,
                 missing_reason=None if v is not None else "not_available",
             )
         )
@@ -142,7 +144,9 @@ def test_input_periods_lineage_chronological():
     series = annual({2021: 1.0, 2022: 2.0, 2023: 3.0})
     out = standardize_series(series, 3, "higher_is_better", "annual")
     assert out[2].input_periods == (
-        date(2021, 1, 1), date(2022, 1, 1), date(2023, 1, 1),
+        date(2021, 1, 1),
+        date(2022, 1, 1),
+        date(2023, 1, 1),
     )
 
 

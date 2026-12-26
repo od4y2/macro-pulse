@@ -1,3 +1,4 @@
 # Streamlit Community Cloud installs runtime dependencies from pyproject.toml.
 # Install the local package in editable mode so app updates use the checked-out source.
+# macropulse 0.1.11
 -e .

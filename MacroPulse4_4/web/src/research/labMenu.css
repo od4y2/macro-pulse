@@ -1,0 +1,43 @@
+.app[data-research-nav] main>header{position:sticky;top:0;z-index:3}
+html:has(.app[data-research-nav]){scroll-padding-top:65px}
+.app[data-research-nav] header button.search{min-width:36px;width:36px;height:36px;padding:0;justify-content:center;background:transparent;border:0}
+.app[data-research-nav] header button.search :is(span,kbd){display:none}
+.app[data-research-nav] header .headerTools{gap:12px}
+.app[data-research-nav] .labJournal{font-size:13px;font-weight:600;color:var(--muted)}
+.labMenu{display:flex;gap:clamp(18px,2vw,36px);align-items:stretch;height:100%}
+.labMenu :is(button,a){font-size:14px;color:var(--muted);border-bottom:2px solid transparent;font-weight:570}
+.labMenu :is(button,a):hover,.app .labJournal:hover{color:var(--green)}
+.labMenu button[aria-pressed=true]{border-color:var(--green);color:var(--green);font-weight:680}
+@media(max-width:1240px){
+  .app[data-research-nav] .labJournal{display:none}
+}
+@media(max-width:1100px){
+  .app[data-research-nav] .heading .headerHome{min-width:38px;min-height:40px}
+  .app[data-research-nav] .heading .headerHome svg{display:none}
+  .app[data-research-nav] .heading .crumb{display:flex;border:0;padding:0}
+  .app[data-research-nav] header .headerTools{gap:4px}
+  .app[data-research-nav] .heading{gap:5px}
+}
+@media(max-width:790px){
+  html:has(.app[data-research-nav]){scroll-padding-top:106px}
+  .app[data-research-nav] main>header{height:auto;padding:6px var(--gutter) 0;flex-wrap:wrap;gap:3px}
+  .labMenu{order:2;width:100%;justify-content:space-between;height:auto;gap:5px}
+  .labMenu :is(button,a){font-size:13px;min-height:40px}
+}
+@media(max-width:400px){
+  .labMenu button,.labMenu a{font-size:12px}
+  html:lang(en):has(.app[data-research-nav]){scroll-padding-top:150px}
+  html:lang(en) .labMenu{display:grid;grid-template-columns:1fr 1fr;gap:0 15px}
+  .app[data-research-nav] .heading .crumb{font-size:14px}
+  .app[data-research-nav] .headerTools button.search{width:28px;min-width:28px}
+}
+@media(pointer:coarse){.labMenu :is(a,button){min-height:44px}}
+@media(max-width:380px){
+  .app[data-research-nav] .heading .headerHome{display:none}
+}
+@media(max-width:360px){
+  html:lang(en) .app[data-research-nav] .heading .crumb{min-width:0;font-size:12px}
+}
+.labReturn{display:inline-flex;align-items:center;gap:7px;width:fit-content;min-height:44px;font-size:14px;font-weight:620;color:var(--green)}
+.labReturn:hover{text-decoration:underline;text-underline-offset:4px}
+.app .sourceTools:has(.labReturn){max-width:1120px;margin:4px auto 6px}

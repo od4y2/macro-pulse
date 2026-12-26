@@ -1,59 +1,43 @@
-"""Shared pytest fixtures: a dedicated test database on the local Postgres."""
+"""Shared fixtures. PostgreSQL integration runs never use application databases."""
 
 from __future__ import annotations
 
-import os
-
 import pytest
-from sqlalchemy import create_engine, text
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import sessionmaker
-
-from macropulse.db.base import database_url
-from macropulse.db.models import Base
-
-TEST_DB_URL = os.environ.get(
-    "MACROPULSE_TEST_DB_URL",
-    database_url().rsplit("/", 1)[0] + "/macropulse_test",
-)
+from disposable_postgres import disposable_databases
+from sqlalchemy.orm import Session
 
 
-def db_available() -> bool:
-    try:
-        engine = create_engine(TEST_DB_URL.rsplit("/", 1)[0] + "/postgres", future=True)
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        engine.dispose()
-        return True
-    except (OSError, SQLAlchemyError):
-        return False
+def pytest_addoption(parser):
+    parser.addoption(
+        "--postgres",
+        action="store_true",
+        help="Run integration tests on a fresh local Docker postgres:16-alpine container.",
+    )
+
+
+@pytest.fixture(scope="session")
+def postgres_engines(pytestconfig):
+    if not pytestconfig.getoption("--postgres"):
+        pytest.skip("use --postgres to run with disposable Docker PostgreSQL")
+    with disposable_databases() as engines:
+        yield engines
 
 
 @pytest.fixture()
-def session():
-    """A session bound to a freshly recreated macropulse_test database.
-
-    Skips the test when PostgreSQL is unreachable so unit tests stay
-    runnable without Docker.
-    """
-    if not db_available():
-        pytest.skip("PostgreSQL not reachable")
-
-    admin = create_engine(TEST_DB_URL.rsplit("/", 1)[0] + "/postgres", future=True)
-    with admin.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        conn.execute(text("DROP DATABASE IF EXISTS macropulse_test"))
-        conn.execute(text("CREATE DATABASE macropulse_test"))
-    admin.dispose()
-
-    engine = create_engine(TEST_DB_URL, future=True)
-    Base.metadata.create_all(engine)
-    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
-    s = factory()
-    try:
-        yield s
-    finally:
-        s.close()
-        engine.dispose()
+def session(postgres_engines):
+    """Isolate tests even when the application commits or rolls back internally."""
+    with postgres_engines["test_main"].connect() as connection:
+        outer = connection.begin()
+        try:
+            with Session(
+                bind=connection,
+                join_transaction_mode="create_savepoint",
+                autoflush=False,
+                expire_on_commit=False,
+            ) as db:
+                yield db
+        finally:
+            outer.rollback()
 
 
 @pytest.fixture()

@@ -151,7 +151,7 @@ def _port_open(host: str, port: int) -> bool:
 
 def _is_our_service(port: int) -> bool:
     """Identity probe: True only when ``/health`` answers with THIS
-    service's JSON (HTTP 200, object with a ``status`` key).
+    service's JSON (HTTP 200, expected status and data mode).
 
     Any other responder - a platform proxy answering 502, an unrelated
     app, a timeout - counts as foreign: the port is occupied, but not
@@ -175,7 +175,10 @@ def _is_our_service(port: int) -> bool:
     return (
         response.status_code == 200
         and isinstance(payload, dict)
-        and "status" in payload
+        and (payload.get("status"), payload.get("data_mode")) in (
+            ("ok", "database"),
+            ("degraded", "database-unreachable"),
+        )
     )
 
 
@@ -285,7 +288,6 @@ def boot() -> bool:
             # check); if nothing is listening, the sidebar health
             # panel states it - no silent retry piles.
             _booted = True
-        return (
-            SERVICE_PORT_ACTUAL is not None
-            and _port_open(SERVICE_HOST, SERVICE_PORT_ACTUAL)
+        return SERVICE_PORT_ACTUAL is not None and _port_open(
+            SERVICE_HOST, SERVICE_PORT_ACTUAL
         )

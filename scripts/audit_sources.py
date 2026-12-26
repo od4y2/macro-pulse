@@ -53,14 +53,21 @@ def main() -> int:
     print(f"probe country: {PROBE_COUNTRY}")
     print(f"fred live mode: {fred.live}")
     for ind in CATALOG:
-        for role, ref in (("primary", ind.primary_source), ("fallback", ind.fallback_source)):
+        for role, ref in (
+            ("primary", ind.primary_source),
+            ("fallback", ind.fallback_source),
+        ):
             if ref is None:
                 continue
             try:
                 if ref.system == "world_bank":
-                    series = wb.fetch_indicator(ref.code, PROBE_COUNTRY, start_year=2020)
+                    series = wb.fetch_indicator(
+                        ref.code, PROBE_COUNTRY, start_year=2020
+                    )
                 elif ref.system == "ilostat":
-                    series = ilo.fetch_dataflow(ref.code, PROBE_COUNTRY, start_year=2020)
+                    series = ilo.fetch_dataflow(
+                        ref.code, PROBE_COUNTRY, start_year=2020
+                    )
                 elif ref.system == "fred":
                     if not fred.live:
                         print(

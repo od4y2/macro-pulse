@@ -1,0 +1,188 @@
+.laborFigureFrame{container:labor-figure / inline-size;min-width:0}
+.laborFigure{
+  --labor-ink:var(--ink);
+  --labor-muted:var(--muted);
+  --labor-grid:var(--border);
+  --labor-green:var(--green);
+  display:grid;
+  gap:14px;
+  min-width:0;
+  width:100%;
+  margin:0;
+  color:var(--labor-ink);
+  background:var(--surface);
+  font-variant-numeric:tabular-nums lining-nums;
+}
+.laborFigureCaption{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:12px;
+}
+.laborFigureCaptionLabel,
+.laborFigureScaleNote{
+  color:var(--labor-muted);
+  font-size:12px;
+  line-height:1.35;
+}
+.laborFigureCaptionLabel{display:block;margin-bottom:4px}
+.laborFigureScaleNote{text-align:end}
+.laborFigureScaleNote>span::before{content:" · "}
+.laborFigureCaption:has(.laborScale){align-items:center}
+.laborScale{
+  min-height:44px;border:1px solid var(--labor-grid);border-radius:8px;flex:none;
+  font-weight:500;font-size:12px;padding:0 9px;color:var(--labor-green)
+}
+.laborScale[aria-pressed=true]{color:#102742;background:var(--labor-green)}
+.laborFigureSource{margin-right:auto;color:var(--labor-muted)}
+.laborFigureSource+label{margin-right:8px}
+.laborFigureYears{
+  white-space:nowrap;
+  font-size:clamp(17px,2.25vw,20px);
+  font-weight:700;
+  line-height:1.15;
+  letter-spacing:-.025em;
+}
+.laborFigureYears b{color:var(--labor-muted);font-weight:450}
+.laborFigureBands{display:grid;border-block:1px solid var(--labor-grid)}
+.laborFigureBand{
+  --labor-series:var(--sign,var(--labor-ink));
+  display:grid;
+  grid-template-columns:minmax(108px,26%) minmax(0,1fr);
+  align-items:center;
+  min-width:0;
+  gap:8px 17px;
+  min-height:108px;
+}
+.laborFigureBand+.laborFigureBand{border-top:1px solid var(--labor-grid)}
+.laborFigureBandLabel{color:var(--labor-series);min-width:0}
+.laborFigureSeries{
+  display:block;
+  color:var(--labor-ink);
+  margin-bottom:5px;
+  font-size:13px;
+  font-weight:500;
+  line-height:1.3;
+}
+.laborFigureChange{
+  display:block;
+  white-space:nowrap;
+  font-family:var(--digits);
+  font-size:19px;
+  font-weight:500;
+  line-height:1.2;
+  letter-spacing:0;
+}
+.laborFigureChange small{font-size:11px;font-weight:500;letter-spacing:0}
+.laborFigureTrack{min-width:0;padding-inline-end:46px}
+.laborFigureGraph{position:relative;height:70px}
+.laborFigureReserved{
+  display:grid;
+  place-items:center;
+  border-block:1px dashed var(--labor-grid);
+  box-sizing:border-box;
+  color:var(--labor-muted);
+  font-size:12px;
+}
+.laborFigureTick{
+  position:absolute;
+  inset-inline:0;
+  border-top:1px solid var(--labor-grid);
+}
+.laborFigureTick:nth-child(2){border-top-style:solid}
+.laborFigureTick span{
+  position:absolute;
+  inset-inline-start:calc(100% + 7px);
+  transform:translateY(-50%);
+  color:var(--labor-muted);
+  font:11px/1 var(--digits);
+  white-space:nowrap;
+}
+.laborFigureLine{
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  overflow:visible;
+  fill:none;
+  stroke:var(--labor-series);
+  stroke-width:2;
+}
+.laborFigurePoint{
+  position:absolute;
+  width:10px;
+  height:10px;
+  transform:translate(-50%,-50%);
+  border:1.8px solid var(--labor-series);
+  border-radius:50%;
+  box-sizing:border-box;
+  background:var(--surface);
+}
+.laborFigurePoint:last-child{background:var(--labor-series)}
+.laborFigureValue{
+  position:absolute;
+  inset-inline-start:50%;
+  top:-4px;
+  transform:translate(-50%,-100%);
+  white-space:nowrap;
+  color:var(--labor-ink);
+  font:500 clamp(14px,2.3vw,18px)/1 var(--digits);
+  letter-spacing:0;
+  background:var(--surface);padding-inline:3px;
+}
+.laborFigureValue[data-below=true]{top:12px;transform:translateX(-50%)}
+.laborFigureValue small{font-size:.72em;margin-inline-start:2px}
+.laborFigureUnavailable{min-height:138px;margin:0;display:grid;place-items:center;color:var(--labor-muted)}
+.laborFigureControl{display:grid;gap:0}
+.laborFigureControlLabel{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  font-size:12px;
+  line-height:1.35;
+}
+.laborFigureControlLabel output{white-space:nowrap;color:var(--labor-green);font:600 13px/1.35 var(--digits)}
+.laborFigure .laborFigureRange{
+  display:block;
+  width:100%;
+  min-width:0;
+  height:32px;
+  margin:0;
+  padding:0;
+  border:0;
+  appearance:none;
+  background:linear-gradient(var(--labor-green),var(--labor-green)),linear-gradient(var(--border),var(--border));
+  background-repeat:no-repeat;
+  background-position:left center;
+  cursor:pointer;
+}
+.laborFigureRange::-webkit-slider-thumb{
+  appearance:none;width:14px;height:14px;border:2px solid var(--labor-green);
+  border-radius:50%;background:var(--surface);box-shadow:0 0 0 3px var(--surface)
+}
+.laborFigureRange::-moz-range-thumb{
+  width:11px;height:11px;border:2px solid var(--labor-green);background:var(--surface);border-radius:50%
+}
+@media(forced-colors:active){.laborFigure .laborFigureRange{appearance:auto}}
+.laborFigure .laborFigureRange:focus-visible{outline:2px solid var(--labor-green);outline-offset:2px}
+.laborFigureRangeLabels span:not(:first-child,:last-child){position:absolute;transform:translateX(-50%)}
+.laborFigureRangeLabels{position:relative;display:flex;justify-content:space-between;color:var(--labor-muted);font:11px/1 var(--digits)}
+@container labor-figure (max-width:430px){
+  .laborFigure{gap:12px;padding:15px}
+  .laborFigureBand{grid-template-columns:1fr;gap:6px;min-height:0;padding-block:10px}
+  .laborFigureBandLabel{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .laborFigureSeries{margin-bottom:0}
+  .laborFigureChange{font-size:15px}
+  .laborFigureGraph{height:58px}
+  .laborFigureTrack{padding-inline-end:36px}
+  .laborFigureScaleNote{max-width:112px}
+  .laborFigureCaption:has(.laborScale){gap:6px}
+  .laborFigureCaption:has(.laborScale) .laborFigureYears{font-size:clamp(15px,4.65cqw,19px)}
+  .laborFigureScaleNote>span{display:block}
+  .laborFigureScaleNote>span::before{content:none}
+  .laborScale{padding-inline:7px}
+  html:lang(en) .laborScale{width:62px;white-space:normal}
+  .laborFigureSource+label,.laborFigureControlLabel output{flex:none}
+}

@@ -185,9 +185,7 @@ def render_html(markdown: str, title: str) -> str:
             body.append(f'<div class="math">$${html.escape(tex)}$$</div>')
             continue
 
-        if _HEADING_RE.match(line):
-            match = _HEADING_RE.match(line)
-            assert match is not None
+        if match := _HEADING_RE.match(line):
             level = len(match.group(1))
             body.append(
                 f"<h{level}>{_escape_inline(match.group(2))}</h{level}>"
@@ -233,7 +231,7 @@ def render_html(markdown: str, title: str) -> str:
 
         paragraph: list[str] = []
         while index < len(lines) and lines[index].strip() and not (
-            lines[index].startswith(("#", "|", "- ", "```", "$$"))
+            _HEADING_RE.match(lines[index]) or lines[index].startswith(("|", "- ", "```", "$$"))
         ):
             paragraph.append(lines[index])
             index += 1

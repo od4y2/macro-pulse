@@ -9,6 +9,7 @@ from macropulse.scope import MODULES
 
 # --- Normal cases -----------------------------------------------------------
 
+
 def test_catalog_validates_cleanly() -> None:
     assert validate_catalog() == []
 
@@ -27,7 +28,11 @@ def test_required_rq1_rq2_indicators_present() -> None:
     # RQ1 labor slack and youth transition
     assert {"youth_unemployment_rate", "neet_rate"} <= ids
     # RQ2 digital reach and inclusion
-    assert {"internet_users_pct", "mobile_subscriptions_per100", "account_ownership_pct"} <= ids
+    assert {
+        "internet_users_pct",
+        "mobile_subscriptions_per100",
+        "account_ownership_pct",
+    } <= ids
 
 
 def test_report_renders_and_flags_unverified() -> None:
@@ -44,6 +49,7 @@ def test_report_renders_and_flags_unverified() -> None:
 
 
 # --- Boundary cases ----------------------------------------------------------
+
 
 def test_source_codes_have_no_whitespace() -> None:
     for ind in CATALOG:
@@ -63,14 +69,18 @@ def test_unverified_codes_exist_and_are_counted() -> None:
 
 # --- Missing cases -----------------------------------------------------------
 
+
 def test_missing_fallback_source_rejected_when_status_requires_it() -> None:
     original = catalog.CATALOG
     ind = original[0]
     try:
         catalog.CATALOG = (
             Indicator(
-                indicator_id=ind.indicator_id, name=ind.name, module=ind.module,
-                unit=ind.unit, frequency=ind.frequency,
+                indicator_id=ind.indicator_id,
+                name=ind.name,
+                module=ind.module,
+                unit=ind.unit,
+                frequency=ind.frequency,
                 seasonal_adjustment=ind.seasonal_adjustment,
                 primary_source=ind.primary_source,
                 fallback_source=None,
@@ -90,8 +100,11 @@ def test_missing_notes_rejected() -> None:
     try:
         catalog.CATALOG = (
             Indicator(
-                indicator_id=ind.indicator_id, name=ind.name, module=ind.module,
-                unit=ind.unit, frequency=ind.frequency,
+                indicator_id=ind.indicator_id,
+                name=ind.name,
+                module=ind.module,
+                unit=ind.unit,
+                frequency=ind.frequency,
                 seasonal_adjustment=ind.seasonal_adjustment,
                 primary_source=ind.primary_source,
                 fallback_source=ind.fallback_source,
@@ -100,12 +113,15 @@ def test_missing_notes_rejected() -> None:
                 limitations=ind.limitations,
             ),
         )
-        assert any("comparability, or limitations missing" in p for p in validate_catalog())
+        assert any(
+            "comparability, or limitations missing" in p for p in validate_catalog()
+        )
     finally:
         catalog.CATALOG = original
 
 
 # --- Invalid cases -----------------------------------------------------------
+
 
 def test_unknown_module_rejected() -> None:
     original = catalog.CATALOG
@@ -113,8 +129,11 @@ def test_unknown_module_rejected() -> None:
     try:
         catalog.CATALOG = (
             Indicator(
-                indicator_id=ind.indicator_id, name=ind.name, module="does-not-exist",
-                unit=ind.unit, frequency=ind.frequency,
+                indicator_id=ind.indicator_id,
+                name=ind.name,
+                module="does-not-exist",
+                unit=ind.unit,
+                frequency=ind.frequency,
                 seasonal_adjustment=ind.seasonal_adjustment,
                 primary_source=ind.primary_source,
                 fallback_source=ind.fallback_source,
@@ -135,11 +154,16 @@ def test_invalid_verification_status_rejected(bad_status: str) -> None:
     try:
         catalog.CATALOG = (
             Indicator(
-                indicator_id=ind.indicator_id, name=ind.name, module=ind.module,
-                unit=ind.unit, frequency=ind.frequency,
+                indicator_id=ind.indicator_id,
+                name=ind.name,
+                module=ind.module,
+                unit=ind.unit,
+                frequency=ind.frequency,
                 seasonal_adjustment=ind.seasonal_adjustment,
                 primary_source=SourceRef(
-                    system="world_bank", code="X.Y.Z", verified=bad_status,
+                    system="world_bank",
+                    code="X.Y.Z",
+                    verified=bad_status,
                     coverage="c",
                 ),
                 fallback_source=ind.fallback_source,
@@ -159,12 +183,17 @@ def test_annotated_source_code_rejected() -> None:
     try:
         catalog.CATALOG = (
             Indicator(
-                indicator_id=ind.indicator_id, name=ind.name, module=ind.module,
-                unit=ind.unit, frequency=ind.frequency,
+                indicator_id=ind.indicator_id,
+                name=ind.name,
+                module=ind.module,
+                unit=ind.unit,
+                frequency=ind.frequency,
                 seasonal_adjustment=ind.seasonal_adjustment,
                 primary_source=SourceRef(
-                    system="world_bank", code="NY.GDP.MKTP.KD.ZG (note)",
-                    verified="confirmed", coverage="c",
+                    system="world_bank",
+                    code="NY.GDP.MKTP.KD.ZG (note)",
+                    verified="confirmed",
+                    coverage="c",
                 ),
                 fallback_source=ind.fallback_source,
                 fallback_status=ind.fallback_status,
@@ -188,6 +217,7 @@ def test_duplicate_indicator_ids_rejected() -> None:
 
 # --- direction (S09) ----------------------------------------------------------
 
+
 def test_all_catalog_directions_valid() -> None:
     from macropulse.catalog import CATALOG, DIRECTIONS
 
@@ -198,7 +228,9 @@ def test_direction_vocabulary() -> None:
     from macropulse.catalog import DIRECTIONS
 
     assert set(DIRECTIONS) == {
-        "higher_is_better", "lower_is_better", "neutral",
+        "higher_is_better",
+        "lower_is_better",
+        "neutral",
     }
 
 
@@ -215,7 +247,9 @@ def test_labor_indicators_are_lower_is_better() -> None:
     from macropulse.catalog import CATALOG
 
     for indicator_id in (
-        "unemployment_rate", "youth_unemployment_rate", "neet_rate",
+        "unemployment_rate",
+        "youth_unemployment_rate",
+        "neet_rate",
         "cpi_inflation",
     ):
         ind = next(i for i in CATALOG if i.indicator_id == indicator_id)
@@ -230,8 +264,11 @@ def test_invalid_direction_rejected() -> None:
     try:
         catalog.CATALOG = (
             Indicator(
-                indicator_id=ind.indicator_id, name=ind.name, module=ind.module,
-                unit=ind.unit, frequency=ind.frequency,
+                indicator_id=ind.indicator_id,
+                name=ind.name,
+                module=ind.module,
+                unit=ind.unit,
+                frequency=ind.frequency,
                 seasonal_adjustment=ind.seasonal_adjustment,
                 primary_source=ind.primary_source,
                 fallback_source=ind.fallback_source,

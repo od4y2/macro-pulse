@@ -1,0 +1,39 @@
+.dailyPublicChanges {
+  padding: 16px clamp(14px, 2vw, 22px);
+  margin: 16px 0;
+}
+.dailyPublicChanges h2 { font-size: 17px; }
+.dailyPublicChanges p { margin: 5px 0 0; line-height: 1.6; font-size: 13px; }
+.dailyPublicSource { color: var(--muted); }
+.dailyPublicGrid {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+}
+.dailyPublicReading {
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  border-radius: var(--control-radius);
+  padding: 12px;
+}
+.dailyPublicReading h3 { font-size: 15px; }
+.dailyPublicReading :is(a, summary) {
+  min-height: 44px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.dailyPublicReading summary { align-content: center; cursor: pointer; }
+.dailyPublicReading a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dailyPublicReading a svg { flex: none; }
+.dailyPublicEvidence { margin: 0; padding-inline-start: 18px; font-size: 13px; line-height: 1.6; }

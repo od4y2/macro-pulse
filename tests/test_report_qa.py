@@ -149,10 +149,13 @@ def test_prose_problems_names_the_banned_pattern_class() -> None:
 
 
 def test_prose_problems_passes_on_bounded_scope_language() -> None:
-    assert prose_problems(
-        "Observed values are stated with citations; no causal statements, "
-        "no rankings of merit, no forward-looking statements."
-    ) == []
+    assert (
+        prose_problems(
+            "Observed values are stated with citations; no causal statements, "
+            "no rankings of merit, no forward-looking statements."
+        )
+        == []
+    )
 
 
 # --- the aggregate ------------------------------------------------------------
@@ -200,9 +203,7 @@ def test_render_html_tolerates_unterminated_math() -> None:
 
 
 def test_render_html_escapes_markup_and_renders_inline_code() -> None:
-    output = render_html(
-        "Use `<x>` and **bold** and `a < b` & more.", "A & B"
-    )
+    output = render_html("Use `<x>` and **bold** and `a < b` & more.", "A & B")
     assert "<code>&lt;x&gt;</code>" in output
     assert "<strong>bold</strong>" in output
     assert "<code>a &lt; b</code>" in output
@@ -249,3 +250,9 @@ def test_real_report_passes_qa() -> None:
     assert report.exists(), "docs/ResearchReport.md is the S19 deliverable"
     problems = qa_problems(report.read_text(), REPO_ROOT)
     assert problems == []
+
+
+def test_literal_hash_is_a_paragraph_and_does_not_stall_rendering() -> None:
+    output = render_html("#tag\n#\n# Heading", "T")
+    assert "<p>#tag #</p>" in output
+    assert "<h1>Heading</h1>" in output

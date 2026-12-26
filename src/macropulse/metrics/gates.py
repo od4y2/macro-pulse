@@ -102,9 +102,7 @@ def evaluate_gate(
     )
 
     if thresholds.require_real:
-        non_real = [
-            r for r in latest_records if r.evidence_label != "real"
-        ]
+        non_real = [r for r in latest_records if r.evidence_label != "real"]
         real_ok = not non_real
         checks.append(
             GateCheck(

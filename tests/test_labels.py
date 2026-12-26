@@ -290,33 +290,6 @@ def test_chart_caption_empty_input() -> None:
     assert chart_caption([]) == "No observations."
 
 
-def test_chart_caption_connector_mode_rewords_the_missing_line() -> None:
-    # Opt-in connector toggle (2026-11-01): with connectors ON the
-    # Missing line must not claim gaps are left open - it describes what
-    # the chart actually draws - while the no-interpolation promise
-    # survives either way. The default (and explicit False) wording is
-    # byte-identical to the pre-feature caption.
-    obs_list = [
-        obs(),
-        obs(period="2024-01-01", value=None, missing_reason="not_observed_at_period"),
-    ]
-    caption = chart_caption(obs_list, connect_observed=True)
-    assert "connector lines (visual aid)" in caption
-    assert "nothing interpolated" in caption
-    assert "drawn as gaps" not in caption
-    default = chart_caption(obs_list)
-    assert default == chart_caption(obs_list, connect_observed=False)
-    assert "**Missing** 1 point - drawn as gaps, named in the tables" in default
-
-
-def test_chart_caption_connector_mode_without_missing_is_identical() -> None:
-    # dense series: connectors cross nothing, so the caption must not
-    # grow a connector/missing claim that the chart cannot show
-    obs_list = [obs(), obs(country_iso3="ZAF", period="2024-01-01", value=0.7)]
-    assert chart_caption(obs_list, connect_observed=True) == chart_caption(obs_list)
-    assert "connector" not in chart_caption(obs_list, connect_observed=True)
-
-
 # --- missingness note (survey-wave gaps vs unrecorded periods) -------------------------
 
 
