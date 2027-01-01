@@ -1,5 +1,7 @@
 # MacroPulse 4.7
 
+本仓库提供 4.7 源码。正式站独立部署，请在[健康页](https://macropulse-production-ccc51b9c.up.railway.app/ready)核对 `release`。4.7 对应 `d6423600e77a79f0`，4.4 对应 `6333db48673176dd`。下文介绍 4.7 功能。
+
 [打开 MacroPulse](https://macropulse-production-ccc51b9c.up.railway.app/) · [中美失业率比较](https://macropulse-production-ccc51b9c.up.railway.app/?country=CHN&metric=unemployment_rate&range=10Y&page=comparison&peer=USA) · [提问与分析](https://macropulse-production-ccc51b9c.up.railway.app/?page=research&country=CHN) · [最新日报](https://macropulse-production-ccc51b9c.up.railway.app/?daily=1)
 
 MacroPulse is a bilingual workspace for exploring macroeconomic indicators across ten economies. Compare time series, inspect original observations, test a hypothesis and save the evidence behind a conclusion. The core research tools work without a model.
@@ -16,4 +18,4 @@ MacroPulse is a bilingual workspace for exploring macroeconomic indicators acros
 - [Production release](publish/RELEASE-4.7.md) documents the verified build, input checks, Docker upload and rollback. The [health endpoint](https://macropulse-production-ccc51b9c.up.railway.app/ready) reports the live release and collection status.
 - [Data definitions](docs/NormalizationRules.md), [Daily](docs/Daily.md) and [research reports](docs/ResearchReport.md) cover methodology and limitations. The [earlier local workspace](web/README.md) remains available for development.
 
-The public repository contains source, dependency locks, tests and fingerprints. The operator keeps the Docker archive, frozen inputs, service credentials and live data volume separately. The website runs the 4.7 release bundle. The root Streamlit entry remains available for compatibility.
+The public repository contains source, dependency locks, tests and fingerprints. The operator keeps the Docker archive, frozen inputs, service credentials and live data volume separately. The live site can lag behind this repository. Check the release ID before comparing features. The root Streamlit entry remains available for compatibility.
