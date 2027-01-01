@@ -4,6 +4,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -146,7 +147,9 @@ if __name__ == "__main__":
     )
     opt = parser.parse_args()
     if opt.source is None:
-        opt.source = ROOT / "MacroPulse4_4" if opt.production or not CURRENT.exists() else CURRENT
+        opt.source = ROOT / "MacroPulse4_7_Inquiry" if opt.production or not CURRENT.exists() else CURRENT
+    if opt.production and os.environ.get("MP_OFFLINE_SHELL") == "1":
+        parser.error("Unset MP_OFFLINE_SHELL for the hosted build")
     if opt.production and (opt.save_source or not opt.data):
         parser.error("--production requires --data pointing to the unpacked cloud bundle")
     OUT.mkdir(parents=True, exist_ok=True)

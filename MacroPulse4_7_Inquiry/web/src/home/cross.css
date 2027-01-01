@@ -1,0 +1,56 @@
+.crossStudy{max-width:1120px;margin:auto;padding-bottom:72px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.crossStudy h1{font:600 clamp(19px,3.2cqi,32px)/1.32 var(--title);margin:14px 0}
+.crossStudy small{display:block;color:var(--muted);font-size:13px}
+.crossTools,.crossCounts{display:flex;gap:4px 16px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.crossTools label,.crossTools a{display:inline-flex;gap:8px;align-items:center}
+.crossTools select,.crossTools a,.crossStudy button,.crossTools button{color:var(--green);min-height:44px;font-weight:600}
+.crossTools select{background:var(--surface);border:1px solid var(--border);padding:0 6px;max-width:48vw}
+.crossModes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.crossModes button{display:block;padding:9px 12px;text-align:left;border:1px solid var(--border);line-height:1.5}
+.crossModes button[aria-pressed=true]{background:var(--selected);border-color:var(--green)}
+.crossModes small{color:var(--text);font-weight:400}
+.crossCounts{padding:14px 0 8px;font-size:14px}
+.crossCounts b{font-size:17px}
+.crossCounts strong{width:100%;color:var(--green)}
+.crossHeads,.crossStudy .crossRow{width:100%;display:grid;grid-template-columns:1.3fr .7fr .7fr 1fr 1.5fr;align-items:center;gap:6px;padding:12px;font-size:15px;text-align:right;border-top:1px solid var(--border);color:var(--text);line-height:1.6}
+.crossHeads{background:var(--surface-muted);font-size:13px;color:var(--muted)}
+.crossRow span:first-child,.crossHeads span:first-child{text-align:left}
+.crossRow span:first-child small{display:inline-block;margin-left:5px}
+.crossRow span:not(:first-child,:last-child) small{display:none}
+.crossStudy .crossRow span:not([data-active=true]){font-weight:400}
+.crossRow[data-match=true]{background:var(--surface)}
+.crossRow span:first-child small{color:var(--muted)}
+.crossRow[data-match=true] span:first-child small{font-weight:650;color:var(--ink)}
+.crossRow span:last-child{color:var(--muted)}
+.crossStudy .crossRow:hover,.crossModes button:hover{background:var(--hover)}
+.crossProof .dialogContent{padding:0 clamp(14px,4vw,26px) 22px}
+.crossProof .panelHead{padding:12px 0;border-bottom:1px solid var(--border)}
+.crossProof table{font-size:14px;width:100%;font-variant-numeric:tabular-nums;table-layout:fixed}
+.crossProof :is(th,td){padding:9px 2px;text-align:right;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid var(--border)}
+.crossProof th:first-child{width:19%;text-align:left}
+.crossProof p,.crossProof h3,.crossStudy p{margin:14px 0;line-height:1.6}
+.crossProof .crossTools{margin-top:18px}
+.crossProof small{line-height:1.6;color:var(--muted)}
+.crossModes button,.crossTools select{border-radius:var(--control-radius)}
+@container story (max-width:760px){
+ .crossHeads{display:none}
+ .crossStudy .crossRow{grid-template-columns:1fr 1fr 1.2fr;padding:9px;gap:2px 6px}
+ .crossRow span:is(:first-child,:last-child){grid-column:1/-1;text-align:left}
+ .crossRow span:first-child small{float:right}
+ .crossRow span:not(:first-child,:last-child) small{display:block;font-weight:400}
+ .crossModes button{padding:7px 10px}
+}
+.crossStudy .crossRow[aria-current=true],#crossTarget{background:var(--selected)}
+#crossTarget{display:block;width:100%;text-align:left;padding:6px 10px}
+
+.crossRow span:first-child b,.crossRow span:first-child{display:flex;align-items:center;gap:6px}
+.crossRow span:first-child{flex-wrap:wrap}
+.crossStudy .crossRow>span:last-child{font-size:14px}
+.app dialog.crossProof{height:fit-content;max-height:90dvh;width:min(96vw,580px);margin:auto;border-radius:14px}
+.app dialog.crossProof .dialogContent{height:auto;max-height:90dvh}
+.app .crossProof table :is(th,td){font-size:14px}
+@container story (max-width:760px){
+ .crossRow span:first-child{justify-content:space-between}
+ .crossStudy .crossRow{padding-block:8px}
+ .crossStudy .crossTools{gap:0 8px}
+}

@@ -1,0 +1,110 @@
+/* Shared single-choice fields. Keep the native form, keyboard and type-ahead behaviour. */
+:root{
+  --choice-ease:cubic-bezier(.2,.75,.25,1);
+  --choice-shadow:0 12px 32px #0d262a1a,0 2px 6px #0d262a0a;
+}
+html[data-theme=dark]{--choice-shadow:0 14px 36px #030c1266,0 2px 6px #040d1429}
+select:not([multiple],[size]){cursor:pointer;max-width:100%;min-width:0;text-overflow:ellipsis}
+select:not([multiple],[size]):disabled{cursor:default}
+@media(hover:hover) and (pointer:fine){
+  :root .app select:enabled:hover:not(.issuePicker select,.storyCountry select,.lineField select),
+  :root .app :is(.storyCountry,.issuePicker):hover{border-color:var(--green)}
+}
+:root .app select:focus-visible{outline:2px solid var(--green);outline-offset:-1px}
+:root .app :is(.storyCountry,.issuePicker):has(select:focus-visible){outline:2px solid var(--green);outline-offset:-1px}
+:root .app :is(.storyCountry,.issuePicker) select:focus-visible{outline:none}
+
+/* An unsupported browser keeps its platform picker, including its disclosure arrow. */
+@supports (appearance:base-select) and selector(::picker(select)){
+  select:not([multiple],[size]),select:not([multiple],[size])::picker(select){appearance:base-select}
+  select:not([multiple],[size]){
+    align-items:center;gap:8px;white-space:nowrap;
+  }
+  /* A selected research title can include a full timestamp. Let the closed
+     field grow with its text without changing the overlaid sidebar pickers. */
+  .mpLab select:not([multiple],[size],.lineField select){
+    white-space:normal;overflow-wrap:anywhere;min-height:38px;height:auto;
+    padding-block:7px;line-height:1.4;
+  }
+  select::picker-icon{
+    content:"";flex:none;width:7px;height:7px;align-self:center;
+    margin-inline:auto 4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+    transform:translateY(-2px) rotate(45deg);opacity:.8;
+  }
+  select:open::picker-icon{transform:translateY(2px) rotate(225deg);opacity:1}
+  .issuePicker select::picker-icon,.lineField select::picker-icon{display:none}
+  :root .app :is(.issuePicker,.storyCountry):has(select:open),
+  :root .app select:open:not(.issuePicker select,.storyCountry select,.lineField select){
+    border-color:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 10%,transparent);
+  }
+  .lineField:has(select:open)>svg,.issuePicker:has(select:open)>svg:last-child{transform:rotate(180deg)}
+  .planBody .lineField:has(select:open)::before{background:var(--selected)}
+  .planBody .lineField:has(select:open) :is(b,svg){color:var(--green)}
+
+  /* The browser anchors the top-layer menu to the field and flips it near an edge. */
+  select::picker(select){
+    box-sizing:border-box;border:1px solid var(--border);border-radius:12px;
+    margin-block:5px;padding:5px;background:var(--surface);color:var(--text);box-shadow:var(--choice-shadow);
+    font:500 14px/1.45 Inter,"PingFang SC",sans-serif;letter-spacing:normal;text-align:start;
+    font-variant-numeric:tabular-nums;white-space:normal;
+    inline-size:max-content;min-inline-size:max(anchor-size(width),150px);
+    max-inline-size:min(max(anchor-size(width),304px),calc(100dvw - 20px));
+    max-block-size:min(392px,calc(100% - 18px));position-try-order:most-block-size;
+    position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline,--choice-below,--choice-above;
+    overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--border) transparent;
+    opacity:0;transform:scale(.98);pointer-events:none;
+  }
+  @position-try --choice-below{position-area:bottom span-all;justify-self:anchor-center}
+  @position-try --choice-above{position-area:top span-all;justify-self:anchor-center}
+  .lineField select::picker(select){inline-size:anchor-size(width)}
+  select:open::picker(select){opacity:1;transform:scale(1);pointer-events:auto}
+  :root select:not([multiple],[size]) option{
+    display:flex;align-items:center;gap:10px;position:relative;min-height:38px;
+    padding:8px 34px 8px 11px;border-radius:7px;cursor:pointer;
+    color:var(--text);background:transparent;font:inherit;letter-spacing:normal;white-space:normal;
+    overflow-wrap:anywhere;outline:none;
+  }
+  :root select option:enabled:not(:checked):is(:hover,:focus-visible){background:var(--hover)}
+  :root select:not([multiple],[size]) option:checked{color:var(--green);background:var(--selected);font-weight:640}
+  :root select option:focus-visible:not(:checked){outline:2px solid var(--green);outline-offset:-2px}
+  :root select:not([multiple],[size]) option:disabled{cursor:default;color:var(--muted);opacity:.6}
+  select option::checkmark{
+    position:absolute;right:14px;content:"";width:6px;height:11px;
+    border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg);
+  }
+  .economyOption::before{
+    content:"";width:20px;height:15px;flex:none;border-radius:3px;box-shadow:0 0 0 1px #102a4014;
+    background:var(--flag-image) center/cover no-repeat;
+  }
+  .economyOption[data-code]::after{
+    content:attr(data-code) / "";margin-inline-start:auto;color:var(--muted);
+    flex:none;white-space:nowrap;font:520 11.5px/1.4 Inter,sans-serif;letter-spacing:.045em;
+  }
+  .economyOption:checked::after{color:inherit}
+  select:has(.economyOption)::picker(select){min-inline-size:max(anchor-size(width),min(250px,90dvw))}
+  @media(pointer:coarse){
+    :root select:not([multiple],[size]) option{min-height:44px}
+    select::picker(select){font-size:15px}
+  }
+  @media(prefers-reduced-motion:no-preference){
+    select::picker(select){
+      transition:opacity .12s ease,transform .14s var(--choice-ease),display .14s allow-discrete,overlay .14s allow-discrete;
+    }
+    select:open::picker(select){transition-duration:.18s}
+    @starting-style{
+      select:open::picker(select){opacity:0;transform:scale(.975)}
+    }
+    select::picker-icon{transition:transform .2s var(--choice-ease),opacity .14s ease}
+    select option{transition:background-color .11s ease,color .11s ease}
+  }
+  @media(forced-colors:active){
+    :root select option:focus-visible:not(:checked){outline-color:Highlight}
+    :root select:not([multiple],[size]) option:disabled{color:GrayText;opacity:1}
+  }
+}
+@media(prefers-reduced-motion:no-preference){
+  select,.storyCountry,.issuePicker{transition:border-color .16s ease,box-shadow .16s ease,color .14s ease}
+  :is(.issuePicker,.mobilePlan,.metricAll)>svg:last-child,.lineField>svg,
+  .themePresets summary strong svg{transition:transform .2s var(--choice-ease),color .14s ease}
+  .planBody .lineField b,.studyPresets button{transition:background-color .14s ease,color .14s ease}
+}

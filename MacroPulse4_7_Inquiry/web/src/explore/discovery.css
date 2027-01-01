@@ -1,0 +1,123 @@
+/* Start with the indicator. The same catalogue supplies search and quick picks. */
+.app .metricFinder{min-width:0;padding:0;border:0;flex:0 0 clamp(300px,33cqw,420px);cursor:text}
+.app .metricFinder>div{max-width:none;min-width:0;padding-inline:12px;background:var(--surface);color:var(--green);border-color:var(--green)}
+.metricFinder label{font-size:13px;font-weight:600;line-height:1.6;white-space:nowrap;border-right:1px solid var(--border);padding-right:10px}
+.metricFinder input{height:44px;font:600 18px var(--title);text-overflow:ellipsis}
+.metricFinder[data-open=false] input::placeholder{color:var(--text)}
+.metricFinder[data-open=true] input{font:400 16px var(--title)}
+.app .metricFinder button{width:35px;height:40px;padding:0}
+.metricFinder button[aria-expanded=true] svg{transform:rotate(180deg)}
+.app[data-page=overview] .catalogBar{padding-top:6px;gap:8px 14px;margin-bottom:10px}
+.app[data-page=overview] .catalogBar .countryBar{flex:1 1 calc(100% - clamp(300px,33cqw,420px) - 14px);min-height:44px;padding:0;gap:4px;flex-wrap:wrap}
+.app[data-page=overview] .countryName{gap:2px}
+.app[data-page=overview] .countryName button{font-size:17px;letter-spacing:0;gap:8px}
+.app[data-page=overview] .countryName img{width:24px}
+.app[data-page=overview] :is(.metricStrip,.batchTools){order:2}
+.app .exploreLinks small{font-size:12px;color:inherit}
+.cmp-net{display:flex;align-items:center;gap:5px 18px;flex-wrap:wrap;flex-basis:100%;padding:9px 0;border-bottom:1px solid var(--border);order:-2}
+.cmp-net span:last-child{margin-left:auto}
+.cmp-net b{white-space:nowrap}
+.app .catalogBar .actions{margin-left:auto}
+@container (max-width:1160px){
+  .app .catalogBar .actions button{padding-inline:9px;gap:5px}
+  .app .catalogBar .exploreLinks button{padding-inline:5px}
+}
+@container (max-width:940px){
+  .app .catalogBar .exploreLinks{order:3;flex-basis:100%;margin:0;gap:14px;border:0;padding:0}
+  .app .catalogBar .exploreLinks button{padding-inline:0}
+}
+@container (max-width:700px){
+  .app .metricFinder,.app[data-page=overview] .catalogBar .countryBar{flex-basis:100%}
+}
+@media(max-width:710px){
+  .cmp-choice .cmp-head h3{word-break:keep-all}
+  .cmp-choice .cmp-head h3 small{display:inline-block}
+  .cmp-net{column-gap:12px}
+  .cmp-net span:first-child{flex-basis:100%}
+  .cmp-net span:last-child{margin-left:0}
+  .app[data-page=overview] .catalogBar{gap:2px;margin-bottom:4px;padding-top:0}
+  .app .metricFinder input{font-size:16px;height:42px}
+  .app .metricFinder>div{padding-right:4px;gap:6px}
+  .app[data-page=overview] .countryName h1 button{min-height:42px;font-size:16px;gap:5px}
+  .app[data-page=overview] .catalogBar .countryBar{display:contents}
+  .app[data-page=overview] .catalogBar .metricStrip{flex:1 0 100%}
+  .app[data-page=overview] .catalogBar .batchTools{order:4;width:auto}
+  .app[data-page=overview] .catalogBar .batchSummary{display:grid;gap:0;line-height:1.35;justify-items:end}
+  .app[data-page=overview] .batchSummary time{padding:0;border:0}
+  .app .catalogBar .exploreLinks{gap:0 12px;flex-wrap:wrap;flex-basis:auto}
+  .app .catalogBar .exploreLinks button{font-size:12px;min-height:44px;padding:0}
+  .app .catalogBar .actions button{padding:0}
+  .app .catalogBar .actions button:has(span){padding-inline:7px}
+  .app[data-page=overview] .charts .lead{padding-top:9px}
+  .app[data-page=overview] .charts .lead h2{margin-top:4px}
+  .app[data-page=overview] .charts .leadFoot{margin-top:4px}
+  .app[data-page=overview] .charts .reading{margin-block:4px}
+}
+.moves,.moveList,.moves button,.moves button span{display:flex;align-items:center}
+.moves{margin-bottom:12px;background:var(--surface);border-block:1px solid var(--border);flex-wrap:wrap}
+.moves>*{flex:1 1 26%;min-width:0;gap:6px 14px;min-height:66px;padding:6px 16px;flex-wrap:wrap}
+.moves .moveList{flex-basis:34%;flex-wrap:nowrap;gap:18px}
+.moveList label{display:grid;gap:2px;font-size:14px;font-weight:620;flex:1;min-width:0}
+.moveList small{margin-left:6px;font-weight:400}
+.moveList select{font:500 13px var(--digits);border:0;color:var(--green);background:none;width:100%;padding:2px 0}
+.moveList svg{flex:none;height:40px;width:36%;color:var(--muted)}
+.moves rect{fill:var(--sign)}
+.moves button{border-left:1px solid var(--border);justify-content:flex-start;font-size:13px}
+.moves button span{gap:4px;font-weight:560}
+.moves button svg,.moves button b{color:var(--sign)}
+.moves time,.moveGap{color:var(--muted);font-size:13px}
+.moveGap{margin:10px 0}
+.moves b{margin-left:auto;font-size:15px;font-weight:640}
+.moves button:hover{background:var(--hover)}
+:root .moveList select option[data-direction]{color:var(--sign)}
+:root .moveList option[data-direction]:checked,.moves button[aria-pressed=true]{background:color-mix(in srgb,var(--sign) 11%,var(--surface))}
+.moves button[aria-pressed=true]{box-shadow:inset 0 -3px var(--sign)}
+@media(max-width:1300px){
+  .moves button{display:grid;grid-template-columns:auto 1fr;gap:1px 5px;padding:6px 12px;text-align:left}
+  .moves b{grid-area:1/2/3/3;text-align:right}
+}
+@media(max-width:850px){
+  .moves{margin-bottom:5px}
+  .moves .moveList{flex-basis:100%;min-height:44px;padding:0 10px;gap:6px}
+  .moveList label{display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:13px}
+  .moveList small{display:none}
+  .moveList select{height:44px;flex:1}
+  .moveList svg{width:24%;height:32px}
+  .moves button{min-height:56px;padding:6px 10px;border-top:1px solid var(--border)}
+  .moves button:first-of-type{border-left:0}
+}
+@media(max-width:590px){
+  .app[data-page=country] .catalogBar .metricStrip{display:flex;padding:2px}
+  .app[data-page=country] .metricQuick .metricTitle{display:none}
+  .app[data-page=country] .metricQuick .shortMetric{display:inline}
+  .app[data-page=country] .metricQuick button{white-space:nowrap;padding-inline:3px}
+}
+@media(max-width:540px){
+  .moves button{display:flex;gap:1px 7px;padding:7px 9px}
+  .moves button b{margin:0;text-align:left}
+  .moves button span,.moves time{font-size:12px}
+  .moves b{flex-basis:100%;font-size:14px}
+  .moves button span svg{display:none}
+}
+/* Keep all profile rows in document flow, alongside the focused chart. */
+.app .countrySheet .countryLead{align-self:start;gap:12px;min-width:0}
+.countrySheet .countryLead section{padding:16px}
+.countrySheet .countryLead section>*+*{margin-top:10px}
+.countrySheet .countryReading .profileValue{font-size:32px}
+.countrySheet .countryLead .plot{min-height:194px}
+.countrySheet .countrySource{font-size:12px}
+#country-chart{scroll-margin-top:10px}
+.countrySheet :is(.sheetJump,.sheetReturn){gap:6px;color:var(--green);font-size:13px;min-height:44px;font-weight:600}
+.countrySheet .sheetReturn{justify-self:start}
+.countrySheet .profileIntro{gap:4px 12px}
+.countrySheet .profileIntro>div{margin-right:auto}
+@media(min-width:1020px){
+  .app .countrySheet{grid-template-columns:minmax(0,1fr) minmax(340px,36%);gap:14px}
+  .countrySheet .countryHistory{grid-column:1/-1}
+  .app .countrySheet .countryLead{grid-template-columns:minmax(0,1fr)}
+  .countrySheet :is(.sheetJump,.sheetReturn){display:none}
+}
+@media(max-width:1019px){
+  .profileIntro>div{flex-basis:100%}
+  .countrySheet .profileIntro .historyMode{margin-left:auto}
+}

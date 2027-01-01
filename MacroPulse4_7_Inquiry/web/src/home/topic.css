@@ -1,0 +1,101 @@
+.topicStudy{padding:6px 0 20px;line-height:1.6;overflow-wrap:anywhere}
+.app .feature .topicStudy h1{display:block;font:650 clamp(20px,3.6cqw,30px)/1.32 var(--title);margin:6px 0 12px;text-wrap:balance}
+.topicStudy h1 span,.topicQuestion span{display:inline-block}
+.topicStudy input{width:100%}
+.topicStudy .topicControls button{white-space:nowrap}
+.topicControls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.topicControls select,.topicControls button,.topicExample,.topicExplore,.topicStudy summary{min-height:44px;font:550 14px var(--title);color:var(--green);cursor:pointer}
+.topicControls select{border:1px solid var(--border);border-radius:var(--control-radius);padding:6px 10px;background:var(--surface)}
+.topicControls button{margin-left:auto;gap:5px}
+.topicControls label{display:flex;gap:6px;align-items:center;min-width:0}
+.topicControls .storyCountry select{padding-inline:38px 6px;min-width:0;border:0}
+.topicStudy details p{font-variant-numeric:tabular-nums}
+.topicStudy details a{color:var(--green);text-decoration:underline}
+.topicStudy .studySave,.topicExplore{margin-right:14px}
+.topicFinding{font-size:16px;font-variant-numeric:tabular-nums}
+.topicFinding span{display:block;color:var(--muted);font-size:14px;margin-top:5px}
+.topicMode,.topicFit{display:flex;align-items:stretch;gap:8px}
+.topicMode button{flex:1;display:grid;align-content:center;min-height:44px;padding:6px;border-bottom:2px solid var(--border);color:var(--green);font-weight:600}
+.topicMode small,.topicDates small{font:500 13px/1.5 var(--digits);color:var(--ink)}
+.topicMode [aria-pressed=true]{background:var(--selected);border-color:currentColor}
+.topicDates{display:grid;grid-template-columns:repeat(10,1fr);margin-block:10px}
+.topicDates button{display:grid;align-content:center;min-height:44px;font:550 14px var(--digits);color:var(--green)}
+.topicDates [aria-pressed=true]{background:var(--selected);box-shadow:inset 0 0 0 2px currentColor}
+.topicStudy button:focus-visible{outline:2px dashed var(--focus);outline-offset:1px;z-index:2}
+.topicFit{flex-wrap:wrap;justify-content:space-between;align-items:baseline}
+.topicFit b{color:var(--green);font:600 20px var(--digits)}
+.topicScatter{text-align:center;font-size:13px;color:var(--muted)}
+.topicScatter>div{position:relative;margin:18px 18px 18px 64px;height:clamp(140px,28cqw,190px);border:1px solid var(--border)}
+.topicScatter svg{position:absolute;inset:0;width:100%;height:100%}
+.topicScatter em{white-space:nowrap;position:absolute;top:15%;pointer-events:none;font:600 13px var(--digits);background:var(--surface);color:var(--ink)}
+.topicScatter .topicFit{margin-left:40px}
+.topicScatter div span{position:absolute;right:calc(100% + 14px);top:-10px;white-space:nowrap}
+.topicScatter div span+span{top:auto;bottom:-10px}
+.topicScatter button{position:absolute;transform:translate(-50%,50%);width:28px;height:28px;padding:0;color:var(--green)}
+.topicScatter button:after{content:'';display:block;width:10px;height:10px;margin:auto;border-radius:50%;background:currentColor}
+.topicScatter [aria-pressed=true]:after{outline:2px solid;outline-offset:3px;background:var(--surface);border:3px solid}
+.topicBand{display:grid;grid-template-columns:26% minmax(0,1fr);gap:16px;align-items:center;border-bottom:1px solid var(--border);padding:18px 0 34px}
+.topicBand[data-active=true] .topicValue span{color:var(--green);font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.topicValue{display:grid;font-size:13px;gap:6px}
+.topicValue strong{font:600 clamp(17px,2.8cqw,23px) var(--digits)}
+.topicBars{position:relative;display:flex;height:106px;margin-left:66px}
+.topicAxis{position:absolute;right:calc(100% + 6px);top:-6px;bottom:-6px;display:flex;flex-direction:column;justify-content:space-between;color:var(--muted);white-space:nowrap;font-size:13px}
+.topicBaseline{position:absolute;left:0;right:0;border-top:1px solid var(--muted);z-index:1;pointer-events:none}
+.topicBaseline small{position:absolute;right:calc(100% + 10px);transform:translateY(-50%);font-size:12px}
+.topicBars button{position:relative;flex:1;padding:0;border-radius:0;color:var(--muted);min-width:0}
+.topicBars button[aria-pressed=true]{background:var(--selected);color:var(--ink);font-weight:650;box-shadow:inset 0 0 0 1px var(--green)}
+.topicBars button:hover{box-shadow:inset 0 0 0 1px var(--green)}
+.topicBars i{position:absolute;left:26%;right:26%;background:currentColor;color:var(--focus)}
+.topicBars i:after{content:'';position:absolute;inset:0;min-height:1px;background:currentColor}
+.topicBars i[data-zero=true]:after{content:'=';background:var(--surface);line-height:1;color:var(--ink);height:1em;transform:translateY(-50%);z-index:1}
+.topicBars button i[data-direction]{color:var(--sign)}
+.topicBars button small{position:absolute;white-space:nowrap;left:50%;transform:translateX(-50%);top:calc(100% + 5px);font:inherit;font-size:12px}
+.topicStudy>p{margin:12px 0}
+.topicStudy summary,.topicExplore,.topicExample{display:inline-flex;align-items:center;gap:6px}
+.topicStudy summary{display:list-item;padding-block:14px}
+.topicStudy details{font-size:13px;color:var(--muted);border-top:1px solid var(--border);margin-top:8px}
+.topicStudy details p{margin:8px 0}
+.topicExample{text-decoration:underline;text-underline-offset:4px;margin-inline:6px}
+.topicCases{padding-block:8px;border-block:1px solid var(--border);font-size:14px}
+.topicExample[aria-pressed=true]{background:var(--selected);font-weight:750}
+.topicStudy .labActions button{min-height:44px;color:var(--green)}
+.topicStudy .topicAudit{overflow:auto;max-width:100%;max-height:min(380px,40dvh)}
+.topicStudy .auditHint{display:block;margin-block:4px}
+.topicAudit [aria-current=true] th{background:var(--selected);font-weight:700}
+.topicStudy .topicAudit table{width:max-content;text-align:right;font-variant-numeric:tabular-nums}
+.topicStudy .topicAudit :is(th,td){padding:7px;border-bottom:1px solid var(--border)}
+.topicAudit th{position:sticky;background:var(--surface)}
+.topicAudit thead th{top:0;z-index:1}
+.topicAudit th:first-child{left:0}
+.topicAudit thead th:first-child{z-index:2}
+.topicAudit [aria-current=true]{background:var(--selected);color:var(--ink)}
+.growthInputs p{overflow-wrap:anywhere}
+@container report (max-width:610px){
+ .topicBand{grid-template-columns:1fr;padding:8px 0 30px;gap:10px}
+ .topicValue{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+ .topicValue strong{font-size:18px;white-space:nowrap}
+ .topicValue span{flex:1 1 142px}
+ .topicBars{height:84px;margin-right:9px}
+ .topicAxis{right:calc(100% + 10px)}
+ .topicBars button:first-of-type small{left:65%}
+ .topicBars button:last-of-type small{left:35%}
+ .topicBars button:not(:first-of-type,:nth-of-type(4),:nth-of-type(7),:last-of-type) small{display:none}
+ .topicControls{gap:4px}
+ .topicControls .storyCountry{flex:1}
+ .topicControls .storyCountry select{width:100%}
+ .topicControls select,.topicControls button{font-size:12px;padding-inline:4px}
+ .topicFinding{font-size:14px}
+ .topicDates{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .topicDates button{padding:2px}
+ .topicMode button{font-size:13px}
+ .topicMode small,.topicDates small{font-size:12px}
+}
+
+@container report (max-width:390px) {
+  html:lang(en) .topicControls{display:grid;grid-template-columns:1fr auto}
+}
+@container report (max-width:320px) {
+  .topicControls{display:grid;grid-template-columns:1fr auto}
+}
+.topicControls button{min-width:44px}
+.topicControls .storyCountry{max-width:none}

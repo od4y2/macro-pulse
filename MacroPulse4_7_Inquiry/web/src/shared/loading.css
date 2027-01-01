@@ -1,0 +1,44 @@
+.waitingView{container:waiting / inline-size;min-width:0;width:100%;clear:both}
+.waitingView>span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.waitingView i,.waitingNav{display:block;background:color-mix(in srgb,var(--border) 57%,var(--surface));border-radius:3px}
+.waitingBody,.waitingSide{display:grid;align-content:start;gap:18px;padding:24px 0}
+.waitingView i{height:14px}
+.waitingView .waitingTitle{height:27px;width:68%;margin-bottom:8px}
+.waitingView .waitingPlot{height:clamp(185px,31vh,344px);margin-top:18px}
+.waitingView[data-layout=list] i+i{height:34px}
+.waitingView[data-layout=article] i:nth-child(4n){width:74%;margin-bottom:16px}
+.waitingTape,.waitingSpread{display:grid;gap:14px}
+.waitingTape{grid-template-columns:repeat(4,1fr);padding:12px 0 12px 16%;position:relative}
+.waitingTape:before{content:"";position:absolute;inset:12px auto 12px 0;width:14%;background:var(--surface-muted)}
+.waitingDaily{position:fixed;bottom:env(safe-area-inset-bottom,0px);left:40%;width:20%;min-height:58px;display:grid;place-items:center;color:var(--muted);font-size:12px}
+@media(min-width:711px){
+  .waitingDaily{bottom:12px;left:12px;width:auto;padding:0 12px;min-height:44px;background:var(--surface)}
+}
+.waitingTape i{height:70px}
+.waitingSpread{grid-template-columns:minmax(0,1fr) minmax(322px,29%)}
+.waitingSpread>div{padding:26px 18px;background:var(--surface)}
+.waitingSpread .waitingBody{padding-top:60px}
+.waitingSide i:nth-child(even){width:82%;margin-bottom:18px}
+.waitingNav{margin:40px 20px;height:410px;background:repeating-linear-gradient(var(--border) 0 12px,transparent 12px 44px);opacity:.65}
+@container waiting (max-width:1049px){
+  .waitingSpread{grid-template-columns:1fr}
+  .waitingSide{display:none}
+}
+@container waiting (max-width:775px){
+  .waitingTape{grid-template-columns:repeat(2,1fr);gap:8px;padding:8px 0 8px min(20%,70px)}
+  .waitingTape:before{inset-block:8px;width:min(18%,62px)}
+  .waitingSpread .waitingBody{padding:114px 10px 20px;position:relative}
+  .waitingSpread .waitingBody:before{content:"";position:absolute;inset:46px 10px auto;height:44px;background:var(--surface-muted)}
+  .waitingSpread .waitingPlot{margin-top:68px;height:190px}
+  .waitingTape i{height:52px}
+}
+.waitingIndex{max-width:1120px;padding:20px;margin:20px auto;background:var(--surface)}
+.waitingIndex>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:26px}
+.waitingIndex>div i{height:96px}
+.waitingIndex .waitingTitle{width:22%;min-width:90px;height:20px}
+.waitingIndex>i+i{height:44px;margin-top:16px}
+.waitingIndex>i:last-child{height:14px;width:40%}
+@container waiting (max-width:900px){
+  .waitingIndex>div{grid-template-columns:1fr 1fr}
+  .waitingIndex>div i{height:54px}
+}

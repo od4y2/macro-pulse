@@ -1,0 +1,8 @@
+.plotWindow{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin-block:8px;font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums}
+.app .plotWindow button{background:transparent;color:inherit;font:inherit;min-width:44px;min-height:32px;padding:3px 8px;margin:0;border:1px solid currentColor;border-radius:5px}
+.app .plotWindow button:disabled{opacity:.55}
+.app .plotWindow button:enabled:hover{text-decoration:underline}
+.plotWindow span{flex-basis:100%;overflow-wrap:anywhere}
+svg[data-inspect]{touch-action:pan-y;cursor:crosshair}
+svg[data-inspect]:focus-visible,.plotWindow button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(pointer:coarse){.app .plotWindow button{min-height:44px}}

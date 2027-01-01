@@ -1,0 +1,1222 @@
+{
+  "USA": {
+    "growth": {
+      "input_id": "b2b22910114fc60248f5a3ee127f18358a75ce1e9f5b4e83dcccf3639c4e021d",
+      "zh": {
+        "title": "美国增长放缓，人均产出比总量更有韧性",
+        "finding": "2025 年实际 GDP 增速回落约 0.63 个百分点，其中约七成可以用人口增速放慢来解释。平均到每个人，产出增速只回落了约 0.18 个百分点。对靠扩大客群做生意的企业，新增顾客变少可能比老顾客少花钱更值得先查。",
+        "limit": "人均产出仍增长 1.63%，并不等于每个家庭都能多花钱。总体失业率连续两年上升。对正在找工作的人来说，收入的不确定性可能比平均产出更重要。",
+        "watch": "先看实际人均消费。若它也明显放慢，同时失业率继续上升，企业就要重新评估老顾客的购买力。若人均消费保持增长，客群扩张放慢的解释更有力。"
+      },
+      "en": {
+        "title": "US output per person held up better than headline growth",
+        "finding": "Real GDP growth lost 0.63 percentage points in 2025. Slower population growth accounts arithmetically for about seven tenths of that gap. Output growth per person eased just 0.18 points. A business reliant on new customers should check slower customer growth before assuming existing buyers cut spending.",
+        "limit": "Output per person still grew 1.63%, yet unemployment rose for a second year. The expansion looks less reassuring for someone looking for work than it does in the national accounts.",
+        "watch": "If real consumption per person slows sharply as unemployment rises, reassess existing customers’ spending power. Steady growth in consumption per person would favour the customer-base explanation."
+      }
+    },
+    "prices": {
+      "input_id": "ddaff0316daf8da94dc8b5c24679b8890d4505d9cab180e23892b23251640994",
+      "zh": {
+        "title": "通胀降温后，加薪仍可能补不回过去的损失",
+        "finding": "到 2024 年，维持一年前的消费水平只需收入增长约 3%。可如果收入从 2021 年起一直没动，同一篮子消费已经贵了约 15.8%。两户今年拿到同样的加薪，只有过去几年跟上物价的那户才更有余地增加消费。",
+        "limit": "这能解释为什么通胀回落和家庭仍感到吃紧可以同时出现。这里没有收入分布，不能据此认定多数家庭购买力下降。",
+        "watch": "把 2021 至 2024 年各收入组的税后收入累计增幅与 15.8% 比较。若低收入组也已超过这条线，下一步要查的是房租等支出占比。"
+      },
+      "en": {
+        "title": "Slower inflation leaves a catch-up bill",
+        "finding": "A raise of roughly 3% covered the average price rise in 2024. Someone whose income had been flat since 2021 needed nearly 15.8% in total. The same raise buys more room to spend for a household that kept up in earlier years.",
+        "limit": "That gap can reconcile cooling inflation with continued strain. The CPI alone cannot establish how many families lost purchasing power.",
+        "watch": "Compare after-tax income by group over 2021–24 with the 15.8% hurdle. If even lower incomes cleared it, check the weight of rent and other essentials."
+      }
+    },
+    "rates": {
+      "input_id": "07ef55d42b425749a7bff2c5cddcde6562073a7badcd9483ae608cf95d444301",
+      "zh": {
+        "title": "美国政策利率已回到降息前，续贷时点更关键",
+        "finding": "2025 年 12 月到 2026 年 8 月，政策利率比上年 11 月低 25 个基点。9 月起这点降幅被全部收回。对要重新定价的借款人来说，合同在哪个月重定价，比看年初年末的差值更有用。",
+        "limit": "存量固定利率贷款可以完全错过这次往返。银行还可能调整利差，政策利率回到原位，实际借款成本未必也回到原位。",
+        "watch": "比较 8 月和 9 月后同期限、同信用等级的新贷款报价。如果后者仍然更低，就不能说借款人的优惠也已消失。"
+      },
+      "en": {
+        "title": "The US policy rate is back where it started. Reset dates matter.",
+        "finding": "From December 2025 through August 2026 the policy rate was 25 basis points below its November 2025 level. September erased the cut. For a borrower facing a reset, the reset month matters more than the zero year-on-year change.",
+        "limit": "Existing fixed-rate loans could miss the entire move. A narrower bank spread can also preserve a discount after the policy rate returns.",
+        "watch": "Compare like-for-like new loan quotes in August and after September. Lower later quotes would show that cheaper credit outlasted the policy cut."
+      }
+    },
+    "fiscal": {
+      "input_id": "35a411de183822f7197d042a68dcdf974f65e4c01cf842fb849daf13d3325431",
+      "zh": {
+        "title": "税收回升，债务负担仍在加重",
+        "finding": "2025 年每 100 美元 GDP 对应的税收比上年多了约 0.98 美元，中央政府债务却也多了约 1.37 美元。收入端在修复，债务相对经济规模仍连续第三年上升。判断财政是否好转，关键在新增收入能留下多少。",
+        "limit": "税收是当年流入，债务是历年累积。不能把两个变化相减当作赤字，也还分不清是利息增加还是其他开支扩大。",
+        "watch": "先看扣除利息后的财政收支。若这项余额持续改善而债务占比仍升，利息支出和名义 GDP 增速就比税收更值得查。"
+      },
+      "en": {
+        "title": "Tax receipts recovered without stabilising debt",
+        "finding": "In 2025 tax receipts rose by about $0.98 per $100 of GDP, while central government debt increased by $1.37 on the same scale. Debt relative to output rose for a third year. How much of the revenue gain survives after spending is now the key question.",
+        "limit": "Taxes are an annual flow and debt is a stock. Subtracting these changes cannot reveal the deficit or distinguish interest costs from other spending.",
+        "watch": "Check the budget balance before interest. If it keeps improving while debt rises relative to GDP, examine interest costs and nominal GDP growth."
+      }
+    },
+    "trade": {
+      "input_id": "15bb7ccd95986e3e4a5f83434379e7ceaebd5e6aeab90707c79a066f36d7efac",
+      "zh": {
+        "title": "进口反弹有补缺口的成分，内需走强还要再看",
+        "finding": "2023 年实际进口收缩，2024 年一反弹就跑赢了出口。把起点放回 2021 年，进口累计增幅却仍略低于出口。这让“进口持续快于出口”的解释站不住脚。",
+        "limit": "企业补库存和家庭增加购买都能拉高进口。缺少库存与最终销售数据，不能把这次反弹直接当成消费热潮，也不能从两项增速推出贸易逆差。",
+        "watch": "若进口继续快于出口，同时实际最终销售加快、库存相对销售没有积压，内需扩张的解释才更有说服力。"
+      },
+      "en": {
+        "title": "An import rebound is weak evidence of a spending boom",
+        "finding": "Real imports shrank in 2023 and outpaced exports on the rebound in 2024. Measured from 2021, cumulative import growth still trailed exports. The apparent import lead depends on the weak starting year.",
+        "limit": "Inventory rebuilding can lift imports just as purchases by households can. Growth rates alone also leave the size of the trade balance unknown.",
+        "watch": "A sustained import lead alongside faster real final sales and stable inventories relative to sales would strengthen the domestic demand explanation."
+      }
+    },
+    "population": {
+      "input_id": "160d17941c760e489f5be151a29e27dac95f26b27cf95c2a1144faff06f8a8d0",
+      "zh": {
+        "title": "人口净增量近乎减半，住房需求还得看家庭户数",
+        "finding": "2025 年美国人口净增约 178 万，上年约 325 万。如果平均每户住的人数固定，需要额外容纳的家庭数量也会接近减半。这给新增住房需求设了一个偏弱的起点。",
+        "limit": "年轻人搬离父母家、独自租房，人口总量不变也会多出一户。同样，全国增量放慢不代表人口流入城市的住房压力同步下降。",
+        "watch": "若新增家庭户数保持稳定、空置率还在下降，住房需求就比人口数据暗示的更强。解释人口增量的变化还需要净迁移和死亡数据。"
+      },
+      "en": {
+        "title": "Population gains nearly halved. Household formation matters for housing.",
+        "finding": "The US added about 1.78 million residents in 2025 after 3.25 million a year earlier. At constant household size the number of additional households needing homes would also nearly halve.",
+        "limit": "Young people moving out create households without adding residents. Cities attracting new arrivals may also diverge from the national trend.",
+        "watch": "Stable household formation and falling vacancy rates would indicate stronger housing demand. Explaining the population shift requires migration and deaths as well as births."
+      }
+    },
+    "structure": {
+      "input_id": "5209f8a9c78553858d32628526cc6493cea6b3f46a20c3aff48ae46b9247f741",
+      "zh": {
+        "title": "开户接近普及，判断数字金融还要看谁在持续使用",
+        "finding": "2017 至 2021 年，有账户和用过数字支付的成年人占比一起提高，两者相差约 2 个百分点。开户覆盖继续增加的同时，还看不出使用率在追近。只用开户数衡量推广效果，容易高估进展。",
+        "limit": "2024 年有账户的比例已超过 97%，但支付数据止于 2021 年。两项调查比例也无法识别哪位持有人从未使用，更看不出偶尔使用和日常使用的区别。",
+        "watch": "补齐同年支付数据后，再看每月活跃用户占比。若新增账户主要集中在经常使用的人群中，覆盖扩大的意义才更明确。"
+      },
+      "en": {
+        "title": "Wide account access leaves a question about regular use",
+        "finding": "Account ownership and digital payments both gained between 2017 and 2021, yet their gap stayed close to two percentage points. Counting new accounts alone says little about whether use is catching up.",
+        "limit": "Ownership passed 97% in 2024, but payments end in 2021. Separate survey shares cannot identify which owners are inactive or distinguish occasional use from a habit.",
+        "watch": "Match both measures in the same survey and check monthly activity. Regular use among new account holders would make the coverage gain more persuasive."
+      }
+    },
+    "jobs": {
+      "input_id": "536bc9fda7f9592e87f6e508599664f20a4e7c2687fe959eebbe202fa637a04e",
+      "zh": {
+        "title": "就业降温对刚入场的年轻人更明显",
+        "finding": "2023 年以来，青年失业率上升约 1.39 个百分点，总体只升约 0.56 个百分点。两组差距连续扩大。只看总体，很容易低估初次求职和资历较浅的人可能面对的压力。",
+        "limit": "青年还包括有工作经验的人，总体里也包含青年。差距拉大既可能是入门岗位减少，也可能是更多年轻人开始找工作。仅凭比率不能判定企业在集中裁员。",
+        "watch": "把青年就业人口比和劳动参与率放在一起看。若两者都升，更多人入场是有力解释。若参与率稳定、就业人口比下降，岗位不足更值得担心。"
+      },
+      "en": {
+        "title": "Young workers face the sharper deterioration",
+        "finding": "Since 2023 youth unemployment has risen about 1.39 percentage points against 0.56 overall. A widening gap in both years suggests the headline understates the pressure facing less experienced job seekers.",
+        "limit": "Young workers include experienced employees and also enter the overall rate. More young people starting a search can widen the gap even without a surge in dismissals.",
+        "watch": "Rising youth employment relative to population alongside higher participation would point to new entrants. Falling employment with stable participation would favour a shortage of jobs."
+      }
+    }
+  },
+  "CHN": {
+    "growth": {
+      "input_id": "b78773e89e0564425385163536b4dfa3ab5e2a4a1a21862b052c8c96318e1150",
+      "zh": {
+        "title": "总量增速接近去年，年轻人找工作的压力却加大了",
+        "finding": "2025 年经济增速和上年都在 5% 左右，人口继续减少，人均实际产出增速反而略有提高。如果要解释为什么一部分人感受不到增长，先看新增工作机会如何分配。",
+        "limit": "青年失业率上升约 0.75 个百分点，总体只升约 0.03 个百分点。这种分化值得追踪，但更多毕业生入场也可能暂时推高青年失业率。",
+        "watch": "若青年劳动参与率上升、就业人口比也改善，压力可能来自求职人数增加。若参与率稳定而就业人口比下降，增长吸纳年轻人的能力就值得重新评估。"
+      },
+      "en": {
+        "title": "Steady growth masks increasing pressure on young job seekers",
+        "finding": "Growth stayed close to 5% in 2025. With a shrinking population, output per person even picked up slightly. The distribution of job opportunities could help explain a weaker experience for some households.",
+        "limit": "Youth unemployment rose around 0.75 percentage points against roughly 0.03 overall. An influx of graduates could also lift that rate temporarily.",
+        "watch": "Higher youth participation alongside better employment would favour a larger pool of applicants. Falling employment with stable participation would raise doubts about hiring."
+      }
+    },
+    "prices": {
+      "input_id": "524f5782c93b74ef8effa181bab106d462842608cc0705098d868839fc9fb09f",
+      "zh": {
+        "title": "物价几乎没涨，家庭预算更看收入能否稳定",
+        "finding": "从 2022 年到 2025 年，平均消费篮子累计只贵了约 0.5%。同样的名义收入大体能维持原有购买力。要解释家庭为何缩减某类消费，工资和就业稳定性比全国 CPI 更值得先查。",
+        "limit": "平均涨幅接近零，也可能是食品降价抵消了服务涨价。住房、照护支出较多的家庭未必感到轻松。",
+        "watch": "若多数消费类别也持续降价，同时实际销量下降，需求疲弱的解释才会比少数品类降价更有力。"
+      },
+      "en": {
+        "title": "With prices nearly flat, income security matters more",
+        "finding": "The national basket cost only about 0.5% more in 2025 than in 2022. Flat pay roughly preserved average purchasing power. Pay and job security deserve a closer look when explaining spending cuts.",
+        "limit": "Cheaper food could mask dearer services. Care-heavy budgets may still be under pressure.",
+        "watch": "Widespread price declines alongside shrinking sales volumes would strengthen the case for weak demand."
+      }
+    },
+    "rates": {
+      "input_id": "e2aee1e5de2a98551202359a04c5eadf6eaf40297b0dd69187498e72be4790da",
+      "zh": {
+        "title": "政策基准平稳，贷款是否变便宜要看银行报价",
+        "finding": "从 2025 年 11 月至 2026 年 11 月，这条政策利率每月都为 3%。如果企业发现融资成本下降，单靠这条基准解释不了变化，贷款利差和借款期限更值得查。",
+        "limit": "不同类型企业拿到的利率不同。大企业贷款占比上升也可能压低平均报价，小企业未必受益。",
+        "watch": "固定期限、信用等级和企业规模，若同类新贷款利率普遍下降，才支持融资条件广泛改善。"
+      },
+      "en": {
+        "title": "Bank pricing matters when the policy benchmark stands still",
+        "finding": "The rate stayed at 3% every month from November 2025 to November 2026. A fall in business borrowing costs would need another explanation, such as narrower loan spreads.",
+        "limit": "Lending more to large firms can lower average rates while leaving small borrowers untouched.",
+        "watch": "Look for lower rates within the same maturity, risk and firm-size groups before calling credit broadly cheaper."
+      }
+    },
+    "fiscal": {
+      "input_id": "1a245ae35cadec2c5086844dcb4627a9546e59a806b84ea7171990a724048251",
+      "zh": {
+        "title": "税收占比下滑，收入端也在承压",
+        "finding": "2024 年税收占 GDP 比重回落，同期名义税收比上年少约 4,250 亿元。即便撇开 GDP 这个分母，按这一口径能收到的税款也少了，维持原有支出就更依赖其他收入或融资。",
+        "limit": "这张表只覆盖特定税收口径，退税时间变化也可能让一年的收入偏低。不能据此估算全部财政缺口。",
+        "watch": "先核对退税和一次性收入，再比较连续两年同口径税收。若只是入账跨年，收入承压的判断应当下调。"
+      },
+      "en": {
+        "title": "Tax weakness extends beyond the GDP denominator",
+        "finding": "Nominal tax revenue in this series fell by roughly 425 billion yuan in 2024 as the tax share fell. Maintaining spending would require more funding elsewhere, all else equal.",
+        "limit": "The series covers only part of public revenue. Refund timing can depress a single year.",
+        "watch": "Compare receipts after removing one-offs and refund shifts. A reversal from timing alone would weaken the pressure argument."
+      }
+    },
+    "trade": {
+      "input_id": "60b0a0b23fbf7099f22e0b734940d0abc88cb584c334d6ce6709433a118ad8cf",
+      "zh": {
+        "title": "2025 年中国出口量增速高于进口量增速",
+        "finding": "按 IMF 2026 年 10 月《世界经济展望》的估算，2025 年中国商品与服务出口量增长 9.12%，进口量增长 1.48%。两边都在增长，出口增速高出 7.64 个百分点。",
+        "limit": "两项增速各有自己的基数。这个差额无法说明贸易顺差扩大了多少，也不能直接换算成净出口对 GDP 增长的贡献。",
+        "watch": "要判断外需对经济增长的支撑力度，可核对国民账户中的净出口贡献，并查看进口中设备与中间品的变化。"
+      },
+      "en": {
+        "title": "Chinese export volumes grew faster than imports in 2025",
+        "finding": "The October 2026 IMF World Economic Outlook estimates that exports of goods and services grew 9.12% in volume in 2025. Import volumes grew 1.48%. Both expanded, with export growth ahead by 7.64 percentage points.",
+        "limit": "The two rates use different starting values. Their gap cannot measure the change in the trade surplus or the contribution of net exports to GDP growth.",
+        "watch": "Check the national accounts contribution from net exports and the share of equipment and intermediate goods in imports."
+      }
+    },
+    "population": {
+      "input_id": "d508c573f3e893a13aa9f4edb5014661dabd1d9e48f7bac88b6743805b33759c",
+      "zh": {
+        "title": "出生率短暂回升，尚未扭转人口减少",
+        "finding": "2024 年粗出生率略有回升，2025 年总人口却减少约 239 万，比上年多减约 66 万。按新增人口估算市场需求的企业，若只看出生率会把反弹看得过早。",
+        "limit": "出生数只占人口变动的一部分，两张表的末年还相差一年。特定年龄段的人数可以逆着总量变化。",
+        "watch": "先补齐死亡和净迁移数据。若目标年龄段持续增加，即使全国人口减少，也应重估该群体的市场规模。"
+      },
+      "en": {
+        "title": "A birth-rate bounce has yet to reverse population loss",
+        "finding": "The birth rate rose in 2024, yet the population fell by about 2.39 million in 2025, roughly 660,000 more than the previous loss. Planning demand from births alone risks calling a recovery early.",
+        "limit": "Births cover one component and the series end a year apart. Specific age groups can move against the total.",
+        "watch": "Check deaths, migration and the size of the relevant age group. Sustained growth in that group would change its market outlook."
+      }
+    },
+    "structure": {
+      "input_id": "f16ff63848c2a8dcf18ab4fa3489074cd908c79bb48b0ec666034b710422d8f1",
+      "zh": {
+        "title": "数字支付的普及速度已追上开户",
+        "finding": "2021 至 2024 年，数字收付款覆盖率增加约 2.53 个百分点，开户率只增约 0.67 个百分点，两者差距缩到 1 个百分点以内。下一步识别使用障碍，按地区和年龄拆分更有价值。",
+        "limit": "两项是全体成年人比例，差距很小也可能掩盖某些群体从未使用，或全年只用过一次。",
+        "watch": "若老年人和农村居民的月度活跃率仍明显偏低，全国覆盖接近并不意味着使用障碍消失。"
+      },
+      "en": {
+        "title": "Digital payment reach has nearly caught up with account access",
+        "finding": "From 2021 to 2024 digital use gained about 2.53 points against 0.67 for ownership. With the gap below one point, age and geography are more revealing.",
+        "limit": "Separate adult shares can hide people who never pay digitally or use the channel only once.",
+        "watch": "Low monthly activity among older or rural adults would reveal barriers behind the near-parity."
+      }
+    },
+    "jobs": {
+      "input_id": "709b899dfde7fc78bdbde351d5f387ad4d90591b70c250f1c5146e9f60c041e3",
+      "zh": {
+        "title": "总体就业变化很小，青年求职压力却在反复",
+        "finding": "2024 年青年失业率一度回落，2025 年又超过 2023 年。同期总体失业率仍低于 2023 年。依据总体走势判断入门岗位是否充足，容易过于乐观。",
+        "limit": "这里采用国际劳工组织模型估计，和本国月度调查口径可能不同。年度平均也看不出毕业季波动。",
+        "watch": "看青年就业人口比是否连续下降，再对照参与率。若只是更多人开始找工作，判断应转向入场增加。"
+      },
+      "en": {
+        "title": "The youth setback outlasted the improvement in overall employment",
+        "finding": "Youth unemployment fell in 2024 then passed its 2023 level in 2025. The overall rate stayed below 2023. The headline is a poor guide to entry-level prospects.",
+        "limit": "These are ILO modelled annual estimates. They may differ from domestic monthly surveys and smooth graduation peaks.",
+        "watch": "Check youth employment relative to population and participation. A rise in new entrants could explain the change."
+      }
+    }
+  },
+  "DEU": {
+    "growth": {
+      "input_id": "f1aa92942a949e131179011ccbb0a3840ac47ff9148ad86f2ecca0aa6293a30c",
+      "zh": {
+        "title": "德国止住了下滑，复苏还没有惠及求职者",
+        "finding": "2025 年增长转正，但按实际 GDP 增速连乘，当年产出仍比 2022 年低约 1.1%。失业率又连升两年。对企业扩招而言，这轮回升提供的需求信号仍弱。",
+        "limit": "人均产出也开始回升，不能忽视这个转折。不同表反推的增速有差异，累计缺口只用 GDP 主序列计算。",
+        "watch": "若产出收复 2022 年水平，失业率也在参与率稳定时回落，复苏才更有广度。"
+      },
+      "en": {
+        "title": "Germany has stopped shrinking but job seekers still face a weak recovery",
+        "finding": "Compounding annual GDP growth leaves 2025 output about 1.1% below 2022. Two years of rising unemployment add to the case for caution about hiring.",
+        "limit": "Output per person has turned up. The two sources differ, so only the headline series measures the cumulative loss.",
+        "watch": "A return to 2022 output with falling unemployment and stable participation would signal a broader recovery."
+      }
+    },
+    "prices": {
+      "input_id": "e075489531b4facb3390423c4892952e1f9a746cf8040ffc8741c62ab4570d54",
+      "zh": {
+        "title": "通胀降得慢了，工资追赶仍有空间",
+        "finding": "2024 年通胀大幅回落后，2025 年只再降约 0.08 个百分点。2022 年以来的累计涨幅仍接近 11%，靠通胀自行回落很难补齐家庭的购买力缺口。",
+        "limit": "若工资此前已跑赢物价，家庭就没有同样的缺口。",
+        "watch": "把同期税后工资中位数与累计涨幅比较。超过这条线时，应转查不同家庭的支出结构。"
+      },
+      "en": {
+        "title": "Slower disinflation puts the emphasis on pay",
+        "finding": "After a sharp drop in 2024, inflation eased just 0.08 points in 2025. Prices still stood nearly 11% above 2022. Buying power depends on how far wages caught up.",
+        "limit": "Workers whose pay already outpaced prices face a different situation.",
+        "watch": "If median take-home pay beat cumulative inflation, examine differences in household budgets."
+      }
+    },
+    "rates": {
+      "input_id": "40de9ef7a18d648b01e87be87b688bab5e55e748006d3ab2495481134732976a",
+      "zh": {
+        "title": "德国利率数据止于 1998 年，不能用来判断今天的借款成本",
+        "finding": "这条历史序列在 1998 年 12 月下调 30 个基点后结束。把最后一个值沿用到今天，会让任何当期实际利率估算失去依据。",
+        "limit": "当年的政策变化也未必等幅传到银行贷款。",
+        "watch": "研究今天的融资成本，先匹配同期适用的政策基准和德国新发贷款利率。"
+      },
+      "en": {
+        "title": "The final rate cut belongs to 1998",
+        "finding": "This series ends with a 30 basis point cut in December 1998. Carrying it forward would invalidate a present-day real rate estimate.",
+        "limit": "Pass-through to German loans was uncertain even then.",
+        "watch": "Match a contemporaneous applicable benchmark to rates on new German loans."
+      }
+    },
+    "fiscal": {
+      "input_id": "0d05ea15f2ddc7e9291ffd461723c12836bc3b613c2c80ec29620bfc1a0b48d4",
+      "zh": {
+        "title": "税收开始修复，尚未追上此前的经济占比",
+        "finding": "2024 年名义税收增加，税收占比也回升，但只收复了上年降幅的约四分之一。依赖税收恢复来增加支出，余地仍有限。",
+        "limit": "税收占比还受税制调整影响，本表缺少同期债务数据。",
+        "watch": "若剔除一次性入账后，税收占比仍能回到 2022 年水平，收入修复的判断就更稳。"
+      },
+      "en": {
+        "title": "Tax receipts have recovered only part of the lost ground",
+        "finding": "Nominal receipts rose in 2024, yet the tax share regained only about a quarter of the previous decline. That limits the case for extra spending funded by recovery alone.",
+        "limit": "Tax rules may shift the share. Comparable debt figures are missing.",
+        "watch": "Look for a return to the 2022 share after excluding one-off receipts."
+      }
+    },
+    "trade": {
+      "input_id": "399cc99a5b9d0e5e626aa5855d562b35d14a7391507ef6507dd61ca689ce9d62",
+      "zh": {
+        "title": "进口恢复了，出口仍是薄弱环节",
+        "finding": "实际出口连续三年收缩，2025 年进口却转为增长。出口跌幅收窄仍不足以说明海外订单已开始带动生产。",
+        "limit": "进口也可能是企业补充生产材料，给后续出口备货。",
+        "watch": "若出口订单和实际出口量同时回升，进口增加就更像生产恢复的前兆。"
+      },
+      "en": {
+        "title": "An import recovery leaves exports as the weak spot",
+        "finding": "Real exports contracted for a third year while imports grew in 2025. A smaller export decline gives little evidence of overseas demand lifting production.",
+        "limit": "Firms could be importing inputs to fulfil new orders.",
+        "watch": "Rising export orders and volumes together would support that interpretation."
+      }
+    },
+    "population": {
+      "input_id": "ee3973d0f9e8d068992bf160d9c82a0feef09475e76c663ff40f2688461b6f50",
+      "zh": {
+        "title": "人口接近零增长，新增需求更看地区流动",
+        "finding": "2025 年全国只净增约 5,500 人，上年净增约 23 万。靠全国人口增长推算新增住房需求，很容易漏掉人口流入的城市。",
+        "limit": "人口持平也能伴随家庭规模缩小，从而增加住房需求。",
+        "watch": "若主要城市的家庭户数仍快速增加，应当上调对当地新增需求的估计。"
+      },
+      "en": {
+        "title": "Flat national population shifts attention to local demand",
+        "finding": "Germany added about 5,500 residents in 2025 after roughly 230,000 the year before. National growth can obscure housing needs in destination cities.",
+        "limit": "Smaller households can also raise housing demand with a flat population.",
+        "watch": "Rapid household formation in major cities would support a stronger local view."
+      }
+    },
+    "structure": {
+      "input_id": "939d53c6ae9820a1bf6bb05a98a3dfece9565c0116d49bab484fc768433555a3",
+      "zh": {
+        "title": "支付覆盖接近上限，服务质量更能区分使用体验",
+        "finding": "2021 年两项覆盖率都超过 99%。继续看有没有用过数字支付，已很难分辨服务改善了多少。",
+        "limit": "2024 年账户覆盖有所回落，缺少同年支付调查，不能沿用先前的高覆盖结论。",
+        "watch": "先查最新未覆盖人群，再比较不同年龄层交易失败率和费用。"
+      },
+      "en": {
+        "title": "Near-universal reach makes reliability a better test",
+        "finding": "Both shares exceeded 99% in 2021. Ever using a digital payment offers little room to distinguish service quality.",
+        "limit": "Ownership slipped in 2024 and matching payments data are missing.",
+        "watch": "Recheck current exclusion, transaction failures and fees by age."
+      }
+    },
+    "jobs": {
+      "input_id": "eb2f7fcb97afef926af2aba9ac558f106aaf5f0bf08036c11446563899de23fe",
+      "zh": {
+        "title": "青年和总体失业率都在上升，压力已超出入门岗位",
+        "finding": "2025 年总体失业率升幅略大于青年。两者差距缩小，却没有哪一组的失业率下降，把差距收窄当成青年就业改善会误判。",
+        "limit": "总体包含青年，无法直接读出其他年龄段的变化幅度。",
+        "watch": "若分年龄就业人口比普遍回升，失业率上行可能更多反映求职者增加。"
+      },
+      "en": {
+        "title": "Rising unemployment points beyond entry-level jobs",
+        "finding": "The overall rate rose slightly faster than the youth rate in 2025. Their gap narrowed while both groups deteriorated.",
+        "limit": "The overall measure includes youth, obscuring the exact change for older workers.",
+        "watch": "Rising employment across age groups would suggest more people entering the search."
+      }
+    }
+  },
+  "JPN": {
+    "growth": {
+      "input_id": "026da49422dd7adf36a6945b72acbbd8d58189c90f285b317dd5e9310a6b7c23",
+      "zh": {
+        "title": "日本这次回升有分量，人均产出尤其明显",
+        "finding": "2025 年的增长已补回上年实际 GDP 的降幅。人口又减少了约 61 万，人均产出增长约 1.69%。单看总量，会低估人均产出的改善幅度。",
+        "limit": "产出增加也可能留在企业利润中，尤其不能直接当作家庭实际加薪。",
+        "watch": "若实际工资和人均消费仍然下滑，就要把这次回升的范围限定在生产端。"
+      },
+      "en": {
+        "title": "Japan has recovered the lost output, with a larger gain per person",
+        "finding": "Growth in 2025 more than reversed the prior contraction. With roughly 610,000 fewer residents, output per person rose about 1.69%, outpacing the headline.",
+        "limit": "Gains could stay in company profits rather than reach pay packets.",
+        "watch": "Falling real wages and consumption per person would confine the recovery to production."
+      }
+    },
+    "prices": {
+      "input_id": "9aa57e13008ce964b709a63ba73d4de1b8f4817a50988eed136b62e837ac4bff",
+      "zh": {
+        "title": "上一轮加薪即使保住了购买力，2025 年也可能不够",
+        "finding": "2024 年涨薪 3% 略高于平均物价涨幅。2025 年同样的加薪却落后约 0.17 个百分点。用上一年的薪资标准安排开支，家庭余地会变小。",
+        "limit": "这是固定涨薪幅度的例子，奖金和实际工时可能改变全年收入。",
+        "watch": "若含奖金的税后收入涨幅连续超过 CPI，家庭购买力受压的判断就应减弱。"
+      },
+      "en": {
+        "title": "A raise that worked in 2024 fell short in 2025",
+        "finding": "A hypothetical 3% raise beat inflation in 2024 but missed it by roughly 0.17 points in 2025. Repeating the same deal would leave less room to spend.",
+        "limit": "Bonuses and hours can change actual annual earnings.",
+        "watch": "Sustained after-tax gains including bonuses above inflation would ease the concern."
+      }
+    },
+    "rates": {
+      "input_id": "5c2e923cc9307984c24d0901eccda4dd6e9041bdf4390a8deb6602b5dabe304f",
+      "zh": {
+        "title": "最近两月暂停调整，借款人仍要面对前三次上调",
+        "finding": "截至 2026 年 11 月的这一年，政策利率分三次累计升了 75 个基点。按年重定价的贷款可能一次承受多次调整。",
+        "limit": "固定利率借款人受到的影响较晚，存款人还可能增加利息收入。",
+        "watch": "若贷款重定价后的还款额仍然平稳，需检查合同上限和银行利差是否吸收了变化。"
+      },
+      "en": {
+        "title": "A pause leaves three increases to work through",
+        "finding": "Three moves added 75 basis points in the year to November 2026. Annual resets can expose borrowers to several moves at once.",
+        "limit": "Fixed-rate borrowers may feel little initially and savers may earn more.",
+        "watch": "Stable payments after resets would point to contract caps or offsetting bank spreads."
+      }
+    },
+    "fiscal": {
+      "input_id": "f1e8d8b2d8cf1243855415bf6f7542508814582c0b78a64775a7a48f0392d456",
+      "zh": {
+        "title": "新增税收近九成来自所得税和企业税",
+        "finding": "2025 财年，这两项合计贡献约 7.88 万亿日元，税收与印花收入总增量约 8.99 万亿。拿当年增收安排长期支出前，最该检查工资和利润能否持续支撑税源。",
+        "limit": "追缴、退税与制度变化都会影响入账，单年决算不足以确认税基永久扩大。",
+        "watch": "若剔除一次性因素后两项收入仍增长，且消费税也加快，增收才更稳固。"
+      },
+      "en": {
+        "title": "Income and corporate taxes supplied nearly nine tenths of the gain",
+        "finding": "Together they added about ¥7.88 trillion of the ¥8.99 trillion increase in FY 2025. Recurring spending depends heavily on whether wages and profits sustain that tax base.",
+        "limit": "Refunds, arrears and rule changes can distort a settlement.",
+        "watch": "Underlying gains in both taxes alongside stronger consumption tax would broaden the base."
+      }
+    },
+    "trade": {
+      "input_id": "828e19742d1883e5daeddea4b4a0a7b6033cd5cb04d86585ca258379df87a048",
+      "zh": {
+        "title": "出口优势已经缩到近乎消失",
+        "finding": "2023 年出口增长、进口萎缩，2024 年两者增速仅差约 0.02 个百分点。出口放慢和进口恢复同时发生，外需领先的迹象明显减弱。",
+        "limit": "两者规模不同，接近的增速也可能带来不同的净出口贡献。这里的数据止于 2024 年。",
+        "watch": "若下一年出口重新加快并带动净出口贡献回升，外需才重获支撑作用。"
+      },
+      "en": {
+        "title": "Japan’s export growth advantage nearly vanished",
+        "finding": "Exports grew while imports shrank in 2023. Slower exports and recovering imports left just 0.02 points between growth rates in 2024.",
+        "limit": "Different levels can still produce different contributions. Both series stop in 2024.",
+        "watch": "Faster exports alongside a higher net export contribution would restore the case for external support."
+      }
+    },
+    "population": {
+      "input_id": "f0ef929d05ccdb3895e2fba0d41d3c2305a539cebd29e610c4c78ee330299786",
+      "zh": {
+        "title": "市场规模收缩的风险，在儿童相关消费上更集中",
+        "finding": "到 2024 年，粗出生率和总和生育率已连续数年回落。总人口也在下降，按全国人口降幅估计新生儿用品需求，可能低估了压力。",
+        "limit": "单个孩子的支出增加仍可能抵消人数下降。",
+        "watch": "把出生人数和每名婴儿实际支出相乘。若后者增幅足够大，销售额仍能增长。"
+      },
+      "en": {
+        "title": "Demand for children’s goods faces a steeper demographic test",
+        "finding": "Both birth and fertility rates fell for several years through 2024 alongside declining population. The total headcount can understate pressure on infant goods.",
+        "limit": "Higher spending per child could compensate.",
+        "watch": "Compare births with real spending per infant to see if the latter offsets fewer customers."
+      }
+    },
+    "structure": {
+      "input_id": "268cdad8ce0c4a352462bd928c2fb9be26a0d2762da5a32e79445227a7c23315",
+      "zh": {
+        "title": "支付普及速度已慢下来，最后一段差距更值得查",
+        "finding": "数字支付使用率在 2014 至 2017 年提高近 6 个百分点，随后到 2021 年只增约 0.45 个百分点。原先快速扩大的覆盖面开始趋稳。",
+        "limit": "2024 年仅有开户数据，无法确认平台期延续至今。",
+        "watch": "若新一轮调查显示高龄人群使用率明显提高，覆盖仍有扩大空间。"
+      },
+      "en": {
+        "title": "Payment adoption slowed after its early surge",
+        "finding": "Usage gained nearly six points from 2014 to 2017, then only about 0.45 through 2021. Reach appeared to be levelling off.",
+        "limit": "Only ownership is available for 2024.",
+        "watch": "A fresh increase among older adults would reopen the case for wider adoption."
+      }
+    },
+    "jobs": {
+      "input_id": "d9b1414406e9849574a9397d7cd182fc69c617f0edd547808e6f33430c6c8e7b",
+      "zh": {
+        "title": "就业改善仍在继续，青年这一轮受益较少",
+        "finding": "2025 年两组失业率都下降，但青年降幅略小于总体。此前连续收窄的差距没有继续明显缩小，青年就业改善的速度值得留意。",
+        "limit": "两者变化都很小，模型估计的细微差异不宜解读为转折。",
+        "watch": "若青年新入职人数增加且就业人口比提高，就业机会改善的证据会更强。"
+      },
+      "en": {
+        "title": "Employment improved with less progress for young workers",
+        "finding": "Both rates fell in 2025, but the youth decline was slightly smaller. The gap stopped closing as it had previously.",
+        "limit": "The small modelled differences provide weak evidence of a turning point.",
+        "watch": "More young hires alongside a higher youth employment ratio would strengthen the improvement case."
+      }
+    }
+  },
+  "GBR": {
+    "growth": {
+      "input_id": "ec9f0e7dfc8d8c9d3daa94f274efc1cf50cde0da4c0c28786d4a0874b2eb9ef3",
+      "zh": {
+        "title": "英国人均产出终于回升，就业恢复仍落后",
+        "finding": "2025 年总量增速只比上年高约 0.31 个百分点，人均产出却从略降转为增长约 1%。人口增速放慢，使这轮回升比总量显示的更明显。",
+        "limit": "总体失业率连续三年攀升。对仍在找工作的人，平均产出回升未必能改善收入。",
+        "watch": "若就业人口比也转升，人均改善才更可能惠及更多家庭。"
+      },
+      "en": {
+        "title": "UK output per person has recovered ahead of employment",
+        "finding": "Growth gained just 0.31 points in 2025, yet output per person moved from a small decline to roughly 1% growth as population gains slowed.",
+        "limit": "Unemployment rose for a third year, leaving job seekers exposed.",
+        "watch": "A higher employment ratio would suggest more households are sharing the recovery."
+      }
+    },
+    "prices": {
+      "input_id": "2138f9a52800386567d847d70cf254be0206476b133cacd9a66f5c3aa2aadab3",
+      "zh": {
+        "title": "原本够用的加薪，可能又跟不上物价",
+        "finding": "一份涨幅固定为 3.5% 的工资在 2024 年能跑赢物价，到 2025 年却出现缺口。通胀反弹让靠固定年度调薪的家庭更容易遇到预算压力。",
+        "limit": "实际工资调整和家庭消费结构可能不同。",
+        "watch": "若税后工资涨幅普遍超过 3.88%，再通胀对当年购买力的压力就较小。"
+      },
+      "en": {
+        "title": "Renewed inflation tests fixed pay increases",
+        "finding": "A hypothetical 3.5% raise beat prices in 2024 but fell behind in 2025. Fixed annual deals became more vulnerable.",
+        "limit": "Actual pay increases and household budgets vary.",
+        "watch": "Widespread take-home pay growth above 3.88% would temper this concern."
+      }
+    },
+    "rates": {
+      "input_id": "cf2f6287373b4f902b63059897f6cd8aec299d07a41246ff65bc517bc27777d2",
+      "zh": {
+        "title": "低利率期持续了近一年，续贷月份决定受益机会",
+        "finding": "从 2025 年 12 月到 2026 年 10 月，利率连续十一个月低于起点，11 月又回到 4%。年末才续贷的人可能错过这段窗口。",
+        "limit": "固定期限贷款报价会提前反映市场预期。",
+        "watch": "若 11 月同期限贷款报价仍低于上年同期，实际优惠就比政策窗口更长。"
+      },
+      "en": {
+        "title": "A lower-rate window lasted most of the year",
+        "finding": "The benchmark stayed below its starting level for eleven months before returning to 4% in November 2026. Late renewals may have missed the window.",
+        "limit": "Fixed-term offers can anticipate policy changes.",
+        "watch": "Lower comparable November quotes year on year would indicate a longer discount."
+      }
+    },
+    "fiscal": {
+      "input_id": "d12c338fb40813ec2b8fa5cb9692e1a794412bc5577acd6e2e33db65b53d166f",
+      "zh": {
+        "title": "连续下降的债务占比在 2025 年掉头",
+        "finding": "前三年中央政府债务占比逐年下降，2025 年却在税收占比提高时反弹。此前的改善能否延续，更取决于支出和利息压力。",
+        "limit": "名义 GDP 增长放慢也会抬高债务比率。",
+        "watch": "若基本收支改善且债务占比很快恢复下降，这次反弹更像短期扰动。"
+      },
+      "en": {
+        "title": "The decline in the debt ratio has broken",
+        "finding": "After three annual falls, central debt relative to GDP rose in 2025 despite a higher tax share. Spending and interest costs merit scrutiny.",
+        "limit": "Slower nominal GDP growth can also raise the ratio.",
+        "watch": "A stronger primary balance and renewed decline would suggest a temporary setback."
+      }
+    },
+    "trade": {
+      "input_id": "b9376e2c2886343e8039f045866bc9de18494b4e878fb99d1f18d43ff4f61cf3",
+      "zh": {
+        "title": "连看三年，进口需求比出口恢复得更快",
+        "finding": "从 2022 年算起，进口实际增长约 5.2%，出口仅增约 0.8%。出口虽连续两年增长，主要还在填补 2023 年的损失。",
+        "limit": "进口可能包含出口生产所需的原料。",
+        "watch": "若资本品进口增加后出口订单也上升，应重新评估进口对未来产能的意义。"
+      },
+      "en": {
+        "title": "UK imports have recovered faster than exports",
+        "finding": "Real imports gained about 5.2% from 2022 to 2025 against 0.8% for exports. Two years of export gains mostly repaired the 2023 loss.",
+        "limit": "Imports may include inputs for export production.",
+        "watch": "Capital goods imports followed by stronger export orders would point to capacity expansion."
+      }
+    },
+    "population": {
+      "input_id": "2a3a3997abf07692037e6c0f11021c9228776b777c7586f258429b58e5130a6c",
+      "zh": {
+        "title": "新增人口骤减，让住房需求更依赖家庭怎么分户",
+        "finding": "2025 年人口净增约 22 万，上年约 76 万。只靠新增人口推算，住房需求的增量会显著缩小。",
+        "limit": "较小的家庭规模或城市间迁移可以抵消全国人口放缓的影响。",
+        "watch": "若新增家庭户数仍在上升，住房需求就可能比人口数字更强。"
+      },
+      "en": {
+        "title": "Slower population gains put household formation in focus",
+        "finding": "Net additions fell from about 760,000 to 220,000 in 2025. A population-only estimate would imply much less additional housing demand.",
+        "limit": "Smaller households and internal moves can offset that slowdown locally.",
+        "watch": "More new households would support stronger demand than population suggests."
+      }
+    },
+    "structure": {
+      "input_id": "57f4281dc4df49ec69f545118b6f9af90fe60b6d16911b6d52d19fed50eb1dd2",
+      "zh": {
+        "title": "支付覆盖在上轮调查中已追近开户水平",
+        "finding": "2017 年数字支付使用率曾回落，到 2021 年升至 99% 以上。若关注谁被排除在外，应缩小到具体群体。",
+        "limit": "2024 年的账户数据无法回答支付回升是否持续。",
+        "watch": "若低收入群体仍频繁依赖现金，平均覆盖率就高估了替代现金的能力。"
+      },
+      "en": {
+        "title": "Payment reach caught up after an earlier dip",
+        "finding": "After slipping in 2017, digital use exceeded 99% in 2021. Finding exclusion now requires a narrower lens.",
+        "limit": "The 2024 ownership observation cannot confirm continued use.",
+        "watch": "Persistent cash dependence among lower-income adults would challenge the aggregate picture."
+      }
+    },
+    "jobs": {
+      "input_id": "3348cee6e0615d46fe379bbf351f573ac1676bd6b70d118b9d63af852374b395",
+      "zh": {
+        "title": "青年失业率差距不再扩大，求职压力却在普遍增加",
+        "finding": "2025 年青年与总体差距略缩，主要是总体失业率升得更快。两组失业率都已连续三年上行。",
+        "limit": "更多人重返劳动力市场也会让失业率暂时升高。",
+        "watch": "若各年龄组就业人口比同步下降，岗位不足的解释更有力。"
+      },
+      "en": {
+        "title": "A narrower youth gap reflects broader pressure",
+        "finding": "The gap edged down in 2025 as the overall rate rose faster. Both rates have climbed for three years.",
+        "limit": "Returning workers can temporarily lift unemployment.",
+        "watch": "Falling employment ratios across ages would strengthen the case for a jobs shortage."
+      }
+    }
+  },
+  "BRA": {
+    "growth": {
+      "input_id": "b649ea3cffe79e1ccdafc4aad7893f06fbfb6692186bfd0beb28729c4caeae8d",
+      "zh": {
+        "title": "巴西增长放缓，工作机会仍有韧性",
+        "finding": "2025 年实际 GDP 增速回落逾 1 个百分点，人均产出也放慢。若放缓已经扩散到就业，通常会担心求职更难，但青年与总体失业率都继续下降。",
+        "limit": "企业可能先削减工时，或者部分人退出求职，两者都让失业率显得平稳。",
+        "watch": "若实际工时和就业人口比也增加，就业韧性的判断才经得起检验。"
+      },
+      "en": {
+        "title": "Brazil’s jobs market has held up as growth slows",
+        "finding": "GDP growth lost over a point in 2025 and output per person slowed. Yet both overall and youth unemployment continued to fall, offering little sign of a broad hiring slump.",
+        "limit": "Fewer hours or workers leaving the labour force could conceal weakness.",
+        "watch": "Higher hours and employment relative to population would confirm resilience."
+      }
+    },
+    "prices": {
+      "input_id": "2ce520a13af8be4f192176dc407a563ffc4bf074fb64694c60c1e3876d745f04",
+      "zh": {
+        "title": "通胀反弹，让家庭重新面对加薪不足的风险",
+        "finding": "2025 年物价涨幅重回 5% 以上。按上年约 4.37% 的涨幅调薪，家庭若不动用储蓄，能买的东西就会变少。",
+        "limit": "奖金或更多工时可以弥补这部分差额。",
+        "watch": "若实际可支配收入仍在增长，购买力压力就小于单看工资推算的结果。"
+      },
+      "en": {
+        "title": "Inflation has overtaken last year’s pay benchmark",
+        "finding": "With inflation back above 5% in 2025, a raise matching the previous 4.37% pace would leave a shortfall for the same basket.",
+        "limit": "Bonuses and longer hours could bridge it.",
+        "watch": "Rising real disposable income would ease the concern."
+      }
+    },
+    "rates": {
+      "input_id": "796e29b30f1eeccd9a8c0d0722bf3fbea8c81203782067b432e1857bbcf1c996",
+      "zh": {
+        "title": "前期降息能否传到企业，比最近的暂停更重要",
+        "finding": "至 2026 年 11 月，政策利率一年内降了 125 个基点，近两月没有继续调整。旧贷款到期再借时，企业才可能明显感到成本变化。",
+        "limit": "若信贷风险溢价扩大，银行可能没有同步下调利率。",
+        "watch": "比较相同风险等级企业的续贷报价。若未下降，融资压力缓解的判断就要打折。"
+      },
+      "en": {
+        "title": "Earlier cuts still matter for refinancing",
+        "finding": "The benchmark fell 125 basis points in the year through November 2026 despite a two-month pause. Firms renewing loans may only now feel the change.",
+        "limit": "Wider risk spreads could absorb the cut.",
+        "watch": "Compare renewal rates at unchanged credit quality to test relief."
+      }
+    },
+    "fiscal": {
+      "input_id": "ff4ba8b62e134047bb53f6526b70b7f9d3745cd02589e044ea368911625ef2c3",
+      "zh": {
+        "title": "税收占比小幅提高，难抵债务负担的跃升",
+        "finding": "2025 年中央政府债务占 GDP 比重上升近 9 个百分点，扭转上年回落。税收占比只提高约 0.16 个百分点，新增收入未能阻止债务相对经济规模扩大。",
+        "limit": "存量债务的估值变化也会影响比率，不能把升幅当作当年赤字。",
+        "watch": "若基本收支稳定且估值影响随后逆转，持续恶化的担忧应减弱。"
+      },
+      "en": {
+        "title": "A small revenue gain failed to halt a debt jump",
+        "finding": "Central debt rose nearly nine points of GDP in 2025, reversing the previous decline. Tax receipts gained just 0.16 points of GDP.",
+        "limit": "Stock valuations can move the ratio independently of the annual deficit.",
+        "watch": "A stable primary balance and reversal of valuation effects would ease concern."
+      }
+    },
+    "trade": {
+      "input_id": "d965d40d69ce26e61cee0ae05492e373eb15bdbb4d6df1b8b06e307574445a80",
+      "zh": {
+        "title": "出口重新领先，进口从高位降速是关键",
+        "finding": "2025 年出口提速约 3.4 个百分点，进口却降速约 11.1 个百分点。进出口相对位置反转，大部分变化来自进口放缓。按三年累计，进口仍略快。",
+        "limit": "去年进口激增抬高了比较基数，不能据此断言国内需求萎缩。",
+        "watch": "若国内最终销售也下滑，才有更强证据把进口降速与内需疲弱联系起来。"
+      },
+      "en": {
+        "title": "Imports did most of the work in the export turnaround",
+        "finding": "Export growth gained about 3.4 points in 2025 while import growth lost 11.1. Slower imports explain most of the reversal. Imports still led over three years.",
+        "limit": "The previous import surge set a high base.",
+        "watch": "Falling final domestic sales would strengthen a weak demand explanation."
+      }
+    },
+    "population": {
+      "input_id": "77bc6a398190f24625696b234ba69d2d39d2c97212de6be2281f8a1149eef2d7",
+      "zh": {
+        "title": "人口增量变化不大，市场降速更该查人均需求",
+        "finding": "2025 年人口增速只比上年低约 0.02 个百分点，人均产出增速却回落约 1.1 个百分点。若消费品销量降速，单靠顾客人数很难解释。",
+        "limit": "人均产出和消费预算可能受不同因素影响。",
+        "watch": "若人均实际消费没有放慢，就应检查投资和其他支出。"
+      },
+      "en": {
+        "title": "Stable customer growth shifts attention to spending per person",
+        "finding": "Population growth eased only about 0.02 points in 2025 while per-capita output growth lost 1.1 points. Demographics alone would poorly explain any sales slowdown.",
+        "limit": "Output and household budgets can diverge.",
+        "watch": "Steady real spending per person would shift attention to investment and other demand."
+      }
+    },
+    "structure": {
+      "input_id": "ba80e51b9590794ae4d4af21fc2979b48dea0705ea838b4455b6991f2188e554",
+      "zh": {
+        "title": "新增账户没有带来同等幅度的支付普及",
+        "finding": "2021 至 2024 年，开户率上升约 2.35 个百分点，数字支付使用率只增约 0.85 个百分点。推广账户之外，商户受理和使用成本更值得追问。",
+        "limit": "两次调查覆盖的人群可能不同，无法识别新增客户的行为。",
+        "watch": "若新开户群体的交易频率也提高，应重新评估推广效果。"
+      },
+      "en": {
+        "title": "Account gains outpaced payment adoption",
+        "finding": "Ownership gained about 2.35 points from 2021 to 2024 against 0.85 for digital use. Merchant acceptance and costs deserve attention.",
+        "limit": "The surveys cannot track individual new customers.",
+        "watch": "More frequent payments by new owners would suggest better conversion."
+      }
+    },
+    "jobs": {
+      "input_id": "70061aeb34616c2eeb032a4ef203deef2fafecebdec2ef68a407957ca2ca2368",
+      "zh": {
+        "title": "青年求职压力下降得更快，差距仍然很大",
+        "finding": "2025 年青年失业率降幅超过总体两倍，两者差距却仍约 8 个百分点。改善有广度，但入门岗位仍值得单独跟踪。",
+        "limit": "更多青年回到学校也可能减少求职人数。",
+        "watch": "若青年就业人口比持续上升，才更支持岗位增加的解释。"
+      },
+      "en": {
+        "title": "Youth unemployment improved faster but remains elevated",
+        "finding": "The youth rate fell more than twice as much as the overall rate in 2025. A gap of roughly eight points still warrants tracking entry-level hiring.",
+        "limit": "More young people in school could reduce active searches.",
+        "watch": "Higher youth employment relative to population would support stronger hiring."
+      }
+    }
+  },
+  "IND": {
+    "growth": {
+      "input_id": "8c18db3bdf76dd7f22345a8660226d76fa1dd9e93636adbf09168de202138c6e",
+      "zh": {
+        "title": "印度增长加快，青年找工作仍未见好转",
+        "finding": "2025 年实际 GDP 增速回升，人均产出增速也从约 6.2% 提高到 6.9%。但青年失业率已连续两年上升。产出扩张足够快，新增机会能否覆盖初次求职者仍是疑问。",
+        "limit": "更多年轻人毕业后开始求职，也能同时推高就业人数和失业率。",
+        "watch": "若青年就业人口比跟着参与率上升，新增岗位可能已在吸纳这批人。若前者下降，就要查增长集中在哪些行业。"
+      },
+      "en": {
+        "title": "India’s faster expansion has yet to ease youth unemployment",
+        "finding": "Real GDP accelerated in 2025 and output growth per person rose from about 6.2% to 6.9%. Yet youth unemployment rose for a second year, raising questions about entry-level hiring.",
+        "limit": "More graduates seeking work can lift both employment and unemployment.",
+        "watch": "Rising employment alongside participation would favour new entrants. A falling employment ratio would warrant checking which sectors grew."
+      }
+    },
+    "prices": {
+      "input_id": "c6a078f46829a3c4cc75d8bac37e64566b92288f523966b2b841c9cd722f4975",
+      "zh": {
+        "title": "通胀降幅大，家庭加薪更容易转成实际购买力",
+        "finding": "2025 年平均物价涨幅不到上年一半。同样获得 4% 加薪的家庭，2024 年还跟不上通胀，2025 年已有增加购买量的空间。",
+        "limit": "食品支出比重高的家庭可能面对不同的物价涨幅。",
+        "watch": "若食品价格仍快于低收入群体的工资增长，购买力改善就没有普遍发生。"
+      },
+      "en": {
+        "title": "The inflation drop makes a raise go further",
+        "finding": "Inflation more than halved in 2025. A hypothetical 4% raise would now buy more of the average basket after falling short a year earlier.",
+        "limit": "Households with high food shares face a different basket.",
+        "watch": "Food prices outpacing low wages would narrow the improvement."
+      }
+    },
+    "rates": {
+      "input_id": "086fd1846d36bbff0b2b1c7dda86fb6f9d89b10f53f4b7d4ec340ccf5d081a32",
+      "zh": {
+        "title": "降息发生在前段，后续融资改善要看传导",
+        "finding": "2025 年 12 月下调 25 个基点，此后到 2026 年 9 月都未再调整。企业若在后几个月才拿到便宜贷款，需要检查旧合同的重定价周期。",
+        "limit": "银行竞争和借款人信用变化也能改变贷款报价。",
+        "watch": "若同期新增贷款利率和存量贷款利率都未下调，就不能确认降息已经减轻还款压力。"
+      },
+      "en": {
+        "title": "An early cut leaves transmission as the question",
+        "finding": "The December 2025 cut of 25 basis points was followed by a pause through September 2026. Later loan savings could reflect delayed resets.",
+        "limit": "Competition and credit quality can also affect pricing.",
+        "watch": "Unchanged rates on both new and existing loans would challenge the case for relief."
+      }
+    },
+    "fiscal": {
+      "input_id": "ed3fd5ca50fe74f55c3115224f9a3f8c8f74836ff7653a04db192d90ca05a17d",
+      "zh": {
+        "title": "孤立的税收读数支撑不了财政改善的结论",
+        "finding": "税收占比只有 2022 年，债务占比却止于 2018 年。把两者拼在一起，会把四年前的负担误当作当年需要偿付的债务。",
+        "limit": "单年税收金额可以说明收入规模，却无法说明这笔钱能覆盖多少利息。",
+        "watch": "先补齐同一年度的利息支出和财政收入，再比较利息占收入的比重。"
+      },
+      "en": {
+        "title": "A single tax observation cannot establish fiscal improvement",
+        "finding": "Tax data cover 2022 alone while debt ends in 2018. Combining them would attach an old burden to a later revenue base.",
+        "limit": "Receipts alone reveal little about interest coverage.",
+        "watch": "Compare interest expense relative to total revenue in matched years."
+      }
+    },
+    "trade": {
+      "input_id": "9fa3d60330778b3bc1eb3b836424568c428db15434c7ccbc54f1bee941dcf54f",
+      "zh": {
+        "title": "出口重新领先，海外销售的支撑比上年更清楚",
+        "finding": "2025 年出口加速、进口放缓，出口在三年累计增幅上也领先。这次领先有跨年度证据，不太像单纯由前一年低基数造成。",
+        "limit": "进口中间品减少也可能意味着生产企业压缩备货。",
+        "watch": "若出口订单继续增加，同时中间品进口恢复，外需扩张的判断更可靠。"
+      },
+      "en": {
+        "title": "Export strength extends beyond a single year",
+        "finding": "Exports accelerated as import growth eased in 2025. A cumulative export lead over three years weakens a simple base-effect explanation.",
+        "limit": "Lower imports of inputs could reflect destocking.",
+        "watch": "Further orders alongside a recovery in intermediate imports would confirm external demand."
+      }
+    },
+    "population": {
+      "input_id": "a22787ac876c72286fc3fe6c5634224d88cdbc9a2fc6ca2cc6d1ee28725bc27c",
+      "zh": {
+        "title": "人口仍在增加，但增长机会更集中在人均购买能力",
+        "finding": "2025 年增加近 1,293 万人，人口增速约 0.9%。同期人均产出增长接近 7%。对消费市场而言，每位顾客能多花多少，比新增顾客数量更值得查。",
+        "limit": "平均产出上升可能集中在高收入群体。",
+        "watch": "若实际收入中位数和大众消费销量也加快，市场扩张才更具广度。"
+      },
+      "en": {
+        "title": "Spending power matters more than headcount alone",
+        "finding": "India added nearly 12.93 million people in 2025, about 0.9%, while output per person rose nearly 7%. The larger opportunity may lie in spending per customer.",
+        "limit": "Output gains can concentrate at the top.",
+        "watch": "Faster median real income and mass-market sales would support broader expansion."
+      }
+    },
+    "structure": {
+      "input_id": "42fc4eecbb3c729401bcd9a7405a41986a2cebfa2cb925e6fb36399709723e52",
+      "zh": {
+        "title": "开户普及之后，最大的缺口在实际支付",
+        "finding": "2024 年接近九成成年人有账户，用过数字支付的却不到一半。即使使用率比上轮提高逾 13 个百分点，普及支付仍比继续开户更有空间。",
+        "limit": "两项比例之差不能直接当作闲置账户比例。",
+        "watch": "若同一批持有人的月度交易明显增加，覆盖和使用脱节的判断就应减弱。"
+      },
+      "en": {
+        "title": "The larger gap is in making payments",
+        "finding": "Nearly nine in ten adults had accounts in 2024, yet fewer than half used digital payments despite a gain above 13 points since 2021.",
+        "limit": "Separate shares cannot identify dormant accounts.",
+        "watch": "More monthly transactions by the same owners would indicate deeper use."
+      }
+    },
+    "jobs": {
+      "input_id": "02977e27a9119a194c5e6d8256cc5bd8a2d731a18c8ca1a7ce9ce8b292010c84",
+      "zh": {
+        "title": "青年求职压力连续回升，总体数字变化很小",
+        "finding": "从 2023 年到 2025 年，青年失业率回升约 0.43 个百分点，总体增幅不足 0.05 个百分点。只看总体很容易错过这段变化。",
+        "limit": "就业和继续教育之间的选择也会改变求职者构成。",
+        "watch": "同时看离校青年中没有工作也未接受培训的比例。若也上升，就要更重视入门岗位不足。"
+      },
+      "en": {
+        "title": "Young job seekers face a setback hidden in the average",
+        "finding": "From 2023 to 2025 the youth rate gained about 0.43 points while the overall rate rose less than 0.05 points.",
+        "limit": "School enrolment can change the mix of job seekers.",
+        "watch": "A rising share outside work, education and training would reinforce concern about entry-level jobs."
+      }
+    }
+  },
+  "KOR": {
+    "growth": {
+      "input_id": "42902d1f9fac710cb7c4b8f7948971c854e42a9e1eb70c7d47f4a480b69d91c2",
+      "zh": {
+        "title": "韩国增速减半，压力在青年求职者身上更突出",
+        "finding": "2025 年总量增速从约 2% 回落到 1%，人均产出也明显放慢。总体失业率反而下降，青年失业率却连续第二年上升。增长放慢时，刚进入职场的人更值得关注。",
+        "limit": "青年劳动参与率若回升，求职人数增多也可能拉高失业率。",
+        "watch": "看新增招聘和青年就业人口比。若两者回升，岗位普遍减少的解释就较弱。"
+      },
+      "en": {
+        "title": "Korea’s slowdown looks more acute for young job seekers",
+        "finding": "Growth roughly halved to 1% in 2025 and output per person slowed. Overall unemployment fell while the youth rate rose for a second year.",
+        "limit": "Higher participation could increase the pool of young applicants.",
+        "watch": "Rising hires and youth employment relative to population would weaken the shortage explanation."
+      }
+    },
+    "prices": {
+      "input_id": "54aeb0a1326691ce60557de29d61ad1c7692cb32003ed57ea872f235d69660b8",
+      "zh": {
+        "title": "通胀回落的速度慢了，购买力改善更靠加薪",
+        "finding": "2024 年通胀降幅超过 1 个百分点，到 2025 年只再降约 0.2 个百分点。若工资增长也放慢，家庭能多买的东西未必增加。",
+        "limit": "全国平均价格无法反映每户的住房与教育开支。",
+        "watch": "若实际工资中位数和人均消费同步加快，购买力改善才较可信。"
+      },
+      "en": {
+        "title": "Slower disinflation puts more weight on pay",
+        "finding": "Inflation fell over a point in 2024 but only about 0.2 points in 2025. Slower pay growth could absorb that benefit.",
+        "limit": "Housing and education weights vary by household.",
+        "watch": "Faster median real wages and spending per person would support a recovery."
+      }
+    },
+    "rates": {
+      "input_id": "cc39845a0e06e798a52a1c1128d24f3296b7f6802b999a2ff812e090f850a2b8",
+      "zh": {
+        "title": "短期内连续上调，浮息借款更早承压",
+        "finding": "2026 年 7 月至 11 月有三次上调，总共 75 个基点。每季重定价的借款人可能已经经历多次调整，固定利率贷款要等到期再看。",
+        "limit": "银行压缩利差可以缓和传导。",
+        "watch": "若浮息贷款的实际利息支出仍平稳，需查贷款余额是否下降。"
+      },
+      "en": {
+        "title": "A cluster of increases puts floating debt first in line",
+        "finding": "Three rises from July through November 2026 added 75 basis points. Quarterly resets can expose borrowers sooner than a fixed contract.",
+        "limit": "Narrower bank spreads could cushion the move.",
+        "watch": "If interest payments stay flat, check whether loan balances fell."
+      }
+    },
+    "fiscal": {
+      "input_id": "d6144fc3e6c225c60a4c0b5237cbf688508b55126e58682865ae7262737fe6e3",
+      "zh": {
+        "title": "债务占比下降，税收能力却在走弱",
+        "finding": "2024 年中央政府债务占比回落，税收占比和名义税额却已连续两年下降。把债务占比改善当作收入更充足的依据，会误判可用于支出的资金。",
+        "limit": "减税和延期入账都能压低税额，经济规模扩大也可以稀释债务占比。",
+        "watch": "若剔除政策与入账影响后税收恢复增长，收入压力就会减轻。"
+      },
+      "en": {
+        "title": "A better debt ratio conceals weaker receipts",
+        "finding": "Central debt fell relative to GDP in 2024 while nominal taxes and their GDP share fell for a second year. The debt ratio overstates room for spending.",
+        "limit": "Tax changes and timing can depress receipts independently of growth.",
+        "watch": "A recovery in underlying receipts would ease that concern."
+      }
+    },
+    "trade": {
+      "input_id": "846f9ef1e2bb1580b2650c419f0f96f19d63aeafe92b31d6f488515be9f4c3c2",
+      "zh": {
+        "title": "出口仍领先，优势却明显收窄",
+        "finding": "2025 年出口比进口快约 1 个百分点，上年快近 4 个百分点。进口增速变化较小，差距收窄主要是出口降速，海外需求的支撑值得重新核对。",
+        "limit": "三年累计出口仍明显领先，单年放慢也可能受高基数影响。",
+        "watch": "若下一期新出口订单和实际出口同步走弱，持续降温的解释更可信。"
+      },
+      "en": {
+        "title": "Korea’s export lead has narrowed sharply",
+        "finding": "The export lead fell from nearly four points to about one in 2025. Slower exports account for most of the change.",
+        "limit": "Exports still lead comfortably over three years, leaving room for a base effect.",
+        "watch": "Weaker orders alongside another volume slowdown would reinforce the cooling case."
+      }
+    },
+    "population": {
+      "input_id": "98eaf81d8518234cd64fbbf56a6118b35c9ab211ae8fc8af3b47aa17bf8e3dff",
+      "zh": {
+        "title": "生育率小幅回升，短期劳动力仍看现有人口",
+        "finding": "2024 年出生和生育指标有所回升，2025 年人口又转为下降。即使新生人数持续增加，这批孩子进入劳动市场也还需要多年。",
+        "limit": "劳动参与率和迁移可以更快改变可用人力。",
+        "watch": "若劳动年龄人口和参与率同时回升，短期供给压力就会缓解。"
+      },
+      "en": {
+        "title": "A fertility uptick does little for near-term labour supply",
+        "finding": "Birth indicators improved in 2024 yet population fell in 2025. Newborns take years to reach working age.",
+        "limit": "Participation and migration can change available labour much sooner.",
+        "watch": "Gains in working-age population and participation would ease near-term pressure."
+      }
+    },
+    "structure": {
+      "input_id": "798fd098fd58407cf5eb031d5b65563b34a283ea0f300c9cb500d8db9caec9e5",
+      "zh": {
+        "title": "支付覆盖曾快速追近，最新差距仍不清楚",
+        "finding": "2017 至 2021 年，支付和开户覆盖率差距从约 2.49 个百分点缩至 0.73。2024 年开户率又有回落，不能把旧的支付比例直接搬过来。",
+        "limit": "换一批受访者也可能改变接近上限的比例。",
+        "watch": "若同年支付使用率和开户率一起下降，再查减少集中在哪些群体。"
+      },
+      "en": {
+        "title": "Payment use caught up, but the latest gap is unknown",
+        "finding": "The gap shrank from roughly 2.49 to 0.73 points over 2017–21. Ownership slipped in 2024 without a matching payments observation.",
+        "limit": "Survey composition matters near full coverage.",
+        "watch": "A decline in both measures together would warrant checking who lost access."
+      }
+    },
+    "jobs": {
+      "input_id": "5922a347c9ed0cf00547923cb6c86d934e77743f8d1de5b7c2d2a8f8f6c37a72",
+      "zh": {
+        "title": "总体失业率下降，青年却逆向走高",
+        "finding": "2025 年总体改善约 0.10 个百分点，青年却上升约 0.26 个百分点。把整体好转推广到校园招聘，方向都可能看反。",
+        "limit": "国际口径覆盖所有青年求职者，无法单独识别应届毕业生。",
+        "watch": "若毕业生就业人口比改善而参与率上升，就应更多考虑新增求职者的影响。"
+      },
+      "en": {
+        "title": "The headline improvement bypassed young workers",
+        "finding": "Overall unemployment fell about 0.10 points in 2025 while the youth rate rose 0.26. Campus recruitment could look very different from the headline.",
+        "limit": "This series cannot isolate recent graduates.",
+        "watch": "Higher graduate employment alongside participation would point to more job seekers."
+      }
+    }
+  },
+  "MEX": {
+    "growth": {
+      "input_id": "01895c1fe791ab5e9b738e17a66dd4b5c02de71c39e21659c3c0f1574c0d4dac",
+      "zh": {
+        "title": "墨西哥经济仍在扩大，人均产出已经回落",
+        "finding": "2025 年实际 GDP 增长约 0.56%，人口增长约 0.83%，人均实际产出下降约 0.33%。对于关心生活水平的人，这次放缓已经越过了人均增长的分界线。",
+        "limit": "总体失业率变化极小，尚未显示广泛失业。家庭更可能先从工时或每小时报酬感受到变化，这两项还需要另查。",
+        "watch": "若实际收入中位数和人均消费仍增加，就不能把人均产出下降等同于普通家庭生活水平下降。"
+      },
+      "en": {
+        "title": "Mexico expanded while output per person slipped",
+        "finding": "Real GDP grew about 0.56% in 2025, population rose 0.83% and real output per person fell 0.33%. Aggregate expansion conceals a decline in average output.",
+        "limit": "Overall unemployment barely moved. Hours and pay need a separate check before inferring distress.",
+        "watch": "Rising median real income and spending per person would challenge a fall in typical living standards."
+      }
+    },
+    "prices": {
+      "input_id": "852fd8d33cb75b05f4c880a07c11f48998729b3c3d986ed3b7bc7454034585cd",
+      "zh": {
+        "title": "通胀连年回落，家庭追赶的是过去几年的累计涨价",
+        "finding": "到 2025 年，物价涨幅已连续三年减小。即便如此，平均消费篮子仍比 2022 年贵约 14.7%。只补今年的差额，前几年落后的家庭仍难恢复购买力。",
+        "limit": "工资增幅若此前就超过物价，累计压力会小得多。",
+        "watch": "分地区看同期税后收入能否覆盖这段涨幅，再判断消费承压的范围。"
+      },
+      "en": {
+        "title": "Slower inflation leaves an earlier bill to cover",
+        "finding": "Inflation eased for three years through 2025, yet the average basket still cost roughly 14.7% more than in 2022. Matching this year alone leaves earlier shortfalls.",
+        "limit": "Above-inflation pay in earlier years would reduce the strain.",
+        "watch": "Compare cumulative take-home pay with local prices across regions."
+      }
+    },
+    "rates": {
+      "input_id": "e1df4bb1ec50aa810550701a32a452c1aff3745c54f5795bf25a2cab5b9267b3",
+      "zh": {
+        "title": "半年暂停后再次下调，续贷成本有了新的下降空间",
+        "finding": "2026 年 5 月至 10 月政策利率停在 6.5%，11 月再降 25 个基点。对马上续贷的企业，最近一次调整比全年降幅更能说明新增变化。",
+        "limit": "风险溢价和贷款期限可能抵消这次下调。",
+        "watch": "若同类企业的短期新贷款报价没有回落，暂时不能认定融资成本下降。"
+      },
+      "en": {
+        "title": "A fresh cut after six steady months opens room for cheaper renewals",
+        "finding": "The benchmark held at 6.5% from May to October 2026 before a 25 basis point cut. For imminent renewals this move matters more than the annual change.",
+        "limit": "Risk spreads and maturity may offset the cut.",
+        "watch": "Flat comparable short-term quotes would weaken the relief argument."
+      }
+    },
+    "fiscal": {
+      "input_id": "24abcf3ed6f90129df4571599558cdc06a9d4076721b5ed3fddacfca5e4fbbb1",
+      "zh": {
+        "title": "税收对经济的占比在提高，债务增幅却更显眼",
+        "finding": "截至 2024 年，税收占比连续两年上升，中央政府债务占比同年却跳升约 5 个百分点。把增收直接理解为财政空间扩大，忽略了需要偿付的存量。",
+        "limit": "债务估值与汇率变化也可能扩大存量。",
+        "watch": "若利息占财政收入比重稳定、债务变动主要来自估值，应下调偿付压力判断。"
+      },
+      "en": {
+        "title": "Revenue gains coexist with a larger debt burden",
+        "finding": "By 2024 the tax share had risen two years running, but central debt jumped about five points of GDP that year. Receipts alone overstate new spending room.",
+        "limit": "Exchange rates and valuations can change the debt stock.",
+        "watch": "Stable interest costs relative to revenue and a valuation-led increase would soften the concern."
+      }
+    },
+    "trade": {
+      "input_id": "20e100d9145650901166a7db30b9562206d4ffe578f9c00a6c79a1551b8d90dd",
+      "zh": {
+        "title": "出口大幅回升，三年累计仍追不上进口",
+        "finding": "2025 年出口增速接近进口两倍，但从 2022 年起算，累计出口只增约 2.8%，进口增近 13%。最近的好成绩大半用来填补 2023 年的跌幅。",
+        "limit": "进口也可能是出口企业采购的零部件，不能直接当作居民消费。",
+        "watch": "若出口持续跑赢进口且本地增加值同步上升，才更能说明出口扩张惠及本地生产。"
+      },
+      "en": {
+        "title": "Mexico’s export rebound still trails imports over three years",
+        "finding": "Exports grew nearly twice as fast as imports in 2025. Since 2022 the gains were just 2.8% versus nearly 13%. Much of the rebound repaired the 2023 fall.",
+        "limit": "Imports can include components for exporters.",
+        "watch": "Continued export gains alongside domestic value added would support a local production benefit."
+      }
+    },
+    "population": {
+      "input_id": "42f48989635d9c92a3419b22f5aa3ee1323c93905b094cb3897d7b8e72998ef2",
+      "zh": {
+        "title": "人口增长已快过总产出提高的速度",
+        "finding": "2025 年增加约 109 万人，人均实际产出却在连续增长后回落。面向大众的企业可以拥有更多潜在顾客，同时面临每位顾客预算变紧的风险。",
+        "limit": "新增人口的年龄和所在地区决定了哪些商品会受益。",
+        "watch": "若实际人均消费继续上升，就要把需求放缓的担忧限定到具体品类。"
+      },
+      "en": {
+        "title": "More customers may have less output per head",
+        "finding": "The population added around 1.09 million in 2025 while output per person slipped after several gains. A larger potential market can coexist with tighter budgets.",
+        "limit": "Age and geography shape who benefits.",
+        "watch": "Rising real consumption per person would contain concern to particular categories."
+      }
+    },
+    "structure": {
+      "input_id": "211fa669efcc9cb2a8ead40c0e9112deb4832f9807f158268b4f80a6d0556d87",
+      "zh": {
+        "title": "账户增加，数字支付使用反而后退",
+        "finding": "2022 至 2024 年，成年人开户率提高约 4 个百分点，数字支付使用率却降约 2.5 个百分点。推动开户未必能同步改变付款习惯。",
+        "limit": "不同调查轮次无法追踪到同一个人，商户受理也没有进入统计。",
+        "watch": "若新开户群体的活跃度仍高，就应检查原有用户流失和样本变化。"
+      },
+      "en": {
+        "title": "More accounts coincided with less digital use",
+        "finding": "From 2022 to 2024 ownership gained roughly four points while digital use fell about 2.5. Wider access alone may leave payment habits unchanged.",
+        "limit": "Surveys cannot follow individuals or capture merchant reach.",
+        "watch": "High activity among new owners would shift attention to existing users and sampling."
+      }
+    },
+    "jobs": {
+      "input_id": "8fedf9cef8f98c82dd09fa4ac3ce9b059e2b486f245c5f02a9e7c33583c3974d",
+      "zh": {
+        "title": "失业率几乎不动，工时才是下一个问题",
+        "finding": "2025 年总体与青年失业率降幅都不到 0.05 个百分点。两组都没有明显好转，继续用极小的降幅论证就业改善，证据太弱。",
+        "limit": "每周只工作几小时的人也可能被算作就业。",
+        "watch": "若工时不足比例回落、人均实际报酬提高，才有更直接的证据说明就业质量改善。"
+      },
+      "en": {
+        "title": "Flat unemployment leaves hours as the next question",
+        "finding": "Both rates fell less than 0.05 points in 2025. Such small changes offer weak evidence of a stronger jobs market.",
+        "limit": "People working only a few hours can count as employed.",
+        "watch": "Fewer involuntary short hours alongside higher real earnings would support better job quality."
+      }
+    }
+  },
+  "ZAF": {
+    "growth": {
+      "input_id": "8ead2ab75d7515bee12c774cb72ead48158a913986c66626221d7356170e178b",
+      "zh": {
+        "title": "南非经济增速翻倍，人均产出仍在下降",
+        "finding": "2025 年总量增速从约 0.53% 升至 1.11%，人均实际产出却连续第三年下滑。降幅虽已收窄，按人均衡量，这轮反弹还没有扭转生活水平面临的压力。",
+        "limit": "总体失业率也略升。两张产出表的口径有差异，人均降幅按人均序列直接计算，家庭收入分配还要另查。",
+        "watch": "若人均产出转正且就业人口比上升，就有更强依据把总量反弹视为家庭状况改善。"
+      },
+      "en": {
+        "title": "South Africa’s growth doubled but output per person still fell",
+        "finding": "Growth rose from about 0.53% to 1.11% in 2025, yet real output per person fell for a third year. A smaller loss still leaves living standards under pressure.",
+        "limit": "Overall unemployment edged up. The output tables differ, so the per-person decline uses that series directly. Income distribution remains an open question.",
+        "watch": "Gains in both per-capita output and employment relative to population would point to a broader recovery."
+      }
+    },
+    "prices": {
+      "input_id": "b6bdacbfd1036bd8ce33a7cf3ff9276a8b820ae6c8349c2c40148d7e8ff6a3d6",
+      "zh": {
+        "title": "物价压力减轻，家庭还得补前几年留下的缺口",
+        "finding": "2025 年通胀已降至 2022 年的一半以下，平均消费篮子却比当年贵约 14.3%。对收入停滞的家庭，少涨价只能减缓购买力损失。",
+        "limit": "收入此前增长较快的家庭可能早已补回损失。",
+        "watch": "比较低收入组这三年的税后收入和必需品价格。前者跑赢时，购买力才有更直接的改善证据。"
+      },
+      "en": {
+        "title": "Cooling inflation still leaves a catch-up gap",
+        "finding": "Inflation more than halved from 2022 to 2025, but the average basket still cost about 14.3% more. With stagnant income, slower price gains merely soften the loss.",
+        "limit": "Households with earlier raises could have caught up.",
+        "watch": "Check whether lower-income households’ net incomes outpaced essentials over the same period."
+      }
+    },
+    "rates": {
+      "input_id": "15bf54c90b582ffa67cf33b33fc41ad861fd9c0c66ee1f6f020eaea3718ed3fb",
+      "zh": {
+        "title": "两次上调后，旧贷款的压力可能滞后出现",
+        "finding": "2026 年 5 月和 9 月各提高 25 个基点。每半年重定价一次的贷款可能在同一期还款中体现两次变化，最近两个月的利率持平容易掩盖这点。",
+        "limit": "还款额也取决于剩余本金和利率上限。",
+        "watch": "若浮息借款人的还款收入比没有上升，就不能据此认定偿付压力普遍加重。"
+      },
+      "en": {
+        "title": "Two increases may reach existing borrowers with a lag",
+        "finding": "The benchmark rose 25 basis points in May and again in September 2026. A semiannual reset could capture both despite flat rates in the final two months.",
+        "limit": "Balances and rate caps affect payments too.",
+        "watch": "A stable debt-service share of income would weaken the case for widespread strain."
+      }
+    },
+    "fiscal": {
+      "input_id": "d0acff45bcb70dc7e7b7fc9cb69a5dd5fbb32e65f46bdc5992f34c86519d30bd",
+      "zh": {
+        "title": "税收占比回升，债务占比却连续上行",
+        "finding": "到 2024 年，中央政府债务占比连续三年提高，税收占比回升后仍低于 2021 年。若利率不变，更多债务可能挤压留给公共服务的收入。",
+        "limit": "利息取决于债务期限和成本，债务占比本身无法计量挤压幅度。",
+        "watch": "若利息支出占财政收入的比重下降，公共服务受到挤压的判断就会减弱。"
+      },
+      "en": {
+        "title": "Higher tax receipts have yet to reverse rising debt",
+        "finding": "Central debt relative to GDP rose for three years through 2024 while the tax share remained below 2021. At unchanged funding costs more debt could squeeze public services.",
+        "limit": "Maturity and interest rates determine the actual burden.",
+        "watch": "A falling interest share of revenue would ease the concern."
+      }
+    },
+    "trade": {
+      "input_id": "352cc7b30ed370d50b5f9cdb01d2184b378b4940951fbd989dcef9b767d8b56f",
+      "zh": {
+        "title": "进口恢复增长，仍没有补回上年的跌幅",
+        "finding": "2024 年实际进口下降逾 7%，2025 年只回升约 2.3%。同期出口连续两年收缩。进口转正对广泛复苏的证明力有限。",
+        "limit": "进口减少也可能部分来自本地供给替代。",
+        "watch": "若本地生产和实际最终销售一起加快，就应上调对内需的判断。"
+      },
+      "en": {
+        "title": "The import rebound left most of the earlier loss intact",
+        "finding": "Real imports fell over 7% in 2024 then recovered about 2.3% in 2025. Exports fell in both years. Positive import growth alone offers little evidence of a broad recovery.",
+        "limit": "Domestic suppliers may have replaced imports.",
+        "watch": "Stronger local production and final sales together would favour healthier demand."
+      }
+    },
+    "population": {
+      "input_id": "01c6125f0fc1e91d3a016a917300521b3823781c0b1b5ccfaeab81f0788febc7",
+      "zh": {
+        "title": "人口仍在扩张，平均每人可对应的产出却在缩小",
+        "finding": "2025 年新增约 74 万人，而人均实际产出再次回落。按人口安排教育和公共服务，需要服务的人更多，平均经济资源却没有同步增加。",
+        "limit": "财政收入与资源分配可以改变具体服务得到的资金。",
+        "watch": "若扣除物价后的每名学生教育支出仍提高，教育资源紧张的推断就应减弱。"
+      },
+      "en": {
+        "title": "A growing population stretches a shrinking per-person base",
+        "finding": "The country added about 740,000 residents in 2025 while real output per person fell again. Public services face more people without a larger average resource base.",
+        "limit": "Revenue and allocation choices can protect specific services.",
+        "watch": "Higher real spending per student would weaken concern about education resources."
+      }
+    },
+    "structure": {
+      "input_id": "3b5d03ab9b0f59459d8938ae0d9987cd90830d92e6fac0af32896eeabe1331d1",
+      "zh": {
+        "title": "数字支付覆盖的回落比开户率下降更明显",
+        "finding": "2021 至 2024 年，支付使用率下降约 13.6 个百分点，开户率仅降约 4.3 个百分点。只追踪有无账户，容易低估支付渠道使用的变化。",
+        "limit": "抽样和调查方式变化也可能影响结果，不能把差额视为停止使用的人数。",
+        "watch": "若同口径交易量和活跃商户数量也下降，实际使用收缩的判断会更可信。"
+      },
+      "en": {
+        "title": "Digital use retreated faster than account access",
+        "finding": "Payment use lost roughly 13.6 points from 2021 to 2024 against about 4.3 points for ownership. Account data alone understate the shift.",
+        "limit": "Sampling can change survey results. The gap cannot count people who stopped paying digitally.",
+        "watch": "Lower comparable payment volumes and fewer active merchants would confirm a retreat."
+      }
+    },
+    "jobs": {
+      "input_id": "f466bdd1ebd764bb2eb3a4c52e0edc5dcd0620ea303cb2f54171cc9032617fc5",
+      "zh": {
+        "title": "青年失业率小幅回落，仍有近六成青年劳动力在找工作",
+        "finding": "2025 年青年与总体差距收窄，一部分来自总体失业率上升。青年失业率仍接近 60%，不能把差距变小解读为就业困境已明显缓解。",
+        "limit": "这个比例以青年劳动力为分母，全日制在校且没有求职的人通常不在其中。",
+        "watch": "若青年就业人口比持续上升且参与率没有下降，才更能确认青年得到的工作机会增加。"
+      },
+      "en": {
+        "title": "A small improvement leaves nearly six in ten young labour force participants unemployed",
+        "finding": "The gap narrowed in 2025 partly as overall unemployment rose. A youth rate near 60% leaves severe pressure despite that convergence.",
+        "limit": "The denominator covers the youth labour force. Students outside the job search are usually excluded.",
+        "watch": "A rising youth employment ratio with stable participation would indicate more opportunities."
+      }
+    }
+  }
+}

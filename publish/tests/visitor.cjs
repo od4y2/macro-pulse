@@ -15,11 +15,17 @@ async function verifyEdition(p,phone){
   assert.ok(await p.locator('.brAction').isEnabled())
   assert.equal(await p.locator('.briefEconomy').inputValue(),'CHN')
   if(!phone){
-    const caption=()=>p.locator('.themePicker').first().evaluate(el=>getComputedStyle(el,'::before').content)
-    assert.match(await caption(),/ARCHIVE/)
-    await p.locator('.themeSwitch').first().click()
-    assert.match(await caption(),/NOIR/)
-    await p.locator('.themeSwitch').first().click()
+    const toggle=p.locator('.themeSwitch:visible').first()
+    async function theme(mode){
+      await p.locator('html[data-theme='+mode+']').waitFor()
+      assert.equal(await toggle.getAttribute('aria-pressed'),String(mode==='dark'))
+      assert.equal(await p.locator('html').evaluate(el=>getComputedStyle(el).colorScheme),mode)
+    }
+    await theme('light')
+    await toggle.click()
+    await theme('dark')
+    await toggle.click()
+    await theme('light')
   }
   if(process.env.MP4_OUTPUT){
     await p.evaluate(()=>document.fonts.ready)
@@ -39,7 +45,21 @@ const cases={
       assert.equal(await response.text(),require('node:fs').readFileSync(process.env.MP4_INDEX,'utf8'))
       assert.equal(response.headers()['cache-control'],'no-store')
     }
-    await p.locator('.storyPlot[aria-busy=false] .laborFigureValue').first().waitFor()
+    // The leading study is chosen from the published data and may change.
+    await p.locator('.markets #ticker-gdp_real_growth time').waitFor()
+    assert.equal(await p.locator('.markets a.quote').count(),4)
+    assert.doesNotMatch(await p.locator('.storyPage').innerText(),outside)
+    const jobs=p.locator('.topicTabs a').filter({hasText:/^就业$/})
+    if(await jobs.getAttribute('aria-current')!=='page')await jobs.click()
+    const plot=p.locator('.yearsPanel[aria-busy=false] .yearsPlot.magnitude')
+    await plot.locator('button[aria-pressed=true]').waitFor()
+    assert.equal(await plot.locator('button[aria-pressed=true] i').count(),2)
+    const years=(await plot.locator('button > span').allTextContents()).map(Number)
+    assert.equal(years.length,10)
+    assert.ok(years.every((y,i)=>Number.isInteger(y)&&y===years[0]+i))
+    const values=p.locator('.storyPlot[aria-busy=false] .laborFigureValue')
+    await values.first().waitFor()
+    assert.equal(await values.count(),4)
     assert.doesNotMatch(await p.locator('.storyPage').innerText(),outside)
     await p.locator('aside nav [data-view=overview]').click()
     await p.locator('.lead .plot svg').first().waitFor()
@@ -92,6 +112,18 @@ const cases={
     assert.equal(await legend.locator('.cursorGap b').innerText(),fmt.format(Math.abs(rates[0]-rates[1])))
     assert.ok(await p.locator('.finding41 #cmp-finding').isVisible())
     assert.ok(await p.locator('.findingNext .saveFinding').isEnabled())
+    const inputs=p.locator('.cmp-result .observedInputs')
+    await inputs.locator('summary').click()
+    assert.ok((await inputs.locator('summary').innerText()).includes(period))
+    const details=await inputs.locator('p').allInnerTexts()
+    assert.equal(details.length,2)
+    matrix.countries.forEach((iso,j)=>{
+      const cell=matrix.cells[j][i]
+      assert.match(cell.source,/World Bank SL\.UEM\.TOTL\.ZS/)
+      assert.ok(cell.vintage)
+      assert.ok(details[j].startsWith(iso+' · '+cell.value+' '))
+      assert.ok(details[j].includes(cell.source)&&details[j].includes(cell.vintage))
+    })
     console.log('CHN / USA',period,'batch',batch.slice(0,12))
   },
   async explore(p) {
@@ -114,11 +146,37 @@ const cases={
     assert.equal(new URL(p.url()).searchParams.get('peer'),'DEU')
   },
   async research(p) {
-    await p.goto(base+'/?page=research&guide=1&country=CHN')
-    await p.locator('.guideAsk input').fill('中国和日本过去十年通胀率谁高？')
-    await p.locator('.guideAsk button').click()
-    await p.locator('.economyOffer .labActions .labPrimary').click()
-    assert.match(await p.locator('.economyResult .economyAnswer').innerText(),/World Bank FP.CPI.TOTL.ZG/)
+    await p.goto(base+'/?page=research&country=CHN')
+    await p.locator('.studyHome[aria-label="提问与分析"] .analysisIndex').waitFor()
+    assert.equal(await p.locator('aside nav [data-view=research]').innerText(),'提问与分析')
+    assert.deepEqual(await p.locator('.analysisIndex button').evaluateAll(nodes=>nodes.map(n=>n.id)),
+      ['analyze-overview','analyze-comparison','analyze-pair','analyze-factors'])
+    const year=Number((await p.locator('.batchSummary time').first().getAttribute('datetime')).slice(0,4))
+    const field=p.locator('.studyHome .guideAsk input')
+    await field.fill('中国和日本过去十年通胀率谁高？')
+    await field.press('Enter')
+    const actions=p.locator('.economyOffer .labActions')
+    const link=await actions.locator(':scope > a.secondary[href*="page=comparison"]').getAttribute('href')
+    const params=new URL(link,base).searchParams
+    assert.deepEqual(['country','peer','metric','cmp_from','cmp_through'].map(k=>params.get(k)),
+      ['CHN','JPN','cpi_inflation',String(year-10),String(year-1)])
+    const [response]=await Promise.all([
+      p.waitForResponse(r=>new URL(r.url()).pathname==='/api/comparison'),
+      actions.locator(':scope > .labPrimary').click(),
+    ])
+    const matrix=await response.json()
+    assert.deepEqual(matrix.countries,['CHN','JPN'])
+    assert.ok(matrix.common.length>0)
+    const answer=p.locator('.economyResult .economyAnswer')
+    assert.match(await answer.innerText(),/World Bank FP\.CPI\.TOTL\.ZG/)
+    await answer.locator(':scope > details > summary').click()
+    const rows=answer.locator(':scope > details tbody tr')
+    await rows.first().waitFor()
+    const observed=await rows.evaluateAll(nodes=>nodes.map(row=>Array.from(row.cells,c=>c.innerText).slice(0,3)))
+    assert.deepEqual(observed,Array.from({length:10},(_,i)=>{
+      const y=String(year-10+i),column=matrix.periods.findIndex(period=>period.slice(0,4)===y)
+      return [y,...matrix.cells.map(row=>String(row[column]?.value??'—'))]
+    }))
   },
   async brief(p) {
     for(const iso of ['CHN','USA']){

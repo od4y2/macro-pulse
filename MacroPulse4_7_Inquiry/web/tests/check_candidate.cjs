@@ -1,0 +1,92 @@
+// One unseeded visit, followed by a same-browser return and a clean-profile restore.
+// The 2024 extension is a replay against the December 2026 archive.
+const {chromium}=require('playwright-core')
+const {readFile}=require('node:fs/promises')
+const assert=require('node:assert/strict')
+const origin='http://127.0.0.1:'+Number(process.argv[2])
+const historyKey='macropulse.factor-history.v1'
+const privateText='PRIVATE-CANDIDATE'
+const read=p=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)).histories[0],historyKey)
+async function journey(browser,width){
+  const errors=[]
+  async function fresh(){
+    const ctx=await browser.newContext({viewport:{width,height:width===390?844:900},serviceWorkers:'block',hasTouch:width===390})
+    await ctx.route('**/*',r=>{
+      const req=r.request(),url=new URL(req.url())
+      if(url.origin===origin&&req.method()==='GET'&&!decodeURIComponent(url.href).includes(privateText))return r.continue()
+      errors.push(req.method()+' '+url.pathname)
+      return r.abort()
+    })
+    const p=await ctx.newPage()
+    p.on('pageerror',e=>errors.push(e.message))
+    p.setDefaultTimeout(14000)
+    return p
+  }
+  const p=await fresh(),at=s=>p.locator(s)
+  async function download(selector){
+    const [file]=await Promise.all([p.waitForEvent('download'),at(selector).click()])
+    return readFile(await file.path())
+  }
+  await p.goto(origin)
+  await at('.storyPlace select').selectOption('USA')
+  // Wait for the chosen story to finish before following its saved-year shortcut.
+  await at('.storyAction[href*="country=USA"]').waitFor()
+  await at('.storyEvidence').waitFor()
+  await at('.storyEnd a').first().click()
+  await at('.lead .plot svg').first().waitFor()
+  const q=()=>new URL(p.url()).searchParams
+  assert.equal(q().get('country'),'USA')
+  assert.equal(q().get('metric'),'unemployment_rate')
+  await at('.dataModes [data-view=country]').click()
+  await at('.countryLead select').selectOption('BRA')
+  await at('.countryLead .openComparison').click()
+  await at('.cmp-chart').waitFor()
+  assert.equal(q().get('peer'),'BRA')
+  if(width===390)await at('header button.mobile').click()
+  await at((width===390?'dialog.nav':'aside')+' [data-view=research]').click()
+  await at('.quickJobs').click()
+  if(q().has('draftYear'))await p.getByRole('button',{name:'确认并核对',exact:true}).click()
+  await at('.mpInsights .insightNext').click()
+  await at('.factorResultsDot').first().waitFor()
+  assert.deepEqual(['country','start','end'].map(k=>q().get(k)),['USA','1992','2023'])
+  await at('.factorNote').fill(privateText)
+  await at('.factorFollow').click()
+  await at('.factorHistory').waitFor()
+  const first=await read(p)
+  assert.equal(first.original.run.rows.length,32)
+  assert.equal(first.original.note.text,privateText)
+  await p.goto(origin)
+  await at('.factorReturn button').waitFor()
+  assert.match(await at('.factorReturn').innerText(),/32.*33/)
+  await at('.factorReturn a').click()
+  await at('.factorAppend').waitFor()
+  assert.deepEqual(await read(p),first)
+  await at('.factorAppend').click()
+  await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).histories[0].reviews.length===1,historyKey)
+  const extended=await read(p)
+  assert.deepEqual(extended.original,first.original)
+  assert.equal(extended.reviews[0].run.rows.length,33)
+  assert.equal(extended.reviews[0].run.end,2024)
+  assert.ok(!(await download('.factorPublic')).includes(privateText))
+  const backup=await download('.factorPrivate')
+  assert.ok(backup.includes(privateText))
+  const other=await fresh()
+  await other.goto(origin+'/?page=overview&panel=desk')
+  await other.locator('.deskNav button').nth(4).click()
+  await other.locator('.factorBackup input').setInputFiles({name:'restore.json',mimeType:'application/json',buffer:backup})
+  await other.locator('.factorRestoreConfirm').waitFor()
+  assert.equal(await other.evaluate(key=>localStorage.getItem(key),historyKey),null)
+  await other.locator('.factorRestoreConfirm').click()
+  await other.locator('.factorBackup [role=status]').filter({hasText:'已恢复'}).waitFor()
+  assert.deepEqual(await read(other),extended)
+  await other.goto(origin)
+  await other.locator('.factorReturn').filter({hasText:'没有新观测或修订'}).waitFor()
+  assert.deepEqual(errors,[])
+  await other.context().close()
+  await p.context().close()
+  console.log(width,'First visit → comparison → study → judgment → review → extension → private restore OK')
+}
+;(async()=>{
+  const b=await chromium.launch({channel:'chrome',args:['--disable-background-networking']})
+  try{for(const w of [1440,390])await journey(b,w)}finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -10,6 +10,8 @@ const nextID='9'.repeat(64)
 async function local(url, req,firstID) {
   const headers = {host:url.host, origin, 'sec-fetch-site':'same-origin','accept-encoding':'identity'}
   const id=req.headers()['x-macropulse-batch']
+  const jobs=req.headers()['x-macropulse-jobs']
+  if(jobs) headers['x-macropulse-jobs']=jobs
   if(id) headers['x-macropulse-batch']=id===nextID?firstID:id
   return new Promise((resolve,reject)=>{
     http.get({hostname:'127.0.0.1',port,path:url.pathname+url.search,headers}, r=>{
@@ -61,7 +63,9 @@ async function verify(browser,scenario){
       if(replace)return route.fulfill({json:{...JSON.parse(response.body),batch:nextID.slice(0,12)}})
     }
     if(url.pathname==='/api/labor'&&req.headers()['x-macropulse-batch']===nextID){
-      return route.fulfill({json:{...JSON.parse(response.body),batch_id:nextID,retrieved:'2026-12-23T04:00:00Z'}})
+      // The headline and every series input must belong to the same edition.
+      const labor=JSON.parse(response.body,(key,value)=>key==='batch_id'&&value===firstID?nextID:value)
+      return route.fulfill({json:{...labor,retrieved:'2026-12-23T04:00:00Z'}})
     }
     return route.fulfill(response)
   })
@@ -159,6 +163,11 @@ async function verify(browser,scenario){
       await p.clock.fastForward(6000)
       await title.filter({hasText:'2026-12-23'}).waitFor()
       await at('.storyPlot[aria-busy=false] .laborFigureValue').waitFor()
+      await at('.yearsPlot.magnitude button').waitFor()
+      assert.equal(await p.locator('.yearsPlot.magnitude button').count(),10)
+      assert.equal(await p.locator('.storyFinding .jobRow').count(),3)
+      assert.equal(JSON.parse(await at('#study-ask[data-ask]').getAttribute('data-ask')).batch,nextID)
+      assert.ok(await at('.storyFinding .studySave').isEnabled())
       assert.deepEqual(reads,[false,false,false])
       assert.equal(documents,1)
       await clean()

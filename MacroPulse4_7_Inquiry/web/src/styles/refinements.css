@@ -1,0 +1,26 @@
+.returnFromComparison{display:inline-flex;max-width:100%;align-items:center;gap:6px;min-height:40px;color:var(--green);font-size:14px;font-weight:600;margin-bottom:6px}
+.readingTimeline summary{color:var(--green);font-weight:600;cursor:pointer;padding:10px 0}
+.readingTimeline>div{max-height:320px;overflow:auto}
+.readingTimeline article{display:grid;gap:4px;border-top:1px solid var(--border);padding:12px 0;font-size:13px;overflow-wrap:anywhere}
+.readingTimeline article span{color:var(--muted)}
+.selectionReading,.profileCalendar,.storyTypes,.deltaPair{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+.selectionReading{color:#d2e9ed;font-size:13px;justify-content:space-between;line-height:1.6}
+.rankingRules,.searchScope,.pairExplore .pairCount,.storyTypes,.profileCalendar{font-size:13px;color:var(--muted);line-height:1.6}
+.rankingRules{margin:10px 0 16px}
+.rankingRules summary,.storyTypes summary{cursor:pointer;font-weight:600;color:var(--green);padding-block:9px}
+.rankingRules p{margin:6px 0}
+.profileCalendar select{padding:6px 12px;min-height:38px;max-width:100%;color:var(--text);background:transparent;border:1px solid var(--border);border-radius:8px}
+.metricChoice small:has(.chosenCoverage){flex-wrap:wrap;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+.chosenCoverage{display:block;color:var(--green);font-weight:600}
+.searchScope{padding:4px 12px;margin:0;overflow-wrap:anywhere}
+.storyTypes{padding:10px 0;border-top:1px solid var(--border);gap:8px 20px}
+.storyTypes a,.storyTypes button,.storyTypes summary{display:inline-flex;align-items:center;min-height:40px;color:var(--green);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.storyTypes details{flex:1 1 100%}
+.storyTypes summary{display:list-item}
+.deltaPair{display:grid;max-width:700px;grid-template-columns: minmax(46px,auto) 1fr minmax(116px,auto);font-variant-numeric:tabular-nums}
+.deltaPair b{text-align:right}
+.deltaPair span{position:relative;height:19px;background:linear-gradient(to right,transparent calc(50% - 1px),var(--muted) calc(50% - 1px),var(--muted) 50%,transparent 50%)}
+.deltaPair i{position:absolute;top:4px;bottom:4px;background:currentColor;border-radius:2px}
+.app .toast.savedAction{pointer-events:auto;flex-wrap:wrap;font-size:13px;max-width:min(94vw,660px);overflow-wrap:anywhere}
+.toast.savedAction button{min-height:36px;font-weight:650;text-decoration:underline;color:inherit}
+@media(max-width:450px){.storyTypes,.deltaPair{gap:4px 10px}.deltaPair{font-size:12px}}

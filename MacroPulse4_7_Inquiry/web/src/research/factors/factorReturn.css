@@ -1,0 +1,11 @@
+.factorReturn,.factorReturnActions,.factorReturnRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.factorReturn{justify-content:space-between;overflow-wrap:anywhere;border-bottom:1px solid var(--border);line-height:1.55}
+.factorReturn>div,.factorReturnRow{min-width:0}
+.factorReturn:not(:has(>.factorReturnRow)),.factorReturnRow{padding-block:16px}
+.factorReturnRow{width:100%;justify-content:space-between;color:inherit;text-decoration:none}
+.factorReturnRow:hover{background:var(--hover)}
+.factorReturnRow>div{min-width:0}
+.factorReturn strong{color:var(--ink);font-size:16px}
+.factorReturn p,.factorReturnActions button,.factorReturnActions small{font-size:14px;color:var(--muted)}
+.factorReturnActions :is(a,button,span){display:inline-flex;align-items:center;min-height:44px}
+.factorReturnActions :is(a,span){color:var(--green);font-weight:650}

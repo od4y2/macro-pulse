@@ -1,0 +1,30 @@
+.app .inquiry{grid-template-columns:minmax(0,1fr);font-size:14px;line-height:1.5;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.app .inquiry p{color:var(--text);padding:0;margin:0}
+.app .inquiry summary{color:var(--green);cursor:pointer;min-height:44px;padding:9px 0}
+.app .inquiry .inquiryChoices{display:flex;flex-wrap:wrap;gap:8px}
+.app .inquiry button{min-height:44px;width:auto;color:var(--green);border:1px solid var(--border)}
+.app .inquiry>div{display:flex;flex-wrap:wrap}
+.app .inquiry details{min-width:0}
+@media print{.app .inquiry{display:none}}
+.app .inquiry .inquiryModes{display:flex}
+.app .inquiryModes button{flex:1 1 40%;justify-content:center;text-align:center;border-radius:var(--control-radius)}
+.app .inquiry button[aria-pressed=true]{background:var(--selected);border-color:var(--green);font-weight:700}
+.app .inquiry .topicAudit{max-height:35dvh;overflow:auto}
+.app .inquiry .topicAudit table{width:max-content;text-align:right}
+.app .inquiry .topicAudit :is(th,td){white-space:nowrap;text-align:right;padding:7px}
+.app .inquiry details small{display:block;text-align:start;max-width:none;overflow-wrap:anywhere}
+.app .inquiry>strong{font-size:16px;line-height:1.45;text-wrap:pretty}
+.app .inquiry>strong>span{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
+.app .inquiry :is(p,span){text-wrap:pretty}
+.app .inquiry p b{color:var(--green)}
+.app .inquiry .inquiryNumbers{background:var(--surface);font-size:14px;table-layout:auto;overflow-wrap:anywhere}
+.app .inquiryNumbers :is(th,td){font-size:13px;text-align:right;padding:5px 3px;white-space:normal;vertical-align:middle}
+.app .inquiryNumbers tr>th:first-child{text-align:left}
+.app .inquiryNumbers td:last-child{font-weight:700}
+.app .inquiryNumbers thead th{font-size:12px}
+.app .cmdPlan.inquiry>.inquiryLinks{display:flex;gap:4px}
+.app .inquiry>span>b,.app .inquiry>b>span>b{display:inline-block;max-width:100%}
+.app .inquiryLinks :is(a,button){font-size:13px;padding:6px 5px;min-height:44px;justify-content:center;flex:1 0 auto;max-width:100%}
+.app .inquiry .inquiryCarry{border-top:1px solid var(--border)}
+.app .inquiryCarry summary{font-size:13px;color:var(--muted);line-height:1.35}
+.app .inquiry .inquiryChoices :is(input,select){min-height:44px}

@@ -1,0 +1,227 @@
+#jobs-why a,.app .alsoCheck,.app .returnToJobs{display:flex;align-items:center;min-height:44px;color:var(--green)}
+html[data-theme=light] .storySheet[data-jobs-findings]{--ink:#152c40;--total:#19548d;--exception:#89480a}
+html[data-theme=dark] .storySheet[data-jobs-findings]{--total:#9bc9ff;--exception:#ffca81}
+.app [data-jobs-findings] .markets{background:color-mix(in srgb,var(--selected) 62%,var(--surface));padding-block:10px;border:0}
+.app [data-jobs-findings] .marketTitle{padding-inline:16px 6px}
+.app [data-jobs-findings] .feature{border-radius:0;border-top:2px solid var(--ink)}
+.app [data-jobs-findings] .storyMeta button,.app [data-jobs-findings] .laborFigureRange{min-height:44px}
+.app [data-jobs-findings] .storyMeta .storyDate{color:inherit}
+.jobsParams{clear:both;display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;padding:6px 0}
+.jobsParams .storyPlace{flex:1;min-width:min(100%,330px)}
+.jobsParams .yearButtons .yearStart{display:inline}
+.jobsParams .yearButtons{color:var(--ink);font-size:16px;font-weight:650}
+.jobsParams .storyWindow{margin:0;font-size:13px;min-height:0}
+.jobsParams .storyWindow:empty{display:none}
+.app [data-jobs-findings] .storyFinding{display:flow-root;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.app [data-jobs-findings] .storyFinding h1{display:block;margin:9px 0 12px;font:700 clamp(22px,4.2cqw,34px)/1.26 var(--title);letter-spacing:-.018em;text-wrap:balance}
+.jobRow{display:grid;grid-template-columns:1.15fr 1fr 1fr 1.3fr;align-items:center;padding-block:6px;gap:4px;text-align:right;border-bottom:1px solid var(--border);font:500 clamp(13px,2.5cqw,18px)/1.35 var(--digits);color:var(--total)}
+.jobRow>*:first-child{text-align:left}
+.jobRow:first-child{font-size:clamp(12px,2cqw,14px);color:var(--muted)}
+.jobRow small{display:inline-block;white-space:nowrap;font-size:12px}
+.app .jobRow strong{color:inherit;font-size:1.25em;font-weight:700}
+.jobRow:last-child,.sizeKey b+b,.matrix b+b{color:var(--green)}
+.gapNote,.yearsLegend,.originalYear{font-size:13px;line-height:1.55;color:var(--muted)}
+.gapNote{padding-top:6px}
+.gapNote b,.yearsLegend b{color:var(--ink)}
+.gapNote b{white-space:nowrap}
+.gapCalc{padding:12px;background:var(--selected);color:var(--ink);font-size:14px;line-height:1.6}
+.gapCalc b{display:block;font:600 16px/1.55 var(--digits)}
+.app button.chartBack{float:right;color:var(--green);font:600 13px var(--title);min-height:44px}
+.storyReading .chartBack{margin-left:8px}
+.storySheet :is(h1,#jobs-why,#story-evidence,#discoveries,#macro-board,.topicStudy summary){scroll-margin-top:64px}
+.jobTools,.yearsTop{display:flex;align-items:center;gap:2px 18px;flex-wrap:wrap}
+.jobTools{border-bottom:1px solid var(--border)}
+.app .jobTools :is(a,button),.app .yearsAction{display:inline-flex;align-items:center;min-height:44px;color:var(--green);font-size:14px;font-weight:600;text-decoration:none;padding:0}
+.jobTools .studySave{margin-left:auto}
+.jobTools :is(a,#study-ask){min-width:44px;justify-content:center}
+.jobTools a:hover,.jobTools button:hover,.yearsAction:hover{text-decoration:underline}
+.yearsPanel{padding-top:8px;clear:both}
+.yearsTop{justify-content:space-between;gap:2px 8px;min-height:42px}
+.yearsTop b{color:var(--ink);font-size:clamp(15px,2.4cqw,19px)}
+.yearWindow{position:relative;min-height:44px;display:flex;align-items:center;gap:6px;color:var(--green)}
+.yearWindow select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.yearWindow:has(:focus-visible){outline:2px solid var(--focus)}
+.yearWindow:hover b{color:var(--green)}
+.app .yearsAction{background:var(--selected);padding:0 10px;border-radius:6px}
+.yearsLegend{padding:4px 0;overflow-wrap:anywhere}
+.yearsPlot{display:grid;grid-template-columns:62px repeat(10,minmax(0,1fr));gap:4px;padding:6px 0}
+.yearsPlot button,.yearsPlot .yLabels{display:grid;grid-template-rows:26px 30px 30px 23px;place-items:center;grid-template-columns:minmax(0,1fr);gap:0;justify-items:stretch;line-height:1.15;min-width:0;padding:0;text-align:center;color:var(--ink);font-size:14px;border:0;background:none;border-radius:5px}
+.yearsPlot .yLabels:not(:first-child){display:none}
+.yearsPlot button[aria-pressed=true]{background:var(--selected);box-shadow:inset 0 0 0 2px var(--green)}
+.yearsPlot button:hover{background:var(--hover)}
+.yearsPlot button:focus-visible{outline:2px dashed var(--focus);outline-offset:1px}
+.yearsPlot em{color:var(--green);font:600 12px/1.2 var(--title)}
+.yearsPlot button[data-split] em{color:var(--exception)}
+.sizeKey b,.matrix b{color:var(--total)}
+.sizeKey span{float:right}
+.matrix b+b{color:var(--green)}
+.matrix button b{font-size:23px}
+.matrix b small{font-size:12px}
+.originalYear{background:var(--surface-muted);color:var(--ink);display:grid;grid-template-columns:1.55fr 1fr 1fr;align-items:center;padding:7px 10px;gap:4px}
+.originalYear b{text-align:right}
+.sizeKey{margin-top:10px;border-top:1px solid var(--border);padding-top:9px}
+.magnitude button{grid-template-rows:23px 80px 22px}
+.magnitude .yLabels{font:12px var(--digits);display:flex;flex-direction:column;justify-content:space-between;margin:17px 0 16px}
+.magnitude b{position:relative;height:100%;border-block:1px solid var(--border);line-height:72px}
+.magnitude b:before{content:'';position:absolute;top:50%;height:1px;left:-4px;right:0;background:var(--muted)}
+.magnitude i{position:absolute;width:23%;right:52%;background:var(--total);color:var(--total)}
+.magnitude i+i{background:var(--green);color:var(--green);right:25%}
+.magnitude i:after{content:'';position:absolute;left:0;right:0;background:currentColor}
+.magnitude i[data-flat]:after{content:'=';font-size:12px;line-height:1;background:var(--surface);height:12px}
+.nearby{display:none}
+.jobReason{font-size:14px;line-height:1.7;border-bottom:1px solid var(--border);scroll-margin-top:80px}
+.jobReason small,.jointLink small{color:var(--muted)}
+.app .jobReason h2{font:650 17px/1.4 var(--title);margin:7px 0}
+.jobReason p{margin:8px 0 12px}
+.app .jointLink{display:grid;gap:6px;text-decoration:none;padding:14px 0 5px;color:var(--ink);font-size:13px}
+.jointLink strong,.alsoCheck{text-wrap:balance}
+.jointLink strong{font:600 15px/1.45 var(--title)}
+.jointLink div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px}
+.jointLink b{font-variant-numeric:tabular-nums}
+.jointLink>span,.app .alsoCheck{color:var(--green);font-size:13px;line-height:1.55}
+.askExamples{padding:8px 0;margin-bottom:15px;border-block:1px solid var(--border)}
+.app .askExamples button{display:block;width:100%;color:var(--ink);text-align:left;font-size:13px;min-height:44px;padding:6px 0}
+.app .askExamples button:first-child{font-weight:650;color:var(--green);font-size:15px}
+.app :is(.askExamples button,.jointLink,.alsoCheck,#jobs-why a):hover{background:var(--hover)}
+.app :is(.alsoCheck,#jobs-why a){justify-content:flex-start;text-align:left;width:100%}
+.app [data-jobs-findings] .storyReading{grid-template-columns:100%}
+.app [data-jobs-findings] .storyHero{display:flex;flex-direction:column-reverse;align-items:stretch}
+.app [data-jobs-findings] .storyHero .storyCopy{display:block}
+@container story (max-width:1049px){
+  .nearby{display:block;margin-top:10px}
+  .macroBoard :is(.jobsContext,.askExamples){display:none}
+  .app [data-jobs-findings] .markets{padding-block:2px;margin-top:0}
+}
+@container report (max-width:610px){
+  .app [data-jobs-findings] .feature .storyMeta{gap:5px;font-size:11px;justify-content:space-between}
+  .app [data-jobs-findings] .storyMeta button{font-size:11px;padding-inline:2px}
+  .app [data-jobs-findings] .storyMeta a{font-size:11px}
+  .app [data-jobs-findings] .storyMeta .storyRule{display:none}
+  .yearsPlot{grid-template-columns:48px repeat(5,minmax(0,1fr));gap:4px 3px}
+  .yearsPlot .yLabels:not(:first-child){display:grid}
+  .magnitude .yLabels:not(:first-child){display:flex}
+  .matrix button,.matrix .yLabels{grid-template-rows:22px 24px 24px 20px;font-size:13px}
+  .matrix button b{font-size:20px}
+  .yearsPlot button{font-size:13px}
+  .yearsPanel{padding-top:4px}
+  .yearsLegend,.gapNote,.originalYear{font-size:12px}
+  .originalYear{padding:4px}
+  .jobsParams{padding:0}
+  .jobsParams .storyPlace{min-width:100%}
+  .jobsParams .storyWindow{font-size:12px}
+  .jobsParams .storyWindow a{min-height:36px}
+  .app .yearsAction,.app .jobTools :is(button,a){font-size:13px}
+  .jobTools{gap:2px 12px}
+  .app [data-jobs-findings] .storyFinding h1{margin:6px 0}
+  .jobRow{padding-block:5px}
+}
+@container report (max-width:346px){
+  .jobsParams .yearButtons{font-size:14px}
+  .jobsParams .yearButtons button{width:33px}
+  .app .jobsParams .storyPlace select{padding-inline:5px;font-size:14px}
+  .jobsParams .flag{display:none}
+  .app .yearsAction,.app .jobTools :is(button,a){padding-inline:2px;font-size:12px}
+  .jobTools{gap:3px}
+  .jobRow{grid-template-columns:1fr 1.03fr 1.03fr 1.2fr}
+  .yearsTop b{font-size:13px}
+  .yearsPlot{grid-template-columns:40px repeat(5,minmax(0,1fr))}
+}
+
+@container report (max-width:390px){
+  .app .storySheet[data-jobs-findings] .storyMeta .storyDate{display:none}
+  .app .feature .storyMeta .storyRule{display:none}
+  .app [data-jobs-findings] .storyMeta{justify-content:space-between}
+}
+.app .yearsPlot button:focus-visible{outline:2px dashed var(--focus);outline-offset:1px}
+@container report (max-width:390px){
+  .jobRow[data-fine]{font-size:12px;grid-template-columns:.9fr repeat(3,1.2fr);gap:2px}
+  .jobRow[data-fine] strong{font-size:1em}
+}
+.app .jobTools button.studySave{border:0;background:none;padding:0;font-size:13px}
+.app .jobTools span[role=status]{font-size:13px}
+
+@container report (max-width:610px){
+  .yearsTop{column-gap:4px}
+  .app .yearsTop .yearsAction{padding-inline:5px}
+  .app [data-jobs-findings] .storyFinding h1{min-height:2lh}
+  :lang(en) .app [data-jobs-findings]:not([data-discovery]) .storyFinding h1{min-height:3lh}
+}
+
+.app .yearsAction{background:transparent;padding-inline:3px}
+.app .yearsPanel .yearsLegend{padding-block:2px}
+.app .yearsPanel .sizeKey{margin:0;border:0}
+.app .magnitude button{grid-template-rows:22px 94px 20px}
+.magnitude i+i{background:repeating-linear-gradient(45deg,currentColor 0 4px,var(--surface) 4px 5px)}
+.magnitude i:not([data-flat],[data-tiny]):after{display:none}
+.magnitude i[data-tiny]:after{content:attr(data-tiny);background:none;font:600 13px/1 var(--title);height:auto}
+.magnitude i[data-tiny="↑"]:after{bottom:0;top:auto}
+.magnitude i[data-tiny="↓"]:after{top:0;bottom:auto}
+.yearCases,.discoveryList{display:flex;align-items:center;flex-wrap:wrap;gap:0 14px}
+.yearCases{border-bottom:1px solid var(--border);margin-bottom:8px}
+.app .feature .yearsPanel .storyActions{margin:8px 0 0}
+.yearsPanel .storyActions a:last-child{margin-left:auto;color:var(--green);font-size:14px}
+.yearCounts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px}
+.yearGroups{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:6px 0}
+.yearGroups button{min-height:46px;background:var(--surface-muted);color:var(--muted);gap:7px;font-size:13px;flex-wrap:wrap;line-height:1.3}
+.yearGroups b{color:var(--ink);font-size:15px}
+.yearGroups button[aria-pressed=true]{background:var(--selected);box-shadow:inset 0 -2px var(--green);color:var(--green)}
+.yearsPlot [data-match] span{text-decoration:underline 2px;text-underline-offset:2px;font-weight:700}
+.app .yearCases :is(button,a),.app .discoveryList a,.app .lastJob{color:var(--green);font-weight:600;min-height:44px;font-size:13px;display:inline-flex;align-items:center}
+.discoveryList{border-block:1px solid var(--border);padding:12px 0;margin-block:14px;line-height:1.5;font-size:14px}
+.app .discoveryList h2{font:600 18px var(--title);margin:0 auto 0 0}
+.discoveryList>div,.discoveryList>details{width:100%}
+.discoveryList>div{border-top:1px solid var(--border)}
+.app .discoveryList .discoveryLink{width:100%;flex-wrap:wrap;justify-content:space-between;gap:2px}
+.discoveryList summary{cursor:pointer;color:var(--muted);min-height:44px;padding:11px 0}
+.discoveryList details a{margin-inline:7px}
+.discoveryList a small{margin-left:4px}
+.app .yearsPlot button[data-total] em{color:var(--total)}
+@container report (max-width:610px){
+ .yearGroups button{flex-direction:column;gap:0;font-size:12px}
+ .app .feature .yearsPanel .storyActions{gap:5px;justify-content:space-between}
+ .app .feature .yearsPanel .storyActions a{padding-inline:6px;gap:5px;font-size:13px;min-height:44px}
+ .yearsPanel .storyActions a:last-child{margin:0}
+ .yearCases{justify-content:space-between;column-gap:5px}
+ :lang(en) .yearCases{display:grid;grid-template-columns:1fr 1fr}
+ .app .yearCases :is(button,a){font-size:12px}
+ .yearsPanel .storyActions svg{display:none}
+ .app .magnitude button{grid-template-rows:19px 58px 17px}
+ .magnitude .yLabels{margin:13px 0 11px}
+ .app .yearsPanel .yearsTop b{flex-basis:auto;font-size:14px}
+ .yearsTop .yearsAction{font-size:12px}
+ .yearsPlot button em{font-size:11px}
+ .app [data-discovery] .storyFinding h1{font-size:20px;min-height:0}
+ .app .yearsPanel .yearsLegend{line-height:1.35}
+}
+
+.app [data-discovery] .jobRow{padding-block:3px}
+.app [data-discovery] .yearsPanel{padding-top:0}
+.app [data-discovery] .magnitude{padding-top:2px}
+@container report (max-width:610px){
+ .app [data-discovery] .jobRow{padding-block:2px}
+ .app [data-discovery] .magnitude button{grid-template-rows:18px 47px 16px}
+ .app [data-discovery] .magnitude .yLabels{margin:12px 0 10px}
+ .app [data-discovery] .yearsPanel .yearsLegend{padding:0}
+ .app [data-discovery] .gapNote{padding-top:2px}
+ .app [data-discovery] .storyFinding h1{margin:3px 0}
+}
+@container report (max-width:330px){
+ .yearCases{display:grid;grid-template-columns:1fr 1fr}
+ :lang(en) .jobTools :is(a,#study-ask){min-width:34px}
+ :lang(en) .app .jobTools button.studySave{font-size:12px}
+ .app .feature .yearsPanel .storyActions a{font-size:12px;padding-inline:4px}
+ .app .yearsPanel .yearsTop b{font-size:13px}
+ .jobRow:not([data-fine]){grid-template-columns:1.25fr 1fr 1fr 1.25fr;gap:2px}
+ .app [data-discovery] .jobRow strong{font-size:1.1em}
+ .app .yearsPanel .yearsAction{font-size:12px;padding:0}
+ .yearWindow{gap:2px}
+}
+.magnitude[data-extent] .yLabels{justify-content:center}
+.magnitude[data-extent=empty] b:before{display:none}
+.magnitude b{display:grid;place-items:center;line-height:1}
+.storyMeta .batchDate{display:block;font:inherit;color:var(--muted);font-weight:400}
+.app .topicQuestion #study-ask{float:right;color:var(--green);min-height:44px;margin-top:-10px}
+#missing-values{scroll-margin-top:64px}
+.app .yearsAction.recoverYear{color:var(--green);text-decoration:underline}
+.app .matchLink{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-weight:650;color:var(--green);background:var(--selected);padding:6px 12px;margin-top:6px;font-size:14px}
+.matchLink span{font-size:13px;font-weight:500;text-align:right}

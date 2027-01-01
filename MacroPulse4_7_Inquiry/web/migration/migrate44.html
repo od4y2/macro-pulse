@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MacroPulse 4.4 · 只读迁出 / Local export</title>
+<style>
+  :root{color-scheme:light dark}
+  body{font:1rem/1.65 system-ui;max-width:38rem;margin:6vh auto;padding:1rem}
+  button,label{display:block;min-height:44px;margin:1rem 0;font:inherit}
+</style>
+<h1>MacroPulse 4.4</h1>
+<p>仅从此浏览器的 5458 地址读出以下资料。明文文件含私密判断和解释。请在新版预检，确认恢复后再核对历史。</p>
+<p lang="en">Read-only export for this browser at port 5458. The plain-text file includes private notes. Preview in the new version and verify restored histories.</p>
+<ul></ul>
+<label><input type="checkbox"> 包含以上可读私人记录 / Include readable private records</label>
+<button disabled>下载迁移文件 / Download transfer file</button>
+<p role="status"></p>
+<script>
+const parts={},manifest=[],label=['比较与研究 / Findings','旧版判断 / Legacy','工作台 / Workspace','多因素 / Factors']
+const keys=['personal.findings.v1','personal.judgments.v1','personal.desk.v2','factor-history.v1']
+const names=['findings','legacy','desk','factors']
+const button=document.querySelector('button'),consent=document.querySelector('input')
+const statusLine=document.querySelector('[role=status]')
+for(const [i,key] of keys.entries()){
+  let count=null
+  try{
+    let data=JSON.parse(localStorage.getItem('macropulse.'+key))
+    if(!data&&i===2){
+      const countries=JSON.parse(localStorage.getItem('macropulse.watchlist.v1'))
+      const pins=JSON.parse(localStorage.getItem('macropulse.daily.pins.v1'))
+      if(countries||pins)data={version:1,countries:countries||[],pins:pins||[],research:[],indicators:[]}
+    }
+    if(data===null)count=0
+    else if(i===2){
+      const a=data.alerts
+      count=data.countries.length+data.pins.length+data.research.length+data.indicators.length+
+        Number(!!(a&&(a.lastChecked||a.rows.length||a.enabled.length||Object.keys(a.states).length||Object.keys(a.baseline).length)))
+    }else{
+      const rows=i===0?data:i===1?data.entries:data.histories
+      if(Array.isArray(rows))count=rows.length
+    }
+    if(!Number.isInteger(count))count=null
+    if(count)parts[names[i]]=data
+  }catch{count=null}
+  manifest.push(count)
+  const item=document.createElement('li')
+  item.textContent=label[i]+' · '+(count??'不可读 / Unreadable')
+  document.querySelector('ul').append(item)
+}
+consent.onchange=()=>button.disabled=!consent.checked||!Object.keys(parts).length
+button.onclick=()=>{
+  if(!consent.checked)return
+  const file=new Blob([JSON.stringify({format:'macropulse-local-transfer',version:1,manifest,parts})],{type:'application/json'})
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(file)
+  a.download='MacroPulse-4.4-local.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  statusLine.textContent='已请求下载，请预检 / Download requested. Verify in preview.'
+}
+</script>
+</html>
